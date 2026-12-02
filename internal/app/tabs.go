@@ -47,6 +47,10 @@ func (a *App) CloseTab(i int) {
 		a.askCloseSettings(tab)
 		return
 	}
+	if a.neverAsksClose() {
+		a.closeTab(tab)
+		return
+	}
 	list := a.processList()
 	if act := a.activity(tab, list); a.asksClose(act) {
 		a.askCloseTab(tab, act)

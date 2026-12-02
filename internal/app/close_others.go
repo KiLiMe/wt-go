@@ -15,6 +15,10 @@ func (a *App) CloseOtherTabs(i int) {
 		return
 	}
 	tab := a.panes.Tabs[i]
+	if a.neverAsksClose() {
+		a.closeOtherTabs(tab)
+		return
+	}
 	if act := a.othersActivity(tab); a.asksClose(act) {
 		a.askCloseOtherTabs(tab, act)
 		return

@@ -7,6 +7,7 @@ import (
 
 	"wtgo/internal/fault"
 	"wtgo/internal/pane"
+	"wtgo/internal/store"
 	"wtgo/internal/sys"
 )
 
@@ -18,6 +19,13 @@ func (a *App) asksClose(act tabActivity) bool {
 	return a.settings.ConfirmClose.Ask(act.act != sys.Idle)
 }
 
+// neverAsksClose reports whether the settings ask nothing before a tab closes.
+// The question every other answer costs is a scan of the process table, so it
+// is not asked at all when the settings have already said no.
+func (a *App) neverAsksClose() bool {
+	return a.settings.ConfirmClose == store.ConfirmNever
+}
+
 // tabActivity is what a tab does: whether it runs something, and what that is,
 // so that the question the window asks can name it.
 type tabActivity struct {
@@ -25,11 +33,13 @@ type tabActivity struct {
 	programs []string
 }
 
-// processList is the machine's process list as one question sees it: the list,
-// and whether it could be read at all. A question that covers several tabs reads
-// it once, because a scan of the process table costs milliseconds per call.
+// processList is the machine's process list as one question sees it: the
+// processes, indexed once so that the shells of the question share one walk of
+// them, and whether the list could be read at all. A question that covers
+// several tabs reads it once, because a scan of the process table costs
+// milliseconds per call.
 type processList struct {
-	procs []sys.Proc
+	table *sys.Table
 	known bool
 }
 
@@ -42,7 +52,7 @@ func (a *App) processList() processList {
 		log.Printf("wt-go: %s", fault.Line(fault.NoProcessList, err.Error()))
 		return processList{}
 	}
-	return processList{procs: procs, known: true}
+	return processList{table: sys.TableOf(procs), known: true}
 }
 
 // activity is what a tab does, as the processes of the shells it runs say. A
@@ -72,10 +82,10 @@ func (a *App) activity(tab *pane.Tab, list processList) tabActivity {
 			out.act = sys.Unknown
 			continue
 		}
-		switch shell.Activity(list.procs) {
+		switch list.table.Activity(shell) {
 		case sys.Busy:
 			out.act = sys.Busy
-			out.programs = append(out.programs, shell.Programs(list.procs)...)
+			out.programs = append(out.programs, list.table.Programs(shell)...)
 		case sys.Unknown:
 			if out.act == sys.Idle {
 				out.act = sys.Unknown

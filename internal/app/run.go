@@ -57,6 +57,9 @@ func Run() (err error) {
 	if err := sys.HoldChildren(); err != nil {
 		log.Printf("wt-go: %v", err)
 	}
+	// After the log, so that a profile server that cannot listen says so where
+	// `wt-go diag` reads it.
+	serveProfile()
 	mygo.App.WhenReady(func() {
 		// Before the first layout: a glyph drawn after it is already the wrong
 		// color, and the fix only reaches glyphs drawn later.

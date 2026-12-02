@@ -61,6 +61,9 @@ func (a *App) view(c *myui.Context) {
 		a.settingsShown = a.settingsState()
 		st.Settings = &a.settingsShown
 	}
+	// The strip holds one tab per tab open, so the frame fills a slice of that
+	// size rather than growing one every frame.
+	st.Tabs = make([]ui.Tab, 0, len(a.panes.Tabs))
 	for _, tab := range a.panes.Tabs {
 		st.Tabs = append(st.Tabs, a.uiTab(tab))
 	}
