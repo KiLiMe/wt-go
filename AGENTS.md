@@ -31,6 +31,6 @@
 | `resources/windows-<goarch>/conpty/` | 随包 ConPTY（`conpty.dll` / `OpenConsole.exe` / `ConPTY-LICENSE.txt`，ADR-82）；哈希钉在 `Scripts/conpty.json`，`conpty_test.go` 校验 |
 | `resources/data/README.txt` | 装出来是 exe 旁的 `data/README.txt`：同目录存在 `data` 目录即走便携模式（ADR-83） |
 | `Scripts/build.ps1` / `build.sh` | 日常构建与打包（`-Test`/`--test`、`-Clean`/`--clean`、`-Package`/`--package`、`--install` 仅 Linux：装到 `~/.local/opt`、`-Version`/`--expect <版本>`） |
-| `docs/` | `使用说明.md` / `配置参考.md` / `故障排查.md` / `代码导读.md` / `decisions.md` |
+| `docs/` | `使用说明.md` / `配置参考.md` / `故障排查.md` / `代码导读.md` / `性能优化.md` / `内存优化.md` / `decisions.md` |
 | `mygo.json` | `go tool mygo build` 的包名、版本与打包信息 |
 | `refs/` | 只读参考项目（`.gitignore`），清单见 `refs/AGENTS.md` |

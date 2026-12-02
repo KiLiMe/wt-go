@@ -94,6 +94,7 @@
 | ADR-86 | Win10 自绘标题栏的顶部 1px 归 mygo：让出客户区第 0 行并用黑刷露出 DWM 的边框线 | 有效 |
 | ADR-87 | 默认字体先点名常见等宽族、泛名兜底，不把 `monospace` 交给 fontconfig 按语言打分 | 有效 |
 | ADR-88 | 字体普查固定字号，外观页菜单先用自报等宽预填 | 有效 |
+| ADR-89 | 开发者剖析走 `WTGO_PPROF` 的本机 pprof，不扩 MCP | 有效 |
 
 ---
 
@@ -112,10 +113,11 @@
   2. **ConPTY 随包与静默策略（ADR-72/73/81/82）**：Windows 系统自带 `conhost` 会剥掉终端发回给程序的 OSC/CSI 回复且延后开启 `ENABLE_VIRTUAL_TERMINAL_INPUT`。wt-go 随包分发 MIT 许可的 `Microsoft.Windows.Console.ConPTY`（`resources/windows-<goarch>/conpty/`，哈希钉在 `Scripts/conpty.json`）并按 `MYGO_CONPTY → conpty/ → exe 同目录 → 系统 conhost` 选用；仅在未启用转发的系统 conhost 路径下开启 `setVTInput()`（ADR-81）并由 `writeReply` 整批静默回复（ADR-73/82）。随包 ConPTY 的 `ClearPseudoConsole` 不主动清屏，清屏后依赖 `wt-go` VT 层重绘。
   3. **链接控制与路径（ADR-84）**：fork 提供 `SetLinks`、`SetLinkHoverHint`（免 `Ctrl` 悬停提示与点击打开、拖动则选区）及 `file:///C:/...` 盘符修正；wt-go 在 `OpenLink` 钩子中通过 `sys.OpenURL`/`sys.OpenPath` 自行打开并捕获 `ShellExecuteW` 错误（`E209`），相对路径依次按 OSC 7 `Terminal.Dir()` 与窗格启动目录解析（暂不嗅探 PowerShell 的 OSC 9;9）。
 
-### 平台、生命周期与可观测性（ADR-19..22, 27, 28, 32, 39, 59, 68, 83）
-- **子进程与关闭确认（ADR-19/25/39/59）**：Windows 将自身加入带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 与 `BREAKAWAY_OK` 的 Job Object（重置重启时脱离）；关闭确认通过读取内核子进程信息判断（不再全量扫进程表），但程序自己 fork 出的外部进程（如 Linux 下需要 `xclip` 保活选区）不归 wt-go 管理。
+### 平台、生命周期与可观测性（ADR-19..22, 27, 28, 32, 39, 59, 68, 83, 89）
+- **子进程与关闭确认（ADR-19/25/39/59）**：Windows 将自身加入带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 与 `BREAKAWAY_OK` 的 Job Object（重置重启时脱离）；关闭确认通过读取内核子进程信息判断（不再全量扫进程表），但程序自己 fork 出的外部进程（如 Linux 下需要 `xclip` 保活选区）不归 wt-go 管理；`confirmClose` 为 `never` 时整轮扫描直接跳过（`internal/app/activity.go` 的 `neverAsksClose`），因为没人会问、问也不必点名程序。
 - **便携模式（ADR-83）**：exe 同目录存在 `data` 目录即便携版，配置/日志/崩溃日志均收进 `data/{config,logs,crashes}`，并将 `mygo` 的 `PathUserData` 钉进 `data/config`。
 - **诊断与日志（ADR-20..22, 27, 68）**：panic 写 `crash-*.log` 后重抛；已知故障统一走 `internal/fault` 编号；`wt-go diag --redact` 按各平台路径大小写规则对个人目录脱敏；`wt-go mcp` 仅走 stdio（JSON-RPC 2.0）。
+- **性能剖析（ADR-89）**：`WTGO_PPROF=127.0.0.1:6060` 才在 `internal/app/pprof.go` 挂 `net/http/pprof` 的默认 mux，不设则不起任何监听，端口占用只记一行日志；`go tool pprof http://…:6060/debug/pprof/profile` 直接拿压栈/堆快照，比经 MCP 转一层有用。不违反 ADR-22：那条讲的是给用户与支持用的 `wt-go diag` / `wt-go mcp`，这是开发者的一次性剖析口，默认关、只本机。代价：多一个环境变量，发布版多 30 KB 的 `net/http` 代码段。
 - **Linux 标题栏与字体渲染（ADR-28/32）**：Linux 同样使用自绘标题栏并读取 `gtk-decoration-layout`；启动时向内存 fontconfig 注入 `rgba=none` 避免 cairo 将次像素抗锯齿误染为彩色。
 
 ### 设置、外观与交互设计（ADR-10..17, 23..26, 29..31, 34..38, 43..56, 60..71, 74..80, 85）
