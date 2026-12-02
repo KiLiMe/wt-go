@@ -57,20 +57,7 @@ func (a Activity) String() string {
 // again under its own name: they run nothing, so they leave a shell at its
 // prompt Idle.
 func (s ShellProc) Activity(all []Proc) Activity {
-	if s.Pid <= 0 {
-		return Unknown
-	}
-	self, ok := findProc(all, s.Pid)
-	if !ok {
-		return Idle
-	}
-	if s.Name != "" && !sameProgram(self.Name, s.Name) {
-		return Idle
-	}
-	if len(s.Programs(all)) > 0 {
-		return Busy
-	}
-	return Idle
+	return TableOf(all).Activity(s)
 }
 
 // Programs names what a shell runs besides itself: the programs under it that
@@ -83,17 +70,100 @@ func (s ShellProc) Activity(all []Proc) Activity {
 // the program, and closing the tab ends nothing the user would miss by not
 // being told about it.
 func (s ShellProc) Programs(all []Proc) []string {
+	return TableOf(all).Programs(s)
+}
+
+// program reports whether a process under a shell is one the tab runs: not a
+// process that ended and waits to be reaped, not the console the pty runs
+// behind, and not the shell started again under its own name.
+func (s ShellProc) program(p Proc) bool {
+	return p.State != 'Z' && !ptyHost(p.Name) && !s.runsItself(p.Name)
+}
+
+// runsItself reports whether a process is the shell started again, which a
+// launcher under the name of what it launches leaves in the tree.
+func (s ShellProc) runsItself(name string) bool {
+	return s.Name != "" && sameProgram(name, s.Name)
+}
+
+// Table is a list of processes with the parent of each and the children of
+// each at hand, so that the shells of one window share one walk of the table.
+// Without it every question about a shell builds the same index again, and the
+// window asks about every shell a tab runs.
+//
+// A list has one entry per process, as Processes reads it: a Table keeps what
+// it is given and does not sort it out.
+type Table struct {
+	byPid map[int]Proc
+	kids  map[int][]int
+}
+
+// TableOf indexes a list of processes for the questions about a shell.
+func TableOf(all []Proc) *Table {
+	t := &Table{
+		byPid: make(map[int]Proc, len(all)),
+		kids:  make(map[int][]int, len(all)),
+	}
+	for _, p := range all {
+		t.byPid[p.Pid] = p
+		t.kids[p.Parent] = append(t.kids[p.Parent], p.Pid)
+	}
+	return t
+}
+
+// Proc is the process with an id, when the list holds it.
+func (t *Table) Proc(pid int) (Proc, bool) {
+	p, ok := t.byPid[pid]
+	return p, ok
+}
+
+// Activity reports what the processes say a shell does, as ShellProc.Activity
+// does, through this table rather than one built from the list per call.
+func (t *Table) Activity(s ShellProc) Activity {
+	if s.Pid <= 0 {
+		return Unknown
+	}
+	self, ok := t.Proc(s.Pid)
+	if !ok {
+		return Idle
+	}
+	if s.Name != "" && !sameProgram(self.Name, s.Name) {
+		return Idle
+	}
+	if t.HasPrograms(s) {
+		return Busy
+	}
+	return Idle
+}
+
+// HasPrograms reports whether a shell runs a program the tab would keep: the
+// question Activity asks. Naming them is the slower answer, so it is left to
+// Programs, which the window only pays for to say which program it means. The
+// walk stops at the first one, because the window asks this of every shell.
+func (t *Table) HasPrograms(s ShellProc) bool {
+	if s.Pid <= 0 {
+		return false
+	}
+	busy := false
+	walk(t.kids, s.Pid, func(pid int) bool {
+		p, ok := t.byPid[pid]
+		busy = ok && s.program(p)
+		return busy
+	})
+	return busy
+}
+
+// Programs names what a shell runs besides itself, as ShellProc.Programs does,
+// through this table.
+func (t *Table) Programs(s ShellProc) []string {
 	if s.Pid <= 0 {
 		return nil
 	}
 	var out []string
 	seen := make(map[string]bool)
-	for _, pid := range Descendants(all, s.Pid) {
-		p, ok := findProc(all, pid)
-		if !ok {
-			continue
-		}
-		if p.State == 'Z' || ptyHost(p.Name) || s.runsItself(p.Name) {
+	for _, pid := range t.Descendants(s.Pid) {
+		p, ok := t.Proc(pid)
+		if !ok || !s.program(p) {
 			continue
 		}
 		name := programName(p.Name)
@@ -106,20 +176,10 @@ func (s ShellProc) Programs(all []Proc) []string {
 	return out
 }
 
-// runsItself reports whether a process is the shell started again, which a
-// launcher under the name of what it launches leaves in the tree.
-func (s ShellProc) runsItself(name string) bool {
-	return s.Name != "" && sameProgram(name, s.Name)
-}
-
-// findProc is the process with an id, when the list holds it.
-func findProc(all []Proc, pid int) (Proc, bool) {
-	for _, p := range all {
-		if p.Pid == pid {
-			return p, true
-		}
-	}
-	return Proc{}, false
+// Descendants are the processes under root: its children, their children, and
+// so on down, in the order the list holds them.
+func (t *Table) Descendants(root int) []int {
+	return descendants(t.kids, root)
 }
 
 // sameProgram reports whether two names name the same program, which the
@@ -139,17 +199,42 @@ func Children(all []Proc, parent int) []int {
 	return out
 }
 
-// Descendants are the processes under root: its children, their children, and
-// so on down. It is how the window tells a shell at its prompt, which has none,
-// from a shell that runs a program.
-func Descendants(all []Proc, root int) []int {
+// kidsOf is the children of every parent, each in the order the list holds
+// them.
+func kidsOf(all []Proc) map[int][]int {
 	kids := make(map[int][]int, len(all))
 	for _, p := range all {
 		kids[p.Parent] = append(kids[p.Parent], p.Pid)
 	}
+	return kids
+}
+
+// Descendants are the processes under root: its children, their children, and
+// so on down. It is how the window tells a shell at its prompt, which has none,
+// from a shell that runs a program.
+func Descendants(all []Proc, root int) []int {
+	return descendants(kidsOf(all), root)
+}
+
+// descendants walks one index of children, which is the walk both the list and
+// a table answer through.
+func descendants(kids map[int][]int, root int) []int {
+	var out []int
+	walk(kids, root, func(pid int) bool {
+		out = append(out, pid)
+		return false
+	})
+	return out
+}
+
+// walk descends from root through one index of children, calling visit on every
+// process under it in the order the walk reaches them, and stopping at the
+// first one visit answers true for. Every question about a shell's processes
+// goes through here, so that there is one depth-first order to reason about and
+// a question that only needs one answer does not pay for the rest.
+func walk(kids map[int][]int, root int, visit func(pid int) bool) {
 	seen := map[int]bool{root: true}
 	queue := append([]int(nil), kids[root]...)
-	var out []int
 	for len(queue) > 0 {
 		pid := queue[0]
 		queue = queue[1:]
@@ -157,22 +242,24 @@ func Descendants(all []Proc, root int) []int {
 			continue
 		}
 		seen[pid] = true
-		out = append(out, pid)
+		if visit(pid) {
+			return
+		}
 		queue = append(queue, kids[pid]...)
 	}
-	return out
 }
 
 // SubtreeOf is root and the processes under it, taken from a list of the whole
 // machine: what Subtree answers with on the systems that name no child list.
 func SubtreeOf(all []Proc, root int) []Proc {
-	self, ok := findProc(all, root)
+	t := TableOf(all)
+	self, ok := t.Proc(root)
 	if !ok {
 		return nil
 	}
 	out := []Proc{self}
-	for _, pid := range Descendants(all, root) {
-		if p, ok := findProc(all, pid); ok {
+	for _, pid := range t.Descendants(root) {
+		if p, ok := t.Proc(pid); ok {
 			out = append(out, p)
 		}
 	}
