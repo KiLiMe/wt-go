@@ -60,6 +60,9 @@ func (a *App) selectFont(family string, size float32) fontSelection {
 	for _, name := range store.FontNames(family) {
 		lower := strings.ToLower(name)
 		if !a.fonts.installed[lower] && !genericFont(lower) {
+			// The diagnostic line names only the families a person wrote and
+			// this machine lacks: a name the window itself ships is a guess, so
+			// its absence is not news.
 			if !slices.ContainsFunc(defaults, func(guess string) bool { return strings.EqualFold(guess, name) }) {
 				selected.note.Missing = append(selected.note.Missing, name)
 			}
