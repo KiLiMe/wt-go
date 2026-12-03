@@ -7,6 +7,10 @@ import (
 	"wtgo/locales"
 )
 
+// stripWidth is the width the tests draw the strip in: wide enough for a tab
+// and the three window buttons.
+const stripWidth = 900
+
 // TestWindowButtons covers the buttons the strip draws for a window that hides
 // the desktop's: the layout's buttons at the sides it names, the button that
 // restores a maximized window, and a click that asks the window for each.
@@ -14,7 +18,7 @@ func TestWindowButtons(t *testing.T) {
 	draw := func(b *WindowButtons) (*myui.Tester, *windowActions) {
 		act := &windowActions{}
 		st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}, WindowButtons: b}
-		tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TitleBarHeight*2)
+		tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, stripWidth, TitleBarHeight*2)
 		tt.Frame()
 		return tt, act
 	}
@@ -52,6 +56,24 @@ func TestWindowButtons(t *testing.T) {
 	tt, _ = draw(&WindowButtons{End: []string{"maximize"}, Maximized: true})
 	if !tt.HasText(locales.Restore()) || tt.HasText(locales.Maximize()) {
 		t.Errorf("a maximized window draws %q, want the button that restores it", tt.Texts())
+	}
+
+	// The corner of a maximized window is the corner of the screen, and that is
+	// where a person presses to close it: the button fills the bar to the corner,
+	// so that the last pixel of the top row is the button rather than the strip
+	// beside it. A restored window keeps the same button a little in from the
+	// edges, where the desktop draws a frame of its own.
+	tt, act = draw(&WindowButtons{End: []string{"minimize", "maximize", "close"}, Maximized: true})
+	closeAt, ok = tt.Find(locales.CloseWindow())
+	if !ok {
+		t.Fatalf("the strip draws no close button: %q", tt.Texts())
+	}
+	if closeAt.X+closeAt.W != stripWidth || closeAt.Y != 0 || closeAt.H != TitleBarHeight {
+		t.Errorf("the close button of a maximized window sits at %+v, want it filling the corner of a %v-wide bar", closeAt, stripWidth)
+	}
+	tt.ClickAt(stripWidth-1, 0)
+	if want := []string{"close"}; !slices.Equal(act.asked, want) {
+		t.Errorf("a press at the corner asked for %q, want %q", act.asked, want)
 	}
 
 	// A window that keeps the desktop's buttons draws none of its own.

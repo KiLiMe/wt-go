@@ -17,10 +17,11 @@ func windowButtonGroup(c *myui.Context, b *WindowButtons, act Actions, names []s
 		Height(TitleBarHeight).
 		Gap(windowButtonGap).
 		AlignItems(myui.Center)
+	room := buttonRoom(b.Maximized)
 	if end {
-		row = row.Padding(0, windowButtonRoom, 0, 0)
+		row = row.Padding(0, room, 0, 0)
 	} else {
-		row = row.Padding(0, 0, 0, windowButtonRoom)
+		row = row.Padding(0, 0, 0, room)
 	}
 	return row.Children(func() {
 		for _, name := range names {
@@ -78,9 +79,17 @@ func windowButton(c *myui.Context, b *WindowButtons, act Actions, name string) {
 	}
 	bg := t.Surface
 	color := t.TextMuted
+	// A maximized window has no edge of its own: the corner of the screen is
+	// the corner of its title bar, and a person reaching for the close button
+	// goes there without aiming. The button fills the bar to that corner, square,
+	// where a restored window keeps its mark a little in from the edges.
+	height, radius := float32(28), float32(6)
+	if b.Maximized {
+		height, radius = TitleBarHeight, 0
+	}
 	el := myui.Box(c).
-		Size(windowButtonWidth, 28).
-		Radius(6).
+		Size(windowButtonWidth, height).
+		Radius(radius).
 		AlignItems(myui.Center).
 		Justify(myui.Center).
 		Cursor(myui.CursorPointer).
@@ -111,10 +120,21 @@ func windowButton(c *myui.Context, b *WindowButtons, act Actions, name string) {
 	})
 }
 
-// windowGroupWidth is the room a group of n window's buttons takes.
-func windowGroupWidth(n int) float32 {
+// windowGroupWidth is the room a group of n window's buttons takes, with the
+// room they keep from the window's edge, which a maximized window has none of.
+func windowGroupWidth(n int, maximized bool) float32 {
 	if n <= 0 {
 		return 0
 	}
-	return float32(n)*windowButtonWidth + float32(n-1)*windowButtonGap + windowButtonRoom
+	return float32(n)*windowButtonWidth + float32(n-1)*windowButtonGap + buttonRoom(maximized)
+}
+
+// buttonRoom is the room the buttons keep from the window's edge: the edge of a
+// restored window is drawn by the desktop or by GTK, and a button flush against
+// it would look glued to the frame. A maximized window has no such edge.
+func buttonRoom(maximized bool) float32 {
+	if maximized {
+		return 0
+	}
+	return windowButtonRoom
 }

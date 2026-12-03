@@ -79,7 +79,7 @@ func tabsRoom(c *myui.Context, st State, scrolls bool) float32 {
 	bar := c.TitleBar()
 	room := w - bar.Left - stripGutter - bar.Right - dragRoom - stripButtonsWidth()
 	if b := st.WindowButtons; b != nil {
-		room -= windowGroupWidth(len(b.Start)) + windowGroupWidth(len(b.End))
+		room -= windowGroupWidth(len(b.Start), b.Maximized) + windowGroupWidth(len(b.End), b.Maximized)
 	}
 	if scrolls {
 		room -= 2*stepWidth + stripDividerRoom + stripButtonSize
