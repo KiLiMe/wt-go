@@ -28,6 +28,6 @@ tool github.com/egoist/mygo/cmd/mygo
 // program (ADR-82); each console says what it does with them rather than which
 // one it is, Windows' own keeping the replies and needing its input mode set
 // before it forwards the mouse (ADR-81); keys go as the plain forms while a
-// program has CSI u on (ADR-57). The branch is the fork's `my-go-custom`, merged
-// with upstream mygo `6c848a1d` (its v0.11.1 and the fixes after it).
-replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261203091103-960f1c540f19
+// program has CSI u on (ADR-57). The branch is the fork's `my-go-custom-gtk3`,
+// synced onto upstream mygo `e577a4d7` (its v0.11.1 and the fixes after it).
+replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261204082120-680cb128acef
