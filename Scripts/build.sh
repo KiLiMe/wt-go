@@ -3,7 +3,7 @@
 #   ./Scripts/build.sh            -> mygo packages build/<os>-<arch>/wt-go (real testing uses this),
 #                                    and the packages beside it are dropped: only the app stays
 #   ./Scripts/build.sh --test     -> gofmt -l, go vet and go test before building
-#   ./Scripts/build.sh --clean    -> delete build/ first
+#   ./Scripts/build.sh --clean    -> clear build artifacts first, keeping portable data/
 #   ./Scripts/build.sh --package  -> distribution only: go tool mygo build -o dist (no installer)
 #   ./Scripts/build.sh --install  -> also put it where a Linux desktop keeps apps:
 #                                    ~/.local/opt/wt-go and a menu entry, keeping data/
@@ -27,7 +27,7 @@ usage() {
   ./Scripts/build.sh            构建到 build/<os>-<arch>/wt-go（真机测试就用它），
                                 只留运行要的文件，.deb/.rpm/压缩包/安装脚本删掉
   ./Scripts/build.sh --test     编译前先跑 gofmt -l、go vet 与 go test
-  ./Scripts/build.sh --clean    先删掉 build 目录再编译
+  ./Scripts/build.sh --clean    先清理 build 里的产物再编译，保留便携模式的 data/
   ./Scripts/build.sh --package  只出分发包：go tool mygo build -o dist（不造安装器）
   ./Scripts/build.sh --install  再装到本机（Linux 桌面）：~/.local/opt/wt-go 与菜单项，
                                 升级不碰 data/（设置就存在里面）
@@ -113,8 +113,27 @@ goarch=$(go env GOARCH)
 platform="$goos/$goarch"
 exe="$build_dir/$goos-$goarch/wt-go"
 
-if [ "$clean" -eq 1 ] && [ -d "$build_dir" ]; then
-    rm -rf -- "$build_dir"
+if [ "$clean" -eq 1 ]; then
+    if [ -L "$build_dir" ]; then
+        rm -f -- "$build_dir"
+    elif [ -d "$build_dir" ]; then
+        (
+            # A local build can run in portable mode; its data holds settings
+            # and logs, not build artifacts. Never follow a platform symlink.
+            shopt -s dotglob nullglob
+            for entry in "$build_dir"/*; do
+                if [ -d "$entry" ] && [ ! -L "$entry" ]; then
+                    for artifact in "$entry"/*; do
+                        if [ "${artifact##*/}" != data ] || [ ! -d "$artifact" ]; then
+                            rm -rf -- "$artifact"
+                        fi
+                    done
+                else
+                    rm -rf -- "$entry"
+                fi
+            done
+        )
+    fi
 fi
 
 cd -- "$root"
