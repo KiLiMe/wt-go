@@ -92,7 +92,7 @@ func tabsList(c *myui.Context, st State, act Actions) {
 		return
 	}
 	t := c.Theme()
-	room := Content(c)
+	room := Content(c, st)
 	tabs := l.matchedTabs(st)
 	l.Selected = min(max(l.Selected, 0), max(len(tabs)-1, 0))
 	// The row the keys picked, and the one a click picks: both are a place in the

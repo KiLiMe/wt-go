@@ -107,6 +107,10 @@ type State struct {
 	// RevealTab asks the strip to bring the tab in front into view in this
 	// frame, which the window asks once as it changes that tab.
 	RevealTab bool
+	// Maximized is whether the window is maximized: a windowed window's strip
+	// keeps a gap above the tabs, where a maximized one starts at the top of
+	// the screen with nothing above them.
+	Maximized bool
 	// WindowButtons are the buttons the strip draws for a window that hides
 	// the desktop's, nil while the desktop draws them, or draws a title bar
 	// of its own.

@@ -18,7 +18,7 @@ func tab(c *myui.Context, st State, act Actions, i int, share float32) myui.Elem
 	active := i == st.Active
 	menu := func(m *myui.Menu) { tabMenu(m, st, act, i) }
 	el := myui.Row(c).
-		Height(TitleBarHeight).
+		Height(TabHeight).
 		AlignItems(myui.Center).
 		Gap(8).
 		Padding(0, 8, 0, 12).

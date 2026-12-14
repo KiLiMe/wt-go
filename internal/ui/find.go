@@ -46,7 +46,7 @@ func findBar(c *myui.Context, st State, act Actions) {
 		return
 	}
 	t := c.Theme()
-	room := Content(c)
+	room := Content(c, st)
 	// The bar belongs to the pane it asks: it is drawn where the pane is, and
 	// shrinks with it, so that the matches and the words that count them are
 	// over the terminal whose matches they are.

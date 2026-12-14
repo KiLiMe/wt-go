@@ -43,7 +43,7 @@ func frames(c *myui.Context, st State) {
 		return
 	}
 	t := c.Theme()
-	room := Content(c)
+	room := Content(c, st)
 	left := max(room.W-framesWidth-framesMargin, 0)
 	top := max(room.Y+room.H-framesHeight-framesMargin, 0)
 	myui.Overlay(c, func() {

@@ -15,10 +15,11 @@ import (
 // actions.go, what the pages and dialogs hold in pages.go and dialogs.go.
 
 // Content is the room the panes take: the window, less the strip it draws
-// above them.
-func Content(c *myui.Context) layout.Rect {
+// above them, which is taller in a window that is not maximized.
+func Content(c *myui.Context, st State) layout.Rect {
 	w, h := c.Size()
-	return layout.Rect{Y: TitleBarHeight, W: w, H: max(h-TitleBarHeight, 0)}
+	top := StripHeight(st.Maximized)
+	return layout.Rect{Y: top, W: w, H: max(h-top, 0)}
 }
 
 // View is the window: the tab strip, which is also the title bar, and the
@@ -26,7 +27,7 @@ func Content(c *myui.Context) layout.Rect {
 func View(c *myui.Context, st State, act Actions) {
 	myui.Column(c).Fill().Children(func() {
 		strip(c, st, act)
-		content(c, st, act, Content(c))
+		content(c, st, act, Content(c, st))
 	})
 	rename(c, st, act)
 	confirm(c, st, act)

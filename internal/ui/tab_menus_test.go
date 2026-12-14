@@ -57,11 +57,11 @@ func TestStripProfiles(t *testing.T) {
 // the title bar it draws, and Windows Terminal offers on its strip.
 func TestTitleBarMenu(t *testing.T) {
 	act := &windowActions{}
-	st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TitleBarHeight*2)
+	st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}, Maximized: true}
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TabHeight*2)
 	tt.Frame()
 	// The room that moves the window, past the buttons that follow the tabs.
-	tt.RightClickAt(700, TitleBarHeight/2)
+	tt.RightClickAt(700, TabHeight/2)
 	menu := tt.Menu()
 	for _, label := range []string{locales.Restore(), locales.Minimize(), locales.Maximize(),
 		locales.CloseWindow(), locales.Settings()} {
@@ -79,7 +79,7 @@ func TestTitleBarMenu(t *testing.T) {
 	// maximizes a window already maximized.
 	st.WindowButtons = &WindowButtons{Maximized: true}
 	tt.Frame()
-	tt.RightClickAt(700, TitleBarHeight/2)
+	tt.RightClickAt(700, TabHeight/2)
 	if err := tt.ChooseMenuItem(locales.Restore()); err != nil {
 		t.Fatal(err)
 	}
@@ -117,10 +117,10 @@ func TestStripSpeaksEachLanguage(t *testing.T) {
 		t.Run(tc.locale, func(t *testing.T) {
 			speakIn(t, tc.locale)
 			act := &windowActions{}
-			st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}}
-			tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TitleBarHeight*2)
+			st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}, Maximized: true}
+			tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TabHeight*2)
 			tt.Frame()
-			tt.RightClickAt(700, TitleBarHeight/2)
+			tt.RightClickAt(700, TabHeight/2)
 			if menu := tt.Menu(); !slices.Equal(menu, tc.window) {
 				t.Errorf("a right press on the empty strip opens %q, want %q", menu, tc.window)
 			}
@@ -173,7 +173,7 @@ func TestTabMenu(t *testing.T) {
 		x, y float32
 	}{
 		{"the name", name.X + name.W/2, name.Y + name.H/2},
-		{"the tab's left end", stripGutter + 4, TitleBarHeight / 2},
+		{"the tab's left end", stripGutter + 4, TabHeight / 2},
 	}
 	for _, p := range at {
 		tt.RightClickAt(p.x, p.y)
@@ -190,8 +190,8 @@ func TestTabMenu(t *testing.T) {
 func TestTabMenuOfSettings(t *testing.T) {
 	at := &myui.ScrollState{}
 	settings := Tab{Name: locales.Settings(), Page: func(c *myui.Context) myui.Element { return myui.Box(c) }}
-	st := &State{Tabs: []Tab{{Name: "PowerShell 7"}, settings}, TabsScroll: at}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, &scrollActions{at: at}) }, 900, TitleBarHeight*2)
+	st := &State{Tabs: []Tab{{Name: "PowerShell 7"}, settings}, TabsScroll: at, Maximized: true}
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, &scrollActions{at: at}) }, 900, TabHeight*2)
 	tt.Frame()
 	for _, tc := range []struct {
 		name string

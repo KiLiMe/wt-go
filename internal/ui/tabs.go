@@ -15,7 +15,7 @@ func strip(c *myui.Context, st State, act Actions) {
 	t := c.Theme()
 	bar := c.TitleBar()
 	myui.Row(c).
-		Height(TitleBarHeight).
+		Height(StripHeight(st.Maximized)).
 		Background(t.Surface).
 		Padding(0, bar.Right, 0, bar.Left+stripGutter).
 		DragWindow().
@@ -25,7 +25,7 @@ func strip(c *myui.Context, st State, act Actions) {
 				windowButtonGroup(c, b, act, b.Start, false)
 			}
 			stripTabs(c, st, act)
-			myui.Box(c).Width(dragRoom).Height(TitleBarHeight)
+			myui.Box(c).Width(dragRoom).Height(StripHeight(st.Maximized))
 			if b := st.WindowButtons; b != nil && len(b.End) > 0 {
 				windowButtonGroup(c, b, act, b.End, true)
 			}
@@ -37,7 +37,7 @@ func strip(c *myui.Context, st State, act Actions) {
 func stripTabs(c *myui.Context, st State, act Actions) {
 	if st.TabsScroll == nil {
 		room := tabsRoom(c, st, false)
-		myui.Row(c).Height(TitleBarHeight).Grow(1).AlignItems(myui.Center).Children(func() {
+		myui.Row(c).Height(StripHeight(st.Maximized)).Grow(1).AlignItems(myui.End).Children(func() {
 			tabs(c, st, act, room)
 			stripButtons(c, st, act, true)
 		})
@@ -50,7 +50,7 @@ func stripTabs(c *myui.Context, st State, act Actions) {
 	// outgrow the strip.
 	scrolls := st.TabsScroll.MaxX > 0
 	room := tabsRoom(c, st, scrolls)
-	myui.Row(c).Height(TitleBarHeight).Grow(1).AlignItems(myui.Center).Children(func() {
+	myui.Row(c).Height(StripHeight(st.Maximized)).Grow(1).AlignItems(myui.End).Children(func() {
 		if scrolls {
 			stepButton(c, st, act, -1)
 		}
@@ -104,7 +104,7 @@ func stripButtonsWidth() float32 {
 // they outgrow it, which the wheel over it does too.
 func viewport(c *myui.Context, st State, act Actions, room float32) {
 	myui.ScrollHorizontal(c).
-		Height(TitleBarHeight).
+		Height(TabHeight).
 		Scrollbars(false).
 		TrackScroll(st.TabsScroll).
 		HandleInput(func(ev myui.InputEvent) bool {
@@ -133,7 +133,7 @@ func viewport(c *myui.Context, st State, act Actions, room float32) {
 func tabs(c *myui.Context, st State, act Actions, room float32) {
 	share := tabsShare(st, room)
 	var move *tabMove
-	myui.Row(c).Height(TitleBarHeight).Children(func() {
+	myui.Row(c).Height(TabHeight).Children(func() {
 		for i := range st.Tabs {
 			// Windows Terminal draws a line between two tabs that are both
 			// behind, and none beside the tab in front: that tab is the dark

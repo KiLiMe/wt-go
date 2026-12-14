@@ -65,7 +65,7 @@ func palette(c *myui.Context, st State, act Actions) {
 		return
 	}
 	t := c.Theme()
-	room := Content(c)
+	room := Content(c, st)
 	items := p.matchedCommands()
 	p.Selected = min(max(p.Selected, 0), max(len(items)-1, 0))
 	reveal, chosen := p.reveal, ""

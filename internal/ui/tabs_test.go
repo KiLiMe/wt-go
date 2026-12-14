@@ -47,11 +47,11 @@ func TestTabFillsStrip(t *testing.T) {
 	if surface.A != 0xff {
 		t.Fatalf("the strip draws %v at its far end", surface)
 	}
-	if got := px(int(stripGutter)/2, TitleBarHeight-1); got != surface {
+	if got := px(int(stripGutter)/2, TabHeight-1); got != surface {
 		t.Errorf("the strip draws %v left of the tab, want the surface %v", got, surface)
 	}
 	// The tab reaches both edges of the strip: no surface above or below it.
-	for _, y := range []int{0, TitleBarHeight - 1} {
+	for _, y := range []int{0, TabHeight - 1} {
 		if got := px(int(stripGutter)+40, y); got == surface {
 			t.Errorf("the strip draws the surface %v at height %d, over the tab", got, y)
 		}
@@ -64,9 +64,9 @@ func TestTabFillsStrip(t *testing.T) {
 // between them. The name on it reads in the pane's text color.
 func TestTabTakesThePanesFace(t *testing.T) {
 	pane := Face{Background: myui.RGB(0x0c, 0x0c, 0x0c), Foreground: myui.RGB(0xcc, 0xcc, 0xcc)}
-	st := State{Tabs: []Tab{{Name: "PowerShell 7"}, {Name: "cmd"}}, Active: 1, Pane: pane}
+	st := State{Tabs: []Tab{{Name: "PowerShell 7"}, {Name: "cmd"}}, Active: 1, Pane: pane, Maximized: true}
 	at := &myui.ScrollState{}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, st, &scrollActions{at: at}) }, 900, TitleBarHeight*2)
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, st, &scrollActions{at: at}) }, 900, TabHeight*2)
 	img := tt.Image()
 	rgba := func(c myui.Color) color.RGBA { return color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff} }
 	px := func(x, y int) color.RGBA { return img.RGBAAt(x, y) }
@@ -98,9 +98,9 @@ func TestTabTakesThePanesFace(t *testing.T) {
 func TestTabOfAPageTakesThemesOwn(t *testing.T) {
 	pane := Face{Background: myui.RGB(0x0c, 0x0c, 0x0c), Foreground: myui.RGB(0xcc, 0xcc, 0xcc)}
 	page := func(c *myui.Context) myui.Element { return myui.Box(c) }
-	st := State{Tabs: []Tab{{Name: "Settings", Page: page}}, Active: 0, Pane: pane}
+	st := State{Tabs: []Tab{{Name: "Settings", Page: page}}, Active: 0, Pane: pane, Maximized: true}
 	at := &myui.ScrollState{}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, st, &scrollActions{at: at}) }, 900, TitleBarHeight*2)
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, st, &scrollActions{at: at}) }, 900, TabHeight*2)
 	name, ok := tt.Find("Settings")
 	if !ok {
 		t.Fatalf("the strip draws no name for the tab in front: %q", tt.Texts())
@@ -222,7 +222,7 @@ func TestStripDividers(t *testing.T) {
 		}
 		img := tt.Image()
 		px := func(x, y int) color.RGBA { return img.RGBAAt(x, y) }
-		mid := int(TitleBarHeight) / 2
+		mid := int(TabHeight) / 2
 		surface := px(890, 2)
 		var found []int
 		// The window's own buttons are past the one that picks a profile, so
@@ -301,14 +301,14 @@ func stripOfEach(t *testing.T, names []string, active int, width int, buttons bo
 	t.Helper()
 	at := &myui.ScrollState{}
 	act := &scrollActions{at: at}
-	st := &State{Tabs: make([]Tab, len(names)), Active: active, TabsScroll: at}
+	st := &State{Tabs: make([]Tab, len(names)), Active: active, TabsScroll: at, Maximized: true}
 	if buttons {
 		st.WindowButtons = &WindowButtons{End: []string{"minimize", "maximize", "close"}}
 	}
 	for i := range st.Tabs {
 		st.Tabs[i].Name = names[i]
 	}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, width, TitleBarHeight*2)
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, width, TabHeight*2)
 	tt.Frame()
 	return tt
 }
@@ -338,11 +338,11 @@ func stripOfNamed(t *testing.T, n int, active int, width int, name string) (*myu
 	t.Helper()
 	at := &myui.ScrollState{}
 	act := &scrollActions{at: at}
-	st := &State{Tabs: make([]Tab, n), Active: active, TabsScroll: at}
+	st := &State{Tabs: make([]Tab, n), Active: active, TabsScroll: at, Maximized: true}
 	for i := range st.Tabs {
 		st.Tabs[i].Name = name
 	}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, width, TitleBarHeight*2)
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, width, TabHeight*2)
 	tt.Frame()
 	return tt, act, at
 }
@@ -368,13 +368,16 @@ func TestMinWindowWidth(t *testing.T) {
 // pane that still holds a line of output below its padding, rather than a
 // sliver of a window.
 func TestMinWindowHeight(t *testing.T) {
-	if MinWindowHeight != TitleBarHeight+3*16+2*8 {
-		t.Errorf("the shortest window is %v DIPs tall, want the title bar %v and three rows with the padding",
-			MinWindowHeight, TitleBarHeight)
+	// The windowed strip is the taller one, so the floor is measured on it: a
+	// window may not be so short that maximizing it hides the pane.
+	strip := StripHeight(false)
+	if MinWindowHeight != strip+3*16+2*8 {
+		t.Errorf("the shortest window is %v DIPs tall, want the strip %v and three rows with the padding",
+			MinWindowHeight, strip)
 	}
-	if MinWindowHeight <= TitleBarHeight+2*8+16 {
+	if MinWindowHeight <= strip+2*8+16 {
 		t.Errorf("the pane of the shortest window is %v DIPs tall: less than a line of output with its padding",
-			MinWindowHeight-TitleBarHeight)
+			MinWindowHeight-strip)
 	}
 }
 
@@ -409,11 +412,11 @@ func TestStripFits(t *testing.T) {
 func TestStripScrolls(t *testing.T) {
 	at := &myui.ScrollState{}
 	act := &scrollActions{at: at}
-	st := &State{Tabs: make([]Tab, 20), Active: 19, TabsScroll: at, RevealTab: true}
+	st := &State{Tabs: make([]Tab, 20), Active: 19, TabsScroll: at, RevealTab: true, Maximized: true}
 	for i := range st.Tabs {
 		st.Tabs[i].Name = "PowerShell 7"
 	}
-	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TitleBarHeight*2)
+	tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, 900, TabHeight*2)
 	tt.Frame()
 	if at.MaxX <= 0 {
 		t.Fatalf("twenty tabs in 900 DIPs do not outgrow the strip")
@@ -433,7 +436,7 @@ func TestStripScrolls(t *testing.T) {
 
 	// The wheel has no height to scroll in, so it moves the tabs sideways.
 	before := at.X
-	tt.Scroll(400, TitleBarHeight/2, 0, -99)
+	tt.Scroll(400, TabHeight/2, 0, -99)
 	tt.Frame()
 	if at.X >= before {
 		t.Fatalf("the wheel did not move the tabs: X = %v, was %v", at.X, before)
@@ -444,9 +447,50 @@ func TestStripScrolls(t *testing.T) {
 
 	// The button at the start shows the tabs before them.
 	before = at.X
-	tt.ClickAt(stepWidth/2, TitleBarHeight/2)
+	tt.ClickAt(stepWidth/2, TabHeight/2)
 	tt.Frame()
 	if at.X >= before {
 		t.Errorf("the button at the start did not move the tabs: X = %v, was %v", at.X, before)
+	}
+}
+
+// TestWindowedStripKeepsAGap covers the strip of a window that is not
+// maximized: it is taller than the tabs, and the tabs stand at its bottom, so
+// that a windowed window keeps the gap Windows Terminal keeps above them and a
+// maximized one starts the tabs at the edge of the screen. The numbers are
+// Windows Terminal's: its caption buttons are 40 DIP in a windowed window and
+// 32 when maximized, and its 32 DIP tabs sit at the bottom of that bar.
+func TestWindowedStripKeepsAGap(t *testing.T) {
+	// topOfTabs is the first row of the strip that is not its surface: the top
+	// of the tabs, wherever the strip puts them.
+	topOfTabs := func(maximized bool) int {
+		st := State{Tabs: []Tab{{Name: "PowerShell 7"}}, Maximized: maximized}
+		at := &myui.ScrollState{}
+		tt := myui.NewTester(func(c *myui.Context) { strip(c, st, &scrollActions{at: at}) },
+			900, int(StripHeight(false)))
+		tt.Frame()
+		img := tt.Image()
+		// Wide of the tab, so the row is the strip's surface and not a tab's
+		// face, which the tab in front takes from the pane below it.
+		surface := img.RGBAAt(890, 0)
+		for y := 0; y < int(StripHeight(false)); y++ {
+			if img.RGBAAt(int(stripGutter)+40, y) != surface {
+				return y
+			}
+		}
+		return -1
+	}
+	if got := topOfTabs(false); got != int(stripGap) {
+		t.Errorf("a windowed window's tabs start at %d, want the %v DIP gap", got, stripGap)
+	}
+	if got := topOfTabs(true); got != 0 {
+		t.Errorf("a maximized window's tabs start at %d, want the edge of the screen", got)
+	}
+	if StripHeight(false) != TabHeight+stripGap {
+		t.Errorf("a windowed strip is %v DIPs tall, want %v above the %v of a tab",
+			StripHeight(false), stripGap, TabHeight)
+	}
+	if StripHeight(true) != TabHeight {
+		t.Errorf("a maximized strip is %v DIPs tall, want the tab's %v", StripHeight(true), TabHeight)
 	}
 }

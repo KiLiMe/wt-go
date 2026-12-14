@@ -72,13 +72,16 @@ func Run() (err error) {
 		// StateKey is created, and the window opens at the geometry it holds.
 		mygo.App.SetWindowStateStore(windowState{})
 		a.win = mygo.NewWindow(mygo.WindowOptions{
-			Title:             "wt-go",
-			Width:             960,
-			Height:            600,
-			MinWidth:          int(ui.MinWindowWidth),
-			MinHeight:         int(ui.MinWindowHeight),
-			TitleBarStyle:     titleBarStyle(),
-			TitleBarHeight:    ui.TitleBarHeight,
+			Title:         "wt-go",
+			Width:         960,
+			Height:        600,
+			MinWidth:      int(ui.MinWindowWidth),
+			MinHeight:     int(ui.MinWindowHeight),
+			TitleBarStyle: titleBarStyle(),
+			// The window's own buttons keep the height of a strip that is
+			// maximized: the strip grows above the tabs, not around the
+			// buttons the window draws over it.
+			TitleBarHeight:    ui.TabHeight,
 			HideWindowButtons: hideWindowButtons(),
 			StateKey:          "main",
 			BackgroundColor:   theme.Hex(a.background()),

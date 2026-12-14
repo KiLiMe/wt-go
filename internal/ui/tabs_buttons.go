@@ -60,7 +60,7 @@ func stripButtons(c *myui.Context, st State, act Actions, beside bool) myui.Elem
 	// even then: a strip whose buttons moved as another tab came to the front
 	// would make the same press land on a different button.
 	front := len(st.Tabs) > 0 && st.Active == len(st.Tabs)-1
-	return myui.Row(c).Height(TitleBarHeight).AlignItems(myui.Center).Gap(stripButtonsGap).Children(func() {
+	return myui.Row(c).Height(TabHeight).AlignItems(myui.Center).Gap(stripButtonsGap).Children(func() {
 		dividerSlot(c, !beside || !front, stripDividerRoom)
 		newTabButton(c, act)
 		dividerSlot(c, true, stripDividerRoom)

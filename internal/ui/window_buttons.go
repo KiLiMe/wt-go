@@ -14,7 +14,7 @@ const windowIcon float32 = 10
 // none: a desktop may name some, and a tiling window manager names none.
 func windowButtonGroup(c *myui.Context, b *WindowButtons, act Actions, names []string, end bool) myui.Element {
 	row := myui.Row(c).
-		Height(TitleBarHeight).
+		Height(StripHeight(b.Maximized)).
 		Gap(windowButtonGap).
 		AlignItems(myui.Center)
 	room := buttonRoom(b.Maximized)
@@ -85,7 +85,7 @@ func windowButton(c *myui.Context, b *WindowButtons, act Actions, name string) {
 	// where a restored window keeps its mark a little in from the edges.
 	height, radius := float32(28), float32(6)
 	if b.Maximized {
-		height, radius = TitleBarHeight, 0
+		height, radius = TabHeight, 0
 	}
 	el := myui.Box(c).
 		Size(windowButtonWidth, height).

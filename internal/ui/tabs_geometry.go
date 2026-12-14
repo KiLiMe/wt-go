@@ -5,11 +5,28 @@ package ui
 // files that draw read them, none of them sets one. The window's own buttons
 // are window_buttons.go, and what room each takes is set here.
 
-// TitleBarHeight is the height of the tab strip, which is the title bar: the
-// window keeps it clear of its window controls, and the strip runs under
-// them. It is Windows Terminal's 30 DIP, so that a window beside one keeps
-// the two bars level and its pane starts where the other one's does.
-const TitleBarHeight = 30
+// TabHeight is the height of a tab, and of the strip itself when the window is
+// maximized: the window keeps it clear of its window controls, and the tabs run
+// under them. It is Windows Terminal's 30 DIP, so that a window beside one
+// keeps the two bars level and its pane starts where the other one's does.
+const TabHeight = 30
+
+// stripGap is the room above the tabs that a window which is not maximized
+// keeps, as Windows Terminal keeps it: its caption buttons are 40 DIP in a
+// windowed window and 32 when maximized (TerminalApp/MinMaxCloseControl.xaml),
+// and its 32 DIP tabs sit at the bottom of that bar (TerminalApp/
+// TabRowControl.xaml), so a windowed window shows 8 DIP above them and a
+// maximized one shows none. wt-go's tabs are 30, so its windowed strip is 38.
+const stripGap float32 = 8
+
+// StripHeight is the height of the strip: the tabs, and the gap above them that
+// a window which is not maximized keeps.
+func StripHeight(maximized bool) float32 {
+	if maximized {
+		return TabHeight
+	}
+	return TabHeight + stripGap
+}
 
 // stripGutter is the room the strip keeps between the window's left edge and
 // the first tab, for the same reason.
@@ -66,12 +83,12 @@ var MinWindowWidth = stripGutter + minTabWidth + dragRoom +
 
 	stripButtonsWidth() + 2*stepWidth + 3*46
 
-// MinWindowHeight is the shortest the window may be: the strip tall enough for
-// the title bar, and a pane below it tall enough for a prompt and the two lines
-// above it at the default font and padding -- three rows of 16 DIPs and the
-// padding of 8 above and below. Short of it the pane holds no line of output at
-// all, and the window has nothing to show.
-const MinWindowHeight float32 = TitleBarHeight + 3*16 + 2*8
+// MinWindowHeight is the shortest the window may be: the strip at its tallest,
+// which is the windowed one, and a pane below it tall enough for a prompt and
+// the two lines above it at the default font and padding -- three rows of 16
+// DIPs and the padding of 8 above and below. Short of it the pane holds no line
+// of output at all, and the window has nothing to show.
+var MinWindowHeight float32 = StripHeight(false) + 3*16 + 2*8
 
 // The room a window button takes, the gap between two of them, and the room
 // the buttons keep from the corner of the window.

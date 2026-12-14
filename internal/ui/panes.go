@@ -16,7 +16,7 @@ const grip float32 = 8
 // are none.
 func content(c *myui.Context, st State, act Actions, r layout.Rect) {
 	if st.Active < 0 || st.Active >= len(st.Tabs) {
-		emptyState(c, act)
+		emptyState(c, st, act)
 		return
 	}
 	tb := st.Tabs[st.Active]
@@ -34,12 +34,12 @@ func content(c *myui.Context, st State, act Actions, r layout.Rect) {
 		return
 	}
 	if tb.Panes == nil {
-		emptyState(c, act)
+		emptyState(c, st, act)
 		return
 	}
 	g := tb.Panes.Layout(r)
 	if len(g.Panes) == 0 {
-		emptyState(c, act)
+		emptyState(c, st, act)
 		return
 	}
 	for _, p := range g.Panes {
@@ -61,7 +61,7 @@ func paneRoom(c *myui.Context, st State, node *pane.Node) (layout.Rect, bool) {
 	if tb.Page != nil || tb.Panes == nil {
 		return layout.Rect{}, false
 	}
-	for _, p := range tb.Panes.Layout(Content(c)).Panes {
+	for _, p := range tb.Panes.Layout(Content(c, st)).Panes {
 		if p.Node == node {
 			return p.Rect, true
 		}
@@ -148,13 +148,13 @@ func gripRect(d pane.Divide) layout.Rect {
 
 // emptyState is what the window shows with no panes: a button that opens a
 // tab.
-func emptyState(c *myui.Context, act Actions) {
+func emptyState(c *myui.Context, st State, act Actions) {
 	t := c.Theme()
 	myui.Column(c).
 		Absolute().
 		Left(0).
 		Right(0).
-		Top(TitleBarHeight).
+		Top(StripHeight(st.Maximized)).
 		Bottom(0).
 		AlignItems(myui.Center).
 		Justify(myui.Center).

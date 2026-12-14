@@ -25,9 +25,6 @@ func (a *App) view(c *myui.Context) {
 	if a.dismissed() {
 		a.dropClosed()
 	}
-	a.content = ui.Content(c)
-	a.apply()
-	a.bind(c)
 	st := ui.State{
 		Active:     a.panes.Active,
 		Pane:       a.pane,
@@ -38,10 +35,18 @@ func (a *App) view(c *myui.Context) {
 		Shortcut:   a.shortcut,
 		TabsScroll: &a.tabsScroll,
 		RevealTab:  a.revealTabs > 0,
+		// The strip is taller in a windowed window, where the pane starts
+		// below the gap the window keeps above the tabs.
+		Maximized: a.maximized,
 		// The buttons the strip draws for the window, where the window hides
 		// the desktop's.
 		WindowButtons: a.windowButtons(),
 	}
+	// The panes take what the strip leaves, and the size goes on to the shells
+	// below them.
+	a.content = ui.Content(c, st)
+	a.apply()
+	a.bind(c)
 	// The strip brings the tab in front into view for the frames the window
 	// asked for, and no more: asking on every frame would keep the user from
 	// scrolling the strip away from that tab. Two frames are what it takes,

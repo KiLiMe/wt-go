@@ -17,8 +17,9 @@ const stripWidth = 900
 func TestWindowButtons(t *testing.T) {
 	draw := func(b *WindowButtons) (*myui.Tester, *windowActions) {
 		act := &windowActions{}
-		st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}, WindowButtons: b}
-		tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, stripWidth, TitleBarHeight*2)
+		maximized := b != nil && b.Maximized
+		st := &State{Tabs: []Tab{{Name: "PowerShell 7"}}, WindowButtons: b, Maximized: maximized}
+		tt := myui.NewTester(func(c *myui.Context) { strip(c, *st, act) }, stripWidth, TabHeight*2)
 		tt.Frame()
 		return tt, act
 	}
@@ -68,7 +69,7 @@ func TestWindowButtons(t *testing.T) {
 	if !ok {
 		t.Fatalf("the strip draws no close button: %q", tt.Texts())
 	}
-	if closeAt.X+closeAt.W != stripWidth || closeAt.Y != 0 || closeAt.H != TitleBarHeight {
+	if closeAt.X+closeAt.W != stripWidth || closeAt.Y != 0 || closeAt.H != TabHeight {
 		t.Errorf("the close button of a maximized window sits at %+v, want it filling the corner of a %v-wide bar", closeAt, stripWidth)
 	}
 	tt.ClickAt(stripWidth-1, 0)
