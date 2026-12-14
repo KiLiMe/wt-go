@@ -13,7 +13,7 @@ const Usage = `wt-go — a terminal multiplexer in one window
   wt-go [-d DIR]                   open the window, new tabs starting in DIR
   wt-go diag [--json] [--redact]   what this machine is missing, and why
   wt-go mcp                        answer the Model Context Protocol on stdin/stdout
-  wt-go version                    print the build
+  wt-go version, --version         print the build
   wt-go help                       this text
 
 DIR is a path, or current / home as in settings.json; a profile's own dir
@@ -52,16 +52,8 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) Result {
 		return Result{Handled: true, Code: diag(rest[1:], out, errOut)}
 	case "mcp":
 		return Result{Handled: true, Code: servemcp(in, out, errOut)}
-	case "version":
-		// One line, so read only what it says: the report reads the settings
-		// file, probes the shells and lists the profiles, and a version is none
-		// of that.
-		version, revision := buildInfo()
-		line := fmt.Sprintf("wt-go %s", versionLabel(version, packagedVersion))
-		if revision != "" {
-			line += " " + revision
-		}
-		fmt.Fprintln(out, line)
+	case "version", "-v", "-version", "--version":
+		printVersion(out)
 		return Result{Handled: true}
 	case "help", "-h", "--help", "-help":
 		fmt.Fprint(out, Usage)
@@ -69,6 +61,18 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) Result {
 	}
 	fmt.Fprintf(errOut, "wt-go: unknown command %q\n\n%s", rest[0], Usage)
 	return Result{Handled: true, Code: 2}
+}
+
+// printVersion writes the one line a build answers with. It reads only what
+// that line says: the report reads the settings file, probes the shells and
+// lists the profiles, and a version is none of that.
+func printVersion(out io.Writer) {
+	version, revision := buildInfo()
+	line := fmt.Sprintf("wt-go %s", versionLabel(version, packagedVersion))
+	if revision != "" {
+		line += " " + revision
+	}
+	fmt.Fprintln(out, line)
 }
 
 // windowFlags takes the flags that shape the window off the front of the

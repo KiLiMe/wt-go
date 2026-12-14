@@ -32,3 +32,15 @@ func TestPackagedVersion(t *testing.T) {
 		t.Errorf("Run(version) = %q, %v, %d, want the packaged version in it", out, handled, code)
 	}
 }
+
+// Every spelling of version answers the same line, and none of them opens the
+// window: a script asks for it before anything else runs.
+func TestVersionSpellings(t *testing.T) {
+	want, _, _, _ := run(t, "version")
+	for _, args := range [][]string{{"-v"}, {"-version"}, {"--version"}} {
+		out, errOut, handled, code := run(t, args...)
+		if !handled || code != 0 || errOut != "" || out != want {
+			t.Errorf("Run(%q) = %q, %q, %v, %d, want %q", args, out, errOut, handled, code, want)
+		}
+	}
+}
