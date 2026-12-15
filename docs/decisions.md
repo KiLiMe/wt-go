@@ -96,6 +96,7 @@
 | ADR-88 | 字体普查固定字号，外观页菜单先用自报等宽预填 | 有效 |
 | ADR-89 | 开发者剖析走 `WTGO_PPROF` 的本机 pprof，不扩 MCP | 有效 |
 | ADR-90 | 窗口化时标签栏比最大化高 8 DIP，tab 底对齐：复刻 Windows Terminal 的 40/32 | 有效 |
+| ADR-91 | GPU 加速用设置项 `gpuAcceleration`（`auto`/`off`），`off` 在窗口创建前设 `MYGO_GPU=0`（Linux 关 OpenGL、Windows 关 D3D11），环境变量优先，默认 `auto` | 有效 |
 
 ---
 
@@ -125,6 +126,7 @@
 - **状态与重载（ADR-14..16, 38, 67）**：设置页草稿实时预览但仅「保存」时校验落盘；校验失败保留红条与草稿；后台每秒按字节比对热重载（有未保存草稿时不覆盖）。
 - **外观与字体（ADR-10, 29, 34, 36, 47, 64, 70, 77, 79, 80）**：`theme` 管窗口、`colorScheme` 管终端，仅活动标签随窗格底色；配色仅保留带色板预览的可搜索列表（选色板颜色按内置/Ghostty 名缓存）；字体栏为逗号列表输入框 + 等宽诊断菜单（按 `(family, size)` 记忆化测量），粗体字重由框架从单一 `font.weight` 派生。
 - **字体回落（ADR-29）**：列表**逐名**判定，不是「整串先测一次」；整列都不行才回落 `monospace`；跳过比例族或整列不可用记一次 `E204`。逐名规则的完整理由见 `internal/app/font.go` 的 `selectFont`（例：`"Noto Sans, Hack, monospace"` 在装了 Noto Sans 的机器上用 Hack）。代价：每个候选族一次 ASCII shape（按 `(family, size)` 缓存）；缺失的名字测不出「缺失」（fontconfig 会别名到某字体），所以「是否装了」只有 `census` 的名单说得清。
+- **GPU 加速开关（ADR-91）**：`gpuAcceleration` 默认 `auto`（不替用户关 GL）；`off` 时 wt-go 在创建窗口前设 `MYGO_GPU=0`（mygo 在创建 surface 时读取），窗口在内存中绘制并跳过 OpenGL 探测/GL 面，无可用 GPU 的机器约省 90 MB 映射；环境变量 `MYGO_GPU` 已有值时以它为准；代价：下次启动生效，真有可用 GPU 的机器上关闭会失去 GL 加速，故不默认关、也不做自动判定（那正是探测本身）。实测与构成见 `docs/内存优化.md` 的 M0。
 - **标签栏高度随最大化（ADR-90）**：Windows Terminal 的标题栏高度来自它自己的标题按钮——窗口化 40 DIP、最大化 32（`TerminalApp/MinMaxCloseControl.xaml`，注释写明「32 是为了和 TabRowControl 一样高，最大化时 tab 贴顶」），而 tab 高 32 且在这个栏里**底对齐**（`TabRowControl.xaml` 的 `VerticalAlignment="Bottom"`，WinUI 默认的 `TabViewHeaderPadding` 8 被 `App.xaml` 清成 0），所以窗口化时 tab 上方空 8 DIP、最大化时齐平。wt-go 的 tab 是 30，于是 `ui.TabHeight` 30 只作最大化高度，窗口化时 `ui.StripHeight(false)` = 38，strip 的子行按 `AlignItems(End)` 贴底。`State.Maximized` 由 `app.view` 每帧给出，最大化/还原本来就会重绘（`OnMaximize`/`OnUnmaximize`）。代价：最大化时 pane 多 8 DIP、PTY 因此重排一次（WT 同样如此）；Windows 上窗口按钮的高度仍是 `TabHeight`，窗口化时它在 38 高的栏里居中、比 tab 的中心高 4 DIP（WT 是按钮 40 配 tab 底对齐，差 4），要与 WT 完全一致得让 mygo 的 `TitleBarHeight` 也能随最大化变。
 - **字体普查的字号与预填（ADR-88）**：普查固定按 13 测（等宽是族的属性，不是字号的属性），外观页菜单先用 fontconfig 自报的等宽旗标预填、普查完成后再收窄。理由与代价见 `internal/app/font_monospace.go` 的 `census` 与 `advertisedMono`。
 - **默认字体（ADR-87）**：默认值点名常见等宽族、泛名放末位，不把裸 `monospace` 交给 fontconfig 按会话语言打分；省略、写空、清空后提交一律补默认候选表；等于默认候选表的族不写进文件，用默认字体的机器跟随新版候选表。理由见 `internal/store/defaults_other.go` 与 `internal/store/file.go` 的 `Marshal`。代价：不自带字体（对比 WezTerm 内嵌 JetBrains Mono），极简机器仍回落到泛名行为。
