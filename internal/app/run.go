@@ -68,6 +68,10 @@ func Run() (err error) {
 		}
 		a := newApp(command.StartDir)
 		a.appearance()
+		// Before the window: mygo reads MYGO_GPU when it makes the window's
+		// surface, so the setting is handed over here and a change shows on
+		// the next start.
+		gpuAcceleration(a.settings)
 		// Before the window: the store is read when the first window with a
 		// StateKey is created, and the window opens at the geometry it holds.
 		mygo.App.SetWindowStateStore(windowState{})

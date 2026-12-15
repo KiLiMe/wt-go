@@ -61,6 +61,7 @@ func settingsIndex() []settingHit {
 	add(PageGeneral, "confirmCloseWindow", locales.ConfirmCloseWindow(), "confirm window close ask 确认 关闭 窗口")
 
 	add(PageAppearance, "theme", locales.Theme(), "theme dark light system 主题 界面")
+	add(PageAppearance, "gpuAcceleration", locales.GpuAcceleration(), "gpu acceleration opengl gl software render memory 加速 渲染 显卡 软件 内存")
 	add(PageAppearance, "backgroundOpacity", locales.BackgroundOpacity(), "opacity translucent transparency background 透明度 背景")
 	add(PageAppearance, "font", locales.Font(), "font family typeface 字体")
 	add(PageAppearance, "font.size", locales.FontSize(), "font size 字号 字体")

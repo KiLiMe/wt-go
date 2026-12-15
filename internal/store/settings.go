@@ -20,11 +20,17 @@ const (
 
 // Settings is settings.json, as docs/使用说明.md describes it.
 type Settings struct {
-	Language       string `json:"language"`
-	Theme          string `json:"theme"`
-	DefaultProfile string `json:"defaultProfile"`
-	StartOn        string `json:"startOn"`
-	StartDirectory string `json:"startDirectory"`
+	Language string `json:"language"`
+	Theme    string `json:"theme"`
+	// GPUAcceleration is whether the window draws with the GPU: "auto"
+	// lets the framework use it where it can, "off" draws in memory and
+	// skips the probe. The framework reads MYGO_GPU when it makes the
+	// window, so the setting is handed over before that and a change shows
+	// on the next start.
+	GPUAcceleration string `json:"gpuAcceleration"`
+	DefaultProfile  string `json:"defaultProfile"`
+	StartOn         string `json:"startOn"`
+	StartDirectory  string `json:"startDirectory"`
 
 	Font              Font    `json:"font"`
 	ColorScheme       string  `json:"colorScheme"`

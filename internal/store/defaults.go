@@ -55,6 +55,7 @@ func Default() Settings {
 	return Settings{
 		Language:          "",
 		Theme:             "dark",
+		GPUAcceleration:   "auto",
 		StartOn:           "default",
 		Font:              Font{Family: DefaultFontFamily(), Weight: 500, Size: 16, LineHeight: 1.2},
 		ColorScheme:       "Campbell",

@@ -300,6 +300,7 @@ func TestParseFallsBackUnknownNames(t *testing.T) {
 		want string
 	}{
 		{"theme", `{"theme":"darkk"}`, func(s Settings) string { return s.Theme }, Default().Theme},
+		{"gpu acceleration", `{"gpuAcceleration":"always"}`, func(s Settings) string { return s.GPUAcceleration }, Default().GPUAcceleration},
 		{"cursor shape", `{"cursorShape":"filledBox"}`, func(s Settings) string { return s.CursorShape }, Default().CursorShape},
 		{"padding color", `{"paddingColor":"window"}`, func(s Settings) string { return s.PaddingColor }, Default().PaddingColor},
 		{"right click", `{"rightClick":"ignore"}`, func(s Settings) string { return s.RightClick }, Default().RightClick},

@@ -30,6 +30,7 @@ func TestSettingsSearchFindsTheFieldOfAPage(t *testing.T) {
 		{"光标", PageAppearance},
 		{"cursor", PageAppearance},
 		{"opacity", PageAppearance},
+		{"gpu", PageAppearance},
 		{"scrollback", PageInteraction},
 		{"paste", PageInteraction},
 		{"剪贴板", PageInteraction},

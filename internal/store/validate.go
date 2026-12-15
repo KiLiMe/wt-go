@@ -81,6 +81,7 @@ func (s *Settings) fallbackUnknown() {
 	d := Default()
 	s.Language = knownLanguage(s.Language)
 	s.Theme = knownTheme(s)
+	s.GPUAcceleration = known(s.GPUAcceleration, enumGPUAcceleration, d.GPUAcceleration)
 	s.StartOn = known(s.StartOn, enumStartOn, d.StartOn)
 	s.CursorShape = known(s.CursorShape, enumCursorShapes, d.CursorShape)
 	s.PaddingColor = known(s.PaddingColor, enumPaddingColors, d.PaddingColor)

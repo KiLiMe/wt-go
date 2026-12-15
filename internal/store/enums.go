@@ -31,6 +31,10 @@ func knownTheme(s *Settings) string {
 	return Default().Theme
 }
 
+// enumGPUAcceleration is what "gpuAcceleration" takes: the framework's own
+// choice, or drawing in memory without the GPU.
+var enumGPUAcceleration = []string{"auto", "off"}
+
 // enumStartOn is what "startOn" takes: the first profile, or a new one. Session
 // restore is a stage of its own, see docs/plan.md section 5.1.
 var enumStartOn = []string{StartDefault, StartNew}

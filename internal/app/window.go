@@ -1,9 +1,12 @@
 package app
 
 import (
+	"os"
+
 	"github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
+	"wtgo/internal/store"
 	"wtgo/internal/theme"
 	"wtgo/internal/ui"
 )
@@ -49,6 +52,18 @@ func (a *App) appearance() {
 		dark = mygo.Theme.IsDark()
 	}
 	a.uiTheme = theme.Native(dark)
+}
+
+// gpuAcceleration hands the setting to the framework before the window is
+// made: mygo reads MYGO_GPU when it creates the window's surface, so turning
+// the GPU off is for this start's window, and a change to the setting shows on
+// the next start. A MYGO_GPU the environment already sets wins, being the
+// override a person wrote down for this run.
+func gpuAcceleration(s store.Settings) {
+	if s.GPUAcceleration != "off" || os.Getenv("MYGO_GPU") != "" {
+		return
+	}
+	_ = os.Setenv("MYGO_GPU", "0")
 }
 
 // darkMode asks the desktop's own windows, menus and dialogs to be dark or

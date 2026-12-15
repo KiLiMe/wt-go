@@ -26,6 +26,12 @@ func appearancePage(c *myui.Context, st Settings, act Actions) {
 			}
 			choice(c, &s.Theme, options)
 		}, st.Reveal)
+		field(c, "gpuAcceleration", locales.GpuAcceleration(), locales.GpuAccelerationNote(), func() {
+			choice(c, &s.GPUAcceleration, []option{
+				{"auto", locales.GpuAuto()},
+				{"off", locales.GpuOff()},
+			})
+		}, st.Reveal)
 		field(c, "backgroundOpacity", locales.BackgroundOpacity(), locales.BackgroundOpacityNote(), func() {
 			myui.NumberInput(c, &s.BackgroundOpacity, 0.3, 1, 0.05)
 		}, st.Reveal)

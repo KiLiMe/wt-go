@@ -1886,6 +1886,46 @@ func (msgs Messages) ThemeNote() string {
 	return Catalog.Format(msgs.locale, "themeNote", nil)
 }
 
+// GpuAcceleration says "GPU acceleration"
+// in the language the app shows.
+func GpuAcceleration() string { return In(i18n.Locale()).GpuAcceleration() }
+
+// GpuAcceleration says "GPU acceleration"
+// in the language of msgs.
+func (msgs Messages) GpuAcceleration() string {
+	return Catalog.Format(msgs.locale, "gpuAcceleration", nil)
+}
+
+// GpuAccelerationNote says "How the window draws. Automatic lets the framework draw with the GPU where it can (OpenGL on Linux, Direct3D on Windo…"
+// in the language the app shows.
+func GpuAccelerationNote() string { return In(i18n.Locale()).GpuAccelerationNote() }
+
+// GpuAccelerationNote says "How the window draws. Automatic lets the framework draw with the GPU where it can (OpenGL on Linux, Direct3D on Windo…"
+// in the language of msgs.
+func (msgs Messages) GpuAccelerationNote() string {
+	return Catalog.Format(msgs.locale, "gpuAccelerationNote", nil)
+}
+
+// GpuAuto says "Automatic"
+// in the language the app shows.
+func GpuAuto() string { return In(i18n.Locale()).GpuAuto() }
+
+// GpuAuto says "Automatic"
+// in the language of msgs.
+func (msgs Messages) GpuAuto() string {
+	return Catalog.Format(msgs.locale, "gpuAuto", nil)
+}
+
+// GpuOff says "Off (draw in memory)"
+// in the language the app shows.
+func GpuOff() string { return In(i18n.Locale()).GpuOff() }
+
+// GpuOff says "Off (draw in memory)"
+// in the language of msgs.
+func (msgs Messages) GpuOff() string {
+	return Catalog.Format(msgs.locale, "gpuOff", nil)
+}
+
 // BackgroundOpacity says "Background opacity"
 // in the language the app shows.
 func BackgroundOpacity() string { return In(i18n.Locale()).BackgroundOpacity() }
