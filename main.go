@@ -2,13 +2,9 @@
 package main
 
 import (
-	"log"
+	"os"
 
-	"wtgo/internal/app"
+	"wtgo/internal/desktop"
 )
 
-func main() {
-	if err := app.Run(); err != nil {
-		log.Fatal(err)
-	}
-}
+func main() { os.Exit(desktop.Run()) }

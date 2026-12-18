@@ -1,38 +1,18 @@
 #!/usr/bin/env bash
-# wt-go build script
-#   ./Scripts/build.sh            -> mygo packages build/<os>-<arch>/wt-go (real testing uses this),
-#                                    and the packages beside it are dropped: only the app stays
-#   ./Scripts/build.sh --test     -> gofmt -l, go vet and go test before building
-#   ./Scripts/build.sh --clean    -> clear build artifacts first, keeping portable data/
-#   ./Scripts/build.sh --package  -> distribution only: go tool mygo build -o dist (no installer)
-#   ./Scripts/build.sh --install  -> also put it where a Linux desktop keeps apps:
-#                                    ~/.local/opt/wt-go and a menu entry, keeping data/
-#   ./Scripts/build.sh --expect 0.3.0
-#                                 -> assert mygo.json's version is that string (releases check the tag)
-#
-# The version has one source, mygo.json's version: mygo build writes it into the
-# binary, and --expect only says which string the file must hold, so a release
-# cannot be labelled one version and built from another.
-#
-# The icon, version info and native library are injected by mygo at package
-# time (go build cannot carry resources), so a local build matches the
-# release. The output directory comes from out in mygo.json (build/), and its
-# name carries the platform so the upgrade manifest .mygo-files lines up with
-# the artifacts: build/ and dist/ are in .gitignore.
+# Viva builds and the portable distribution use the same resource staging.
 set -euo pipefail
 
 usage() {
     cat <<'EOF'
 用法：
   ./Scripts/build.sh            构建到 build/<os>-<arch>/wt-go（真机测试就用它），
-                                只留运行要的文件，.deb/.rpm/压缩包/安装脚本删掉
   ./Scripts/build.sh --test     编译前先跑 gofmt -l、go vet 与 go test
   ./Scripts/build.sh --clean    先清理 build 里的产物再编译，保留便携模式的 data/
-  ./Scripts/build.sh --package  只出分发包：go tool mygo build -o dist（不造安装器）
+  ./Scripts/build.sh --package  只出分发包：go run ./tools/vivabuild -out dist（不造安装器）
   ./Scripts/build.sh --install  再装到本机（Linux 桌面）：~/.local/opt/wt-go 与菜单项，
                                 升级不碰 data/（设置就存在里面）
   ./Scripts/build.sh --expect 0.3.0
-                                断言 mygo.json 里的版本就是这一串（发版时对 tag 用）
+                                断言 viva.toml 里的版本就是这一串（发版时对 tag 用）
 
 平台取自 go env GOOS / GOARCH。
 EOF
@@ -70,7 +50,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 # The script sits in Scripts/; the repository is the directory above it, which
-# go and mygo both run from.
+# go and Viva both run from.
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname -- "$script_dir")
 build_dir="$root/build"
@@ -80,20 +60,20 @@ if ! command -v go >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ ! -f "$root/mygo.json" ]; then
-    printf '  [ERR] 找不到 %s：版本、图标与产物名都在它里面。\n' "$root/mygo.json" >&2
+if [ ! -f "$root/viva.toml" ]; then
+    printf '  [ERR] 找不到 %s：版本、图标与产物名都在它里面。\n' "$root/viva.toml" >&2
     exit 1
 fi
-# The version comes from mygo.json alone; --expect is only an assertion.
+# The version comes from viva.toml alone; --expect is only an assertion.
 # awk, not sed | head: under pipefail a writer killed by SIGPIPE would take the
 # script down with it.
-target=$(awk -F'"' '/"version"[[:space:]]*:/ { print $4; exit }' "$root/mygo.json")
+target=$(awk -F'"' '/^version[[:space:]]*=/ { print $2; exit }' "$root/viva.toml")
 if ! printf '%s' "$target" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-    printf '  [ERR] mygo.json 的 version 要是不带 v 的三段数字（tag 去掉 v）：%s\n' "$target" >&2
+    printf '  [ERR] viva.toml 的 version 要是不带 v 的三段数字（tag 去掉 v）：%s\n' "$target" >&2
     exit 1
 fi
 if [ -n "$expect" ] && [ "$expect" != "$target" ]; then
-    printf '  [ERR] 版本对不上：--expect 是 %s，mygo.json 里是 %s。\n' "$expect" "$target" >&2
+    printf '  [ERR] 版本对不上：--expect 是 %s，viva.toml 里是 %s。\n' "$expect" "$target" >&2
     exit 1
 fi
 # --package stops at dist/, so a box that asked for both would silently not
@@ -103,14 +83,8 @@ if [ "$package" -eq 1 ] && [ "$install" -eq 1 ]; then
     exit 2
 fi
 
-# So `wt-go version` names the release as well as the build: mygo appends this
-# to its own -ldflags, hence no -ldflags= prefix here.
-export MYGO_LDFLAGS="-X wtgo/internal/cli.packagedVersion=$target"
-
-# Ask go instead of guessing, so macOS gets build/darwin-arm64/ without a flag.
 goos=$(go env GOOS)
 goarch=$(go env GOARCH)
-platform="$goos/$goarch"
 exe="$build_dir/$goos-$goarch/wt-go"
 
 if [ "$clean" -eq 1 ]; then
@@ -121,7 +95,7 @@ if [ "$clean" -eq 1 ]; then
             # A local build can run in portable mode; its data holds settings
             # and logs, not build artifacts. Never follow a platform symlink.
             shopt -s dotglob nullglob
-            for entry in "$build_dir"/*; do
+            for entry in "$build_dir/$goos-$goarch"; do
                 if [ -d "$entry" ] && [ ! -L "$entry" ]; then
                     for artifact in "$entry"/*; do
                         if [ "${artifact##*/}" != data ] || [ ! -d "$artifact" ]; then
@@ -139,9 +113,8 @@ fi
 cd -- "$root"
 
 if [ "$test" -eq 1 ]; then
-    # CI's first gate is gofmt. Only the files git tracks: refs/ is read-only
-    # reference material and would otherwise fail every local build.
-    unformatted=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
+    # Include new and moved sources without traversing local reference projects.
+    unformatted=$(gofmt -l ./*.go internal locales tools legacy)
     if [ -n "$unformatted" ]; then
         printf '  [ERR] 需要 gofmt：\n%s\n' "$unformatted" >&2
         exit 1
@@ -152,6 +125,7 @@ if [ "$test" -eq 1 ]; then
     }
     # ./... rather than ./internal/...: the locales coverage tests run in CI too,
     # and a local build should not check less than a release does.
+    go run ./tools/ghostty
     go test ./... || {
         printf '  [ERR] 测试失败。\n' >&2
         exit 1
@@ -159,7 +133,7 @@ if [ "$test" -eq 1 ]; then
 fi
 
 if [ "$package" -eq 1 ]; then
-    go tool mygo build -platform "$platform" -skip-installer -skip-dmg -o dist || {
+    go run ./tools/vivabuild -out dist || {
         printf '  [ERR] 打包失败。\n' >&2
         exit 1
     }
@@ -193,24 +167,7 @@ if [ -d /proc ]; then
     fi
 fi
 
-# mygo writes build/<os>-<arch>/ itself, per out in mygo.json; no staging
-# directory, so the artifacts keep matching .mygo-files.
-go tool mygo build -platform "$platform" -skip-installer -skip-dmg || {
-    printf '  [ERR] 编译失败。\n' >&2
-    exit 1
-}
-
-# What a package or an archive wants is a release's, and --package writes it
-# into dist/; a local build keeps the app itself, as .mygo-files lists it. mygo
-# writes the rest either way, so they are removed here rather than shipped
-# beside the binary that a test run starts.
-(
-    cd -- "$(dirname -- "$exe")" || exit 0
-    rm -f -- ./*.deb ./*.rpm ./*.tar.gz ./PKGBUILD ./install.sh
-    for png in ./*-[0-9]*x[0-9]*.png; do
-        [ -e "$png" ] && rm -f -- "$png"
-    done
-)
+go run ./tools/vivabuild -out build
 
 bytes=$(wc -c <"$exe" | tr -d ' ')
 printf '  [OK] %s v%s (%d MB)\n' "$exe" "$target" "$((bytes / 1048576))"
@@ -227,14 +184,12 @@ if [ "$install" -eq 1 ]; then
     src=$(dirname -- "$exe")
     app_dir="$HOME/.local/opt/wt-go"
     menu_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    manifest="$src/.mygo-files"
+    manifest="$src/.wt-go-files"
     if [ ! -f "$manifest" ]; then
-        printf '  [ERR] 找不到 %s：安装清单由 mygo 写在产物旁边。\n' "$manifest" >&2
+        printf '  [ERR] 找不到 %s：安装清单由 vivabuild 写在产物旁边。\n' "$manifest" >&2
         exit 1
     fi
     mkdir -p -- "$app_dir" "$menu_dir"
-    # The manifest, not a file list kept here as well: mygo's own installer
-    # copies the same set for an upgrade, so the two cannot drift apart.
     while IFS= read -r entry; do
         case "$entry" in
             # data/ is the settings directory, handled below; the menu entry is
@@ -256,7 +211,7 @@ if [ "$install" -eq 1 ]; then
             cp -f -- "$src/data/README.txt" "$app_dir/data/README.txt"
         fi
     fi
-    # The entry mygo writes names the binary by name, which only resolves from
+    # The desktop entry names the binary by name, which only resolves from
     # inside its directory; the installed copy names the paths it installed.
     sed -e "s|^Exec=.*|Exec=\"$app_dir/wt-go\"|" \
         -e "s|^Icon=.*|Icon=$app_dir/icon.png|" \

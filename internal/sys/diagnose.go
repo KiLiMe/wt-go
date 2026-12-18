@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"wtgo/internal/terminal/native"
 )
 
 // SettingsFile says what the file the settings live in is, without reading
@@ -167,42 +169,11 @@ func nativeName() string {
 	return "libghostty-vt.so"
 }
 
-// NativeLibrary is the libghostty-vt the terminal plugin would load, in the
-// order it looks: $MYGO_GHOSTTY_VT, next to the executable, then the copies
-// the mygo tool downloaded under %LOCALAPPDATA%\mygo\natives. The variable is
-// the person's choice, but a path it names that is not a file is no answer: the
-// plugin cannot load it, and reporting it as found would hide the copies that
-// would have loaded (E102).
+// NativeLibrary uses the same pin and lookup order as the running terminal.
 func NativeLibrary() (string, error) {
-	name := nativeName()
-	if p := os.Getenv("MYGO_GHOSTTY_VT"); p != "" {
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
-		}
-	}
-	if exe, err := os.Executable(); err == nil {
-		p := filepath.Join(filepath.Dir(exe), name)
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
-		}
-	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
+	path, err := native.Find()
+	if errors.Is(err, os.ErrNotExist) {
 		return "", ErrNoNative
 	}
-	dir := filepath.Join(cache, "mygo", "natives")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return "", ErrNoNative
-	}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		p := filepath.Join(dir, e.Name(), name)
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
-		}
-	}
-	return "", ErrNoNative
+	return path, err
 }

@@ -4,7 +4,8 @@
 package i18n
 
 import (
-	mygoi18n "github.com/egoist/mygo/i18n"
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 
 	"wtgo/locales"
 )
@@ -29,15 +30,20 @@ func Has(key string) bool {
 // Valid tells whether tag names a language, or is "" for the system's: a
 // hand-edited settings file may say anything, and the window shows the
 // system's language rather than refusing to start.
-func Valid(tag string) bool { return tag == "" || mygoi18n.Normalize(tag) != "" }
+func Valid(tag string) bool { _, err := language.Parse(tag); return tag == "" || err == nil }
 
 // Locale is the language the window is in, "" for English, the source
 // language of the catalogs, until the settings name another.
-func Locale() string { return mygoi18n.Locale() }
+func Locale() string { return locales.Locale() }
 
 // Languages are the languages the catalogs are translated to.
 func Languages() []string { return locales.Catalog.Languages() }
 
 // Autonym is the name of locale in its own language, as "简体中文", for the
 // settings to offer it by.
-func Autonym(locale string) string { return mygoi18n.Autonym(locale) }
+func Autonym(locale string) string {
+	if locale == "zh-Hans" {
+		return "简体中文"
+	}
+	return display.Self.Name(language.Make(locale))
+}

@@ -49,14 +49,12 @@ func readSettings() (store.Settings, error) {
 }
 
 func nativeReport() NativeReport {
-	if p := strings.TrimSpace(sys.Getenv("MYGO_GHOSTTY_VT")); p != "" {
-		return NativeReport{Path: p, Env: true, Found: true}
-	}
+	override := strings.TrimSpace(sys.Getenv("MYGO_GHOSTTY_VT"))
 	path, err := sys.NativeLibrary()
 	if err != nil {
-		return NativeReport{}
+		return NativeReport{Path: override, Env: override != ""}
 	}
-	return NativeReport{Path: path, Found: true}
+	return NativeReport{Path: path, Found: true, Env: override != ""}
 }
 
 // conptyReport is the conpty.dll the terminals would be made in. Windows' own

@@ -45,6 +45,7 @@ jobs:
           fi
       - name: vet
         run: go vet ./...
+      - run: go run ./tools/ghostty
       - name: test
         run: go test -race -count=1 ./...
 
@@ -64,6 +65,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - run: go run ./tools/ghostty
       - run: go test -count=1 ./...
 
   build:
@@ -84,13 +86,13 @@ jobs:
           go-version-file: go.mod
           cache: true
       # The archives are named after the version. A tag has to agree with
-      # mygo.json, so a release cannot be labelled one version and contain
-      # another; a branch build just uses what mygo.json says.
+      # viva.toml, so a release cannot be labelled one version and contain
+      # another; a branch build just uses what viva.toml says.
       - name: version
         id: version
         run: |
           set -euo pipefail
-          configured="$(jq -r .version mygo.json)"
+          configured="$(awk -F'"' '/^version[[:space:]]*=/ {print $2;exit}' viva.toml)"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             tag="$GITHUB_REF_NAME"
             if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -98,24 +100,17 @@ jobs:
               exit 1
             fi
             if [ "${tag#v}" != "$configured" ]; then
-              echo "::error::tag $tag but mygo.json says $configured: bump mygo.json, commit, then tag"
+              echo "::error::tag $tag but viva.toml says $configured: bump viva.toml, commit, then tag"
               exit 1
             fi
             echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           else
             echo "version=$configured" >> "$GITHUB_OUTPUT"
           fi
-      # Packaging is the only thing that has to work here; the disk images and
-      # the Windows installer are left out (the installer would download NSIS
-      # on every push).
       - name: package
-        # Same injection as Scripts/build.*: the release archives must answer with
-        # the version they are labelled.
-        env:
-          MYGO_LDFLAGS: -X wtgo/internal/cli.packagedVersion=${{ steps.version.outputs.version }}
-        run: go tool mygo build -platform "${{ matrix.platforms }}" -skip-dmg -skip-installer -o dist
-      # The version in the exe's properties comes from mygo.json alone. Read it
-      # back: a stray .syso in the package makes mygo skip its own resources, and
+        run: go run ./tools/vivabuild -out dist
+      # The version in the exe's properties comes from viva.toml alone. Read it
+      # back: a stray .syso could override embedded resources, and
       # the archive would then be labelled a version the binary does not claim.
       - name: version in the exe
         if: startsWith(matrix.os, 'windows')
@@ -124,7 +119,7 @@ jobs:
           $want = '${{ steps.version.outputs.version }}'
           $got = (Get-Item 'dist/windows-amd64/wt-go.exe').VersionInfo.FileVersion
           if ($got -ne $want) {
-            Write-Host "::error::the exe says '$got', mygo.json says '$want'"
+            Write-Host "::error::the exe says '$got', viva.toml says '$want'"
             exit 1
           }
           Write-Host "  [OK] exe v$got"
@@ -141,7 +136,7 @@ jobs:
           Write-Host "  [OK] $says"
       # A release carries one portable archive per platform, both .zip: the
       # executable with the native library beside it, unpacked anywhere. No
-      # installer, no .deb, no PKGBUILD: mygo build still writes those, they are
+      # installer, no .deb, no PKGBUILD: these are
       # just not shipped.
       - name: portable (linux)
         if: startsWith(matrix.os, 'ubuntu')
@@ -154,11 +149,11 @@ jobs:
           # and the packages want, and those made the archive three times the
           # size of the Windows one. Same list as the Windows step.
           (cd dist/linux-amd64 && zip -qr "$root/$zip" \
-            wt-go libghostty-vt.so LICENSE icon.png icon.svg data .mygo-files)
+            wt-go libghostty-vt.so LICENSE *.txt icon.png icon.svg data .wt-go-files)
           # The archive has to hold the executable and the native library, or
           # it is not portable: fail rather than publish an empty one.
           unzip -l "$zip"
-          for need in wt-go libghostty-vt.so LICENSE .mygo-files; do
+          for need in wt-go libghostty-vt.so LICENSE .wt-go-files; do
             unzip -Z1 "$zip" | grep -qx "$need" || { echo "::error::$zip has no $need"; exit 1; }
           done
           # Nothing that installs the app instead of copying it, and nothing
@@ -177,7 +172,7 @@ jobs:
           $app = Join-Path $root 'dist/windows-amd64'
           $zip = Join-Path $root "out/wt-go_${version}_windows-amd64_portable.zip"
           New-Item -ItemType Directory -Force (Join-Path $root 'out') | Out-Null
-          # -Force: the dotfile (.mygo-files) ships too, and a bare
+          # -Force: the dotfile (.wt-go-files) ships too, and a bare
           # `dist/windows-amd64/*` glob would drop it.
           Compress-Archive -Force -DestinationPath $zip `
             -Path (Get-ChildItem $app -Force).FullName
@@ -189,7 +184,7 @@ jobs:
           # wrote them: compare in the one form the archive means either way.
           $names = [IO.Compression.ZipFile]::OpenRead($zip).Entries | ForEach-Object { $_.FullName -replace '\\', '/' }
           # The ConPTY sits beside the exe in conpty/ (ADR-82), not flat.
-          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', '.mygo-files') {
+          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', '.wt-go-files') {
             if ($names -notcontains $need) { Write-Error "$zip has no $need"; exit 1 }
           }
           $names

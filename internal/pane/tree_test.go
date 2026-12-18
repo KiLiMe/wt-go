@@ -3,14 +3,16 @@ package pane
 import (
 	"testing"
 
-	"github.com/egoist/mygo/plugins/terminal"
+	"sync/atomic"
 
 	"wtgo/internal/layout"
 )
 
 // term is a terminal the tree holds without running anything: these tests
 // only care where the panes are.
-func term() *terminal.Terminal { return &terminal.Terminal{} }
+var nextID atomic.Uint64
+
+func term() ID { return ID(nextID.Add(1)) }
 
 // newTab is a tab of one pane.
 func newTab() *Tab { return New(term()) }
@@ -28,7 +30,7 @@ func TestNew(t *testing.T) {
 // the split, the new pane is the second, and the new pane has the keyboard.
 func TestSplit(t *testing.T) {
 	tb := newTab()
-	held := tb.Root.Term
+	held := tb.Root.ID
 	if !tb.Split(layout.SideBySide, term()) {
 		t.Fatal("split did nothing")
 	}
@@ -41,13 +43,13 @@ func TestSplit(t *testing.T) {
 	if tb.Root.Dir != layout.SideBySide || tb.Root.Share != 0.5 {
 		t.Errorf("dir = %v, share = %v", tb.Root.Dir, tb.Root.Share)
 	}
-	if tb.Root.A.Term != held {
+	if tb.Root.A.ID != held {
 		t.Error("the first pane does not hold what the pane held")
 	}
 	if tb.Focus != tb.Root.B {
 		t.Error("the new pane has no keyboard")
 	}
-	if got := len(tb.Terminals()); got != 2 {
+	if got := len(tb.IDs()); got != 2 {
 		t.Errorf("terminals = %d, want 2", got)
 	}
 }
@@ -76,7 +78,7 @@ func TestClose(t *testing.T) {
 	tb := newTab()
 	tb.Split(layout.SideBySide, term())
 	left := tb.Root.A
-	closed := tb.Focus.Term
+	closed := tb.Focus.ID
 	dropped, ok := tb.Close()
 	if !ok {
 		t.Fatal("tab reported empty")
@@ -115,7 +117,7 @@ func TestCloseAt(t *testing.T) {
 	tb.Split(layout.Stacked, term()) // A | (B1 / B2), the keyboard on B2
 	top := tb.Root.B.A
 	dropped, ok := tb.CloseAt(top)
-	if !ok || dropped == nil {
+	if !ok || dropped == 0 {
 		t.Fatal("close dropped nothing")
 	}
 	if tb.Count() != 2 || !tb.Root.B.Pane() {
@@ -153,5 +155,22 @@ func TestPanes(t *testing.T) {
 	}
 	if panes[0] != tb.Root.A.A || panes[1] != tb.Root.A.B || panes[2] != tb.Root.B {
 		t.Error("panes are out of the order they take room")
+	}
+}
+
+func TestSessionIdentity(t *testing.T) {
+	var sessions Sessions[string]
+	a, b := sessions.Add("left"), sessions.Add("right")
+	tab := New(a)
+	tab.Split(layout.SideBySide, b)
+	if id, alive := tab.CloseAt(New(a).Root); id != 0 || !alive {
+		t.Fatal("foreign node detached a session")
+	}
+	id, alive := tab.Close()
+	if !alive || sessions.Take(id) != "right" || sessions.Get(id) != "" || sessions.Get(tab.Focus.ID) != "left" {
+		t.Fatal("wrong session survived close")
+	}
+	if sessions.Add("next") == id {
+		t.Fatal("stale ID reused")
 	}
 }

@@ -1,12 +1,14 @@
 # wt-go
 
-Windows Terminal 风格的终端：多标签、分栏、profile、配色方案与可录制快捷键，设置是一份 `settings.json`。
+基于 Viva 和 libghostty-vt 的桌面终端，支持多标签、分屏、profile 和配色方案，使用 `settings.json`。
+
+当前主线已切换到 Viva。旧版保留在 `legacy/`，功能覆盖范围与验证方法见 [Viva 迁移说明](docs/Viva迁移.md)。
 
 ## 快速开始
 
 ```pwsh
 git clone https://github.com/KiLiMe/wt-go.git; cd wt-go   # 1 取源码
-pwsh ./Scripts/build.ps1                                  # 2 构建（Linux/macOS：./Scripts/build.sh）
+pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：./Scripts/build.sh）
 ./build/windows-amd64/wt-go.exe                           # 3 运行
 ```
 
@@ -18,20 +20,21 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux/mac
 | 项 | 要求 | 出处 |
 | --- | --- | --- |
 | Go | 1.27.3 | `go.mod` |
-| mygo | fork 分支 `wt-go-pin`（见 `go.mod` `replace` 行） | `go.mod` |
+| Viva | `v0.7.1` | `go.mod` |
+| libghostty-vt | `befcdfd2c3a1`，构建时校验 SHA-256 | `internal/terminal/native/ghostty.json` |
 | Windows | Windows 10 1809+ / 11（ConPTY） | 主要支持与验证目标 |
-| Linux（实验性） | glibc ≥ 2.28；GTK 3、Pango、Cairo（purego 调用，无需 cgo/WebKitGTK）；CJK 字体；`GTK_IM_MODULE` | 见下方安装命令 |
+| Linux（实验性） | X11 或 XWayland、XCB、Pango、Cairo、CJK 字体，可选 Vulkan | 见下方安装命令 |
 | macOS（实验性） | 可编译，CI 仅跑测试不打包 | `.github/workflows/ci.yml` |
 
 Linux 运行库与字体安装：
 
 ```sh
 # Debian / Ubuntu
-sudo apt install libgtk-3-0 libpango-1.0-0 libpangocairo-1.0-0 fonts-noto-cjk
+sudo apt install libxcb1 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-noto-cjk
 # Fedora
-sudo dnf install gtk3 pango pangocairo google-noto-sans-cjk-fonts
+sudo dnf install libxcb cairo pango pangocairo google-noto-sans-cjk-fonts
 # Arch
-sudo pacman -S gtk3 pango noto-fonts-cjk
+sudo pacman -S libxcb cairo pango noto-fonts-cjk
 ```
 
 ## 文档

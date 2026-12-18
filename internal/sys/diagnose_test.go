@@ -7,9 +7,7 @@ import (
 	"testing"
 )
 
-// TestNativeLibraryEnv covers the path $MYGO_GHOSTTY_VT names: a file is the
-// answer; a path with no file behind it is skipped for the copies the plugin
-// would otherwise load, since reporting it as found would hide E102.
+// Diagnostics must not claim a missing or corrupt override can be loaded.
 func TestNativeLibraryEnv(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, nativeName())
@@ -19,15 +17,9 @@ func TestNativeLibraryEnv(t *testing.T) {
 
 	t.Setenv("MYGO_GHOSTTY_VT", file)
 	p, err := NativeLibrary()
-	if err != nil {
-		t.Fatalf("NativeLibrary: %v", err)
+	if err == nil || p != "" {
+		t.Errorf("accepted corrupt library %q", p)
 	}
-	if p != file {
-		t.Errorf("NativeLibrary = %q, want %q", p, file)
-	}
-
-	// Nothing at the path: the answer is a copy the machine actually has, or
-	// an error, never the missing file.
 	gone := filepath.Join(dir, "gone", nativeName())
 	t.Setenv("MYGO_GHOSTTY_VT", gone)
 	p, err = NativeLibrary()

@@ -23,7 +23,7 @@ func checks(r Report) []Check {
 	default:
 		add(fault.BadSettings, false, r.Settings.Error)
 	}
-	add(fault.NativeLib, r.Native.Found, or(r.Native.Path, "no libghostty-vt in $MYGO_GHOSTTY_VT, next to the exe, or under the mygo natives cache"))
+	add(fault.NativeLib, r.Native.Found, or(r.Native.Path, "no verified libghostty-vt in $MYGO_GHOSTTY_VT, beside the executable or in the native library cache"))
 	add(fault.NoShell, len(r.Profiles) > 0, count(len(r.Profiles), "profile"))
 	// One profile that cannot start is a tab that opens empty, which the user
 	// asked for: the check fails and names it.

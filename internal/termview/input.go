@@ -1,0 +1,118 @@
+package termview
+
+import (
+	"unicode/utf8"
+
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
+
+	"wtgo/internal/terminal/vt"
+)
+
+func (v *View) Text(app.TextInputContext) *app.TextInput {
+	if v.Session.Ended() {
+		return nil
+	}
+	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.FontSize, AltSendsEscape: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
+		if e.Kind == app.TextInsert || e.Kind == app.TextPaste {
+			return app.TextState{}, v.Session.Text(e.Text, e.Kind == app.TextPaste)
+		}
+		return app.TextState{}, nil
+	}}
+}
+
+var keys = map[gfx.Key]vt.Key{
+	gfx.KeyTab:       vt.KeyTab,
+	gfx.KeyEnter:     vt.KeyEnter,
+	gfx.KeySpace:     vt.KeySpace,
+	gfx.KeyEscape:    vt.KeyEscape,
+	gfx.KeyLeft:      vt.KeyArrowLeft,
+	gfx.KeyRight:     vt.KeyArrowRight,
+	gfx.KeyUp:        vt.KeyArrowUp,
+	gfx.KeyDown:      vt.KeyArrowDown,
+	gfx.KeyHome:      vt.KeyHome,
+	gfx.KeyEnd:       vt.KeyEnd,
+	gfx.KeyBackspace: vt.KeyBackspace,
+	gfx.KeyDelete:    vt.KeyDelete,
+	gfx.KeyInsert:    vt.KeyInsert,
+	gfx.KeyPageUp:    vt.KeyPageUp,
+	gfx.KeyPageDown:  vt.KeyPageDown,
+}
+
+func (v *View) Key(e gfx.KeyEvent) gfx.EventResult {
+	if v.Session.Ended() {
+		return gfx.EventResult{}
+	}
+	k := vt.KeyEvent{Key: keys[e.Key], Action: vt.KeyPress, Text: e.Text}
+	if e.Release {
+		k.Action = vt.KeyRelease
+	} else if e.Repeat {
+		k.Action = vt.KeyRepeat
+	}
+	if e.Key >= gfx.KeyF1 && e.Key <= gfx.KeyF12 {
+		k.Key = vt.KeyF1 + vt.Key(e.Key-gfx.KeyF1)
+	}
+	if e.Text != "" {
+		r, _ := utf8.DecodeRuneInString(e.Text)
+		k.Unshifted = r
+		if e.Modifiers&gfx.ModifierControl != 0 {
+			k.Text = ""
+		}
+		switch {
+		case r == '[':
+			k.Key = vt.KeyBracketLeft
+		case r == ']':
+			k.Key = vt.KeyBracketRight
+		case r >= 'a' && r <= 'z':
+			k.Key = vt.KeyA + vt.Key(r-'a')
+		case r >= '0' && r <= '9':
+			k.Key = vt.KeyDigit0 + vt.Key(r-'0')
+		}
+	}
+	k.Mods = modifiers(e.Modifiers)
+	if k.Mods == vt.ModCtrl|vt.ModShift && k.Key == vt.KeyC {
+		return gfx.EventResult{Handled: true, ClipboardText: v.Session.Selection()}
+	}
+	v.err = v.Session.Key(k)
+	return gfx.EventResult{Handled: true, Repaint: true}
+}
+
+func modifiers(m gfx.Modifiers) (mods vt.Mods) {
+	if m&gfx.ModifierShift != 0 {
+		mods |= vt.ModShift
+	}
+	if m&gfx.ModifierControl != 0 {
+		mods |= vt.ModCtrl
+	}
+	if m&gfx.ModifierAlt != 0 {
+		mods |= vt.ModAlt
+	}
+	if m&gfx.ModifierMeta != 0 {
+		mods |= vt.ModSuper
+	}
+	return mods
+}
+
+func (v *View) Pointer(e gfx.PointerEvent) {
+	var action vt.MouseAction
+	switch e.Kind {
+	case gfx.PointerDown:
+		action = vt.MousePress
+	case gfx.PointerMove:
+		action = vt.MouseMotion
+	case gfx.PointerUp:
+		action = vt.MouseRelease
+	default:
+		return
+	}
+	button := vt.ButtonNone
+	switch e.Button {
+	case gfx.PointerButtonPrimary:
+		button = vt.ButtonLeft
+	case gfx.PointerButtonSecondary:
+		button = vt.ButtonRight
+	case gfx.PointerButtonMiddle:
+		button = vt.ButtonMiddle
+	}
+	v.err = v.Session.Pointer(action, button, modifiers(e.Modifiers), e.X-v.bounds.X, e.Y-v.bounds.Y)
+}

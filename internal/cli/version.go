@@ -5,14 +5,13 @@ import (
 	"runtime/debug"
 )
 
-// Boundary: which build this is -- the version mygo stamps in, the one the
+// Boundary: which build this is -- the version the manifest names, the one the
 // toolchain recorded, and the pseudo-version it is tidied to.
 
-// packagedVersion is the version mygo.json announces, passed in by the build
-// scripts with -ldflags -X. It is not the same number as the one the toolchain
-// stamps into the binary: that one says which build answered, this one says
-// which release it is meant to be.
 var packagedVersion string
+
+// SetPackagedVersion records the release separately from the source revision.
+func SetPackagedVersion(version string) { packagedVersion = version }
 
 // version is what `wt-go version` and the report call this build: which one
 // answered, and, in a build a script stamped, the release it was packaged as.

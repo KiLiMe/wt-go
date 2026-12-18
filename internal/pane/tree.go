@@ -1,15 +1,13 @@
 package pane
 
 import (
-	"github.com/egoist/mygo/plugins/terminal"
-
 	"wtgo/internal/layout"
 )
 
 // Node is a pane, or the split that holds two of them.
 type Node struct {
-	// Term is the terminal of a pane; a split has none.
-	Term *terminal.Terminal
+	// ID identifies the session of a pane; a split has none.
+	ID ID
 	// Dir and Share are how a split divides its room, the first pane of it
 	// taking Share of the room. A pane has no use for them.
 	Dir   layout.Dir
@@ -20,7 +18,7 @@ type Node struct {
 
 // Pane reports whether n is a pane rather than a split.
 func (n *Node) Pane() bool {
-	return n != nil && n.Term != nil
+	return n != nil && n.ID != 0
 }
 
 // Tab is one tab: the panes it holds, the one with the keyboard, and the
@@ -48,8 +46,8 @@ type Tab struct {
 }
 
 // New is a tab that holds term.
-func New(term *terminal.Terminal) *Tab {
-	root := &Node{Term: term}
+func New(term ID) *Tab {
+	root := &Node{ID: term}
 	return &Tab{Root: root, Focus: root}
 }
 
@@ -67,11 +65,11 @@ func (t *Tab) Count() int {
 	return n
 }
 
-// Terminals are the terminals of the tab's panes, in the order they take
+// IDs are the terminals of the tab's panes, in the order they take
 // room.
-func (t *Tab) Terminals() []*terminal.Terminal {
-	out := make([]*terminal.Terminal, 0, 4)
-	t.Root.each(func(n *Node) { out = append(out, n.Term) })
+func (t *Tab) IDs() []ID {
+	out := make([]ID, 0, 4)
+	t.Root.each(func(n *Node) { out = append(out, n.ID) })
 	return out
 }
 
@@ -91,16 +89,16 @@ func (n *Node) each(fn func(*Node)) {
 // Split divides the pane with the keyboard in two, the pane it held first and
 // a pane that runs term second, and gives the keyboard to the new pane. How
 // many panes a tab may hold is the caller's to decide.
-func (t *Tab) Split(dir layout.Dir, term *terminal.Terminal) bool {
+func (t *Tab) Split(dir layout.Dir, term ID) bool {
 	leaf := t.Focus
-	if !leaf.Pane() {
+	if !leaf.Pane() || term == 0 {
 		return false
 	}
 	// The pane keeps its room: it becomes the split, holding what it held
 	// as its first pane.
-	held := leaf.Term
-	leaf.Term, leaf.Dir, leaf.Share = nil, dir, 0.5
-	leaf.A, leaf.B = &Node{Term: held}, &Node{Term: term}
+	held := leaf.ID
+	leaf.ID, leaf.Dir, leaf.Share = 0, dir, 0.5
+	leaf.A, leaf.B = &Node{ID: held}, &Node{ID: term}
 	t.Focus = leaf.B
 	return true
 }
@@ -109,24 +107,24 @@ func (t *Tab) Split(dir layout.Dir, term *terminal.Terminal) bool {
 // takes the place of that split, and the keyboard when it is a pane. Close
 // hands back the terminal it dropped, and reports whether the tab has panes
 // left.
-func (t *Tab) Close() (*terminal.Terminal, bool) {
+func (t *Tab) Close() (ID, bool) {
 	return t.CloseAt(t.Focus)
 }
 
 // CloseAt drops pane n as Close drops the pane with the keyboard, and leaves
 // the keyboard where it is when n is not the pane that has it.
-func (t *Tab) CloseAt(n *Node) (*terminal.Terminal, bool) {
+func (t *Tab) CloseAt(n *Node) (ID, bool) {
 	if !n.Pane() {
-		return nil, t.Root.Pane()
+		return 0, t.Root != nil
 	}
-	term := n.Term
+	term := n.ID
 	if n == t.Root {
 		t.Root, t.Focus = nil, nil
 		return term, false
 	}
 	split, ok := t.Root.parent(n)
 	if !ok {
-		return term, false
+		return 0, t.Root != nil
 	}
 	sibling := split.A
 	if sibling == n {
