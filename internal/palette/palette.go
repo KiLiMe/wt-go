@@ -101,3 +101,6 @@ func Names(settings store.Settings) []string {
 	}
 	return names
 }
+
+// Mark resolves a profile's optional color against the current scheme.
+func Mark(value string, fallback uint32) uint32 { return parse(value, fallback) }

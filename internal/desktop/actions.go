@@ -47,6 +47,12 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
+	if w.menu {
+		if !e.Release {
+			w.menuKey(e.Key)
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
 	if w.prefs != nil {
 		if !e.Release {
 			w.preferencesKey(e)

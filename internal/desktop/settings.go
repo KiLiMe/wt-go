@@ -2,7 +2,7 @@ package desktop
 
 import (
 	"errors"
-	"fmt"
+
 	"slices"
 
 	"github.com/vivaui/viva/app"
@@ -41,10 +41,10 @@ func (w *Window) apply(s store.Settings) {
 	w.settings = s
 	w.profiles = profile.Resolve(s.Profiles, w.found)
 	language(s.Language)
-	colors := palette.Resolve(s)
+	w.colors = palette.Resolve(s)
 	for _, tab := range w.tabs.Tabs {
 		for _, view := range w.views.All(tab) {
-			configureView(view, s, colors)
+			configureView(view, s, w.colors)
 		}
 	}
 	if !w.explicit {
@@ -95,15 +95,26 @@ func cycle[T comparable](options []T, value T, delta int) T {
 	return options[(i+len(options)+delta)%len(options)]
 }
 
-const settingCount = 8
+const (
+	prefLanguage = iota
+	prefDefault
+	prefWindowConfirm
+	prefClose
+	prefScheme
+	prefFont
+	prefWidth
+	prefScrollback
+	prefPaste
+	settingCount
+)
 
 func (w *Window) adjust(i, d int) {
 	p := w.prefs
 	s := &p.draft
 	switch i {
-	case 0:
+	case prefLanguage:
 		s.Language = cycle([]string{"", "en", "zh-Hans"}, s.Language, d)
-	case 1:
+	case prefDefault:
 		ids := []string{""}
 		for _, profile := range w.profiles {
 			if !profile.Hidden {
@@ -111,17 +122,19 @@ func (w *Window) adjust(i, d int) {
 			}
 		}
 		s.DefaultProfile = cycle(ids, s.DefaultProfile, d)
-	case 2:
+	case prefScheme:
 		s.ColorScheme = cycle(p.schemes, s.ColorScheme, d)
-	case 3:
+	case prefFont:
 		s.Font.Size = max(4, min(200, s.Font.Size+float32(d)))
-	case 4:
+	case prefScrollback:
 		s.ScrollbackMB = max(0, min(1024, s.ScrollbackMB+d))
-	case 5:
+	case prefPaste:
 		s.PasteMultilineConfirm = !s.PasteMultilineConfirm
-	case 6:
+	case prefWindowConfirm:
 		s.ConfirmCloseWindow = !s.ConfirmCloseWindow
-	case 7:
+	case prefWidth:
+		s.TabWidth = cycle([]string{"equal", "compact"}, s.TabWidth, d)
+	case prefClose:
 		s.ConfirmClose = cycle([]store.Confirm{store.ConfirmAlways, store.ConfirmNever, store.ConfirmRunning}, s.ConfirmClose, d)
 	}
 }
@@ -142,82 +155,6 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) {
 		w.adjust(p.selected, 1)
 	case gfx.KeyEnter:
 		w.err = w.save()
-	}
-}
-
-func (w *Window) drawPreferences(c *gfx.Canvas, size gfx.Size) {
-	p := w.prefs
-	s := p.draft
-	labels := [settingCount]string{locales.Language(), locales.DefaultProfile(), locales.ColorScheme(), locales.FontSize(), locales.Scrollback(), locales.PasteMultiline(), locales.ConfirmCloseWindow(), locales.ConfirmClose()}
-	lang := s.Language
-	if lang == "" {
-		lang = locales.SystemLanguage()
-	}
-	toggle := func(v bool) string {
-		if v {
-			return "✓"
-		}
-		return "—"
-	}
-	values := [settingCount]string{lang, profile.Default(w.profiles, s.DefaultProfile, w.device).Name, s.ColorScheme, fmt.Sprint(s.Font.Size), fmt.Sprintf("%d MB", s.ScrollbackMB), toggle(s.PasteMultilineConfirm), toggle(s.ConfirmCloseWindow), map[store.Confirm]string{store.ConfirmNever: locales.Never(), store.ConfirmAlways: locales.Always(), store.ConfirmRunning: locales.Ask()}[s.ConfirmClose]}
-	width := min(size.Width-20, float32(670))
-	x := (size.Width - width) / 2
-	y := float32(12)
-	height := min(float32(464), size.Height-24)
-	rows := max(1, min(settingCount, int((height-92)/46)))
-	start := max(0, p.selected-rows+1)
-	c.PushLayer(1)
-	defer c.PopLayer()
-	screen := gfx.Rect{Width: size.Width, Height: size.Height}
-	c.Fill(screen, gfx.RGBA(0, 0, 0, .6))
-	c.HitWithOptions(controlID(200), screen, locales.Settings(), gfx.HitOptions{SkipFocus: true})
-	c.Rounded(gfx.Rect{X: x, Y: y, Width: width, Height: height}, 9, gfx.RGB24(0x262a33))
-	c.Label(locales.Settings(), gfx.Rect{X: x + 18, Y: y, Width: width - 36, Height: 46}, gfx.TextStyle{Size: 17, Weight: 600, Color: gfx.RGB24(0xffffff)})
-	for i := start; i < min(settingCount, start+rows); i++ {
-		row := gfx.Rect{X: x + 8, Y: y + 46 + float32(i-start)*46, Width: width - 16, Height: 43}
-		if i == p.selected {
-			c.Rounded(row, 6, gfx.RGB24(0x363f51))
-		}
-		text := gfx.TextStyle{Size: 13, Color: gfx.RGB24(0xe6ebf1)}
-		title := row
-		title.X += 10
-		title.Width = width*.45 - 18
-		c.Clip(title)
-		c.Label(labels[i], title, text)
-		c.Unclip()
-		value := row
-		value.X = x + width*.45 + 34
-		value.Width = width*.55 - 80
-		c.Clip(value)
-		c.LabelCenter(values[i], value, text)
-		c.Unclip()
-		for j, glyph := range []string{"‹", "›"} {
-			b := gfx.Rect{X: x + width*.45, Y: row.Y + 4, Width: 32, Height: 34}
-			if j == 1 {
-				b.X = x + width - 44
-			}
-			if button(c, controlID(210+i*2+j), b, labels[i]+" "+glyph, glyph) {
-				p.selected = i
-				w.adjust(i, 2*j-1)
-				c.RequestFrame()
-			}
-		}
-	}
-	for i, title := range []string{locales.Cancel(), locales.Save()} {
-		r := gfx.Rect{X: x + width - 214 + float32(i)*102, Y: y + height - 42, Width: 94, Height: 33}
-		if i == 1 {
-			c.Rounded(r, 5, gfx.RGB24(0x326b9e))
-		}
-		if button(c, controlID(240+i), r, title, title) {
-			if i == 1 {
-				w.err = w.save()
-			} else {
-				w.prefs = nil
-				w.err = nil
-			}
-			c.RequestFrame()
-			return
-		}
 	}
 }
 

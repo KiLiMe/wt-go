@@ -28,6 +28,7 @@ func (w *Window) dismiss() {
 	if p := w.prompt; p != nil && p.kind == action.Find {
 		p.session.Find("")
 	}
+	w.menu = false
 	w.prompt = nil
 	w.focus = 0
 }

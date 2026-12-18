@@ -22,6 +22,10 @@ import (
 )
 
 type Window struct {
+	menu                   bool
+	menuIndex              int
+	menuX                  float32
+	colors                 palette.Colors
 	watch                  *app.DirectoryWatch
 	found                  []profile.Found
 	CloseWindow            func()
@@ -47,7 +51,7 @@ func Open(settings store.Settings, args []string) (*Window, error) {
 }
 
 func OpenAt(settings store.Settings, args []string, dir string) (*Window, error) {
-	w := &Window{startDir: dir, settings: settings, explicit: len(args) > 0}
+	w := &Window{colors: palette.Resolve(settings), startDir: dir, settings: settings, explicit: len(args) > 0}
 	language(settings.Language)
 	var found []profile.Found
 	for _, sh := range sys.Discover() {
@@ -72,7 +76,13 @@ func OpenAt(settings store.Settings, args []string, dir string) (*Window, error)
 }
 
 func (w *Window) Config() app.Config {
-	return app.Config{Title: "wt-go", Width: 960, Height: 600, MinWidth: 320, MinHeight: 180, Invalidator: &w.inv, OnCloseRequest: w.requestClose, OnWake: w.wake, Paint: w.paint, OnKey: w.key, TextInput: w.text, OnScroll: w.scroll}
+	return app.Config{Title: "wt-go",
+		WindowMode: app.WindowCustomTitlebar, TitlebarHeight: stripHeight, ClearColor: app.Color{Alpha: 1}, WindowControls: w.captionStyle,
+		Width: 960, Height: 600, MinWidth: 320, MinHeight: 180,
+		Invalidator:    &w.inv,
+		OnCloseRequest: w.requestClose, OnWake: w.wake,
+		Paint: w.paint, OnKey: w.key, TextInput: w.text, OnScroll: w.scroll,
+	}
 }
 
 func (w *Window) start(p profile.Profile) (pane.ID, error) {
@@ -99,7 +109,7 @@ func (w *Window) start(p profile.Profile) (pane.ID, error) {
 		return 0, err
 	}
 	view := &termview.View{Session: s}
-	configureView(view, w.settings, palette.Resolve(w.settings))
+	configureView(view, w.settings, w.colors)
 	return w.views.Add(view), nil
 }
 
@@ -161,7 +171,7 @@ func (w *Window) active() *termview.View {
 }
 
 func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
-	if w.question != nil || w.prefs != nil {
+	if w.menu || w.question != nil || w.prefs != nil {
 		return nil
 	}
 	if w.prompt != nil {
@@ -185,8 +195,23 @@ func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
 }
 
 func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
-	if w.prefs != nil || w.question != nil {
+	if w.question != nil {
 		return gfx.EventResult{Handled: true}
+	}
+	if w.menu || w.prefs != nil {
+		if e.DeltaY == 0 {
+			return gfx.EventResult{Handled: true}
+		}
+		d := 1
+		if e.DeltaY < 0 {
+			d = -1
+		}
+		if w.menu {
+			w.menuIndex = max(0, min(len(w.choices())-1, w.menuIndex+d))
+		} else {
+			w.prefs.selected = max(0, min(settingCount-1, w.prefs.selected+d))
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	e.DeltaY *= w.settings.ScrollMultiplier
 	if tab, ok := w.tabs.Front(); ok {

@@ -8,7 +8,7 @@ import "github.com/vivaui/viva/gfx"
 // add-line is a compiled vector icon.
 var AddLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -32,7 +32,7 @@ var AddLine = gfx.Icon{
 // arrow-down-s-line is a compiled vector icon.
 var ArrowDownSLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -50,7 +50,7 @@ var ArrowDownSLine = gfx.Icon{
 // arrow-left-s-line is a compiled vector icon.
 var ArrowLeftSLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -68,7 +68,7 @@ var ArrowLeftSLine = gfx.Icon{
 // arrow-right-s-line is a compiled vector icon.
 var ArrowRightSLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -86,7 +86,7 @@ var ArrowRightSLine = gfx.Icon{
 // arrow-up-s-line is a compiled vector icon.
 var ArrowUpSLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -104,7 +104,7 @@ var ArrowUpSLine = gfx.Icon{
 // close-line is a compiled vector icon.
 var CloseLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -128,7 +128,7 @@ var CloseLine = gfx.Icon{
 // settings-3-line is a compiled vector icon.
 var Settings3Line = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{
@@ -194,7 +194,7 @@ var Settings3Line = gfx.Icon{
 // terminal-line is a compiled vector icon.
 var TerminalLine = gfx.Icon{
 	ViewBox: 24.0,
-	Stroke:  2.0,
+	Stroke:  0.0,
 	Cap:     gfx.CapRound,
 	Join:    gfx.JoinRound,
 	Commands: []gfx.PathCommand{

@@ -92,8 +92,8 @@ func TestWindow(t *testing.T) {
 	if w.prefs == nil {
 		t.Fatal("settings not open")
 	}
-	check(s.Keys("down"))
-	check(s.Keys("down"))
+	check(s.ClickLabel(locales.Appearance()))
+	check(s.Frame())
 	check(s.Keys("down"))
 	check(s.Keys("right"))
 	if w.prefs.draft.Font.Size != settings.Font.Size+1 {
