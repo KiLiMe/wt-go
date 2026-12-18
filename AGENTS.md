@@ -2,9 +2,18 @@
 
 ## 约定
 
+- 始终以干净、模块化的方式写代码，架构合理、职责分离。不要因为提了需求就硬塞功能。如果找不到自然的方式实现，且认为该重构才能让整体更干净，提前停下来说明。
+- 项目根路径 AGENTS.md 只写约定、验证和路径，其他放到 docs
 - 始终以干净、模块化的方式写代码，架构合理、职责分离。
-- 不要因为提了需求就硬塞功能。如果找不到自然的方式实现，且认为该重构才能让整体更干净，提前停下来说明。
-- 代码注释用英文（与 mygo 上游一致），文档用中文；注释解释“为什么”，不复述代码。
+- 不要因为是我提的需求就硬塞功能。如果找不到自然的方式实现，且你认为该重构才能让整体更干净，那就提前停下来说明。
+- 代码注释用英文；注释解释“为什么”，不复述代码
+
+## 验证
+
+- 界面交互与截图用 Viva 自带的 headless 会话（`github.com/vivaui/viva/headless`）验证，不要用 XTest 之类控制用户屏幕。
+- 用法：用 `headless.Open(desktop.Configure(page, vapp.Config{...}), nil, headless.Options{Scale: 1})` 打开会话，通过 `Session` 的 `Move` / `Press` / `Release` / `Click` / `DoubleClick` / `Type` / `Keys` 驱动输入，`Frame()` 或 `Snapshot()` 取状态，`Screenshot(path)` 或 `Image()` 保存截图；无头单元测试继续用 `app.Driver`（见 `internal/app/viva_test.go` 的 `openTest`）。
+- 临时截图放 `tmp_agent/`，验证完清理；不要提交到仓库。
+
 
 ## 路径
 
