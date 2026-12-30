@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,6 +40,14 @@ type Session struct {
 	// end the program before killing it. Two seconds matches the desktop's
 	// window close behaviour; tests may shorten it.
 	closeGrace time.Duration
+
+	closeOnce     sync.Once
+	askClipboard  bool
+	clipboardDeny bool
+	clipboardRead func() (string, error)
+	clipMu        sync.Mutex
+	clipQueue     []clipboardRequest
+	clipClosed    bool
 }
 
 // Hooks are the embedder's answers to what the terminal asks of the desktop:
@@ -49,7 +56,14 @@ type Session struct {
 type Hooks struct {
 	ClipboardRead  func() (string, error)
 	ClipboardWrite func(string) bool
-	OnTitle        func()
+	// AskClipboard defers clipboard reads to PendingClipboard instead of
+	// answering them with ClipboardRead, so the window can ask the user.
+	AskClipboard bool
+	// ClipboardDeny answers a read with the protocol's refusal even when no
+	// ClipboardRead is installed, as the deny policy does; without it a nil
+	// reader stays silent so another terminal can answer.
+	ClipboardDeny bool
+	OnTitle       func()
 	// OnPointer, when set, observes each pointer action the session handled.
 	OnPointer func(action vt.MouseAction)
 }
@@ -72,7 +86,7 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	if o.Cols <= 0 || o.Rows <= 0 {
 		o.Cols, o.Rows = 80, 24
 	}
-	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer, closeGrace: 2 * time.Second}
+	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer, closeGrace: 2 * time.Second, askClipboard: hooks.AskClipboard, clipboardDeny: hooks.ClipboardDeny, clipboardRead: hooks.ClipboardRead}
 	effects := vt.Effects{Size: func() (int, int, int, int) { return s.cols, s.rows, s.cw, s.ch }}
 	if pty.PassesReplies() {
 		effects.WritePTY = func(p []byte) { s.send(p) }
@@ -83,26 +97,7 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	effects.Clipboard = func(text string, primary bool) bool {
 		return hooks.ClipboardWrite != nil && hooks.ClipboardWrite(text)
 	}
-	effects.ClipboardRead = func(req vt.ClipboardRead) (vt.ClipboardReply, vt.ClipboardAnswer) {
-		if hooks.ClipboardRead == nil {
-			return vt.ClipboardReply{}, vt.ClipboardRefused
-		}
-		text, err := hooks.ClipboardRead()
-		if err != nil {
-			return vt.ClipboardReply{}, vt.ClipboardRefused
-		}
-		reply := vt.ClipboardReply{Available: []string{"text/plain"}}
-		mimes := req.Mimes
-		if len(mimes) == 0 && !req.List {
-			mimes = []string{"text/plain"}
-		}
-		for _, mime := range mimes {
-			if mime == "text/plain" || strings.HasPrefix(mime, "text/plain") {
-				reply.Contents = map[string][]byte{mime: []byte(text)}
-			}
-		}
-		return reply, vt.ClipboardAnswered
-	}
+	effects.ClipboardRead = s.readClipboard
 	s.screen, err = vt.NewTerminal(s.cols, s.rows, effects)
 	if err != nil {
 		return nil, err
@@ -141,6 +136,9 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	go func() {
 		code, waitErr := s.process.Wait()
 		s.exitCode, s.exitErr = code, waitErr
+		// The program can no longer read the answer; drop any pending
+		// clipboard read and tell the window its prompt is stale.
+		s.dropClipboard()
 		close(s.exited)
 		invalidate()
 	}()
@@ -178,12 +176,12 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 }
 
 func (s *Session) Close() {
-	select {
-	case <-s.done:
-		return
-	default:
-		close(s.done)
-	}
+	s.closeOnce.Do(s.close)
+}
+
+func (s *Session) close() {
+	close(s.done)
+	s.dropClipboard()
 	if s.process != nil {
 		// Close the PTY first: on Unix its master close sends SIGHUP, and on
 		// Windows ClosePseudoConsole sends CTRL_CLOSE_EVENT, so a program can

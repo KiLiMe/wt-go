@@ -20,7 +20,6 @@ func scopedID(scope gfx.Scope, key string) gfx.ID {
 	return scope.At(int(h.Sum32() & 0x3fffffff))
 }
 
-func prefsID(name string) gfx.ID   { return scopedID(prefsCtlScope, name) }
-func navID(name string) gfx.ID     { return scopedID(navScope, name) }
-func popupID(name string) gfx.ID   { return scopedID(popupScope, name) }
-func tabMenuID(name string) gfx.ID { return scopedID(tabMenuScope, name) }
+func prefsID(name string) gfx.ID { return scopedID(prefsCtlScope, name) }
+func navID(name string) gfx.ID   { return scopedID(navScope, name) }
+func popupID(name string) gfx.ID { return scopedID(popupScope, name) }

@@ -3,6 +3,7 @@ package termview
 
 import (
 	"math"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -63,6 +64,12 @@ type View struct {
 	hoverStart         int
 	hoverEnd           int
 	hoverActive        bool
+
+	// Cursor blink state. blinkStart is on the frame clock, so a static
+	// canvas without a clock never advances and never asks for frames.
+	blinkStart   time.Duration
+	blinkFocused bool
+	blinkHidden  bool
 }
 
 func (v *View) Config(inv *app.Invalidator) app.Config {
@@ -219,6 +226,26 @@ func luminanceOf(c gfx.Color) float64 {
 	return .2126*lin(c.Red) + .7152*lin(c.Green) + .0722*lin(c.Blue)
 }
 
+// cursorBlinkPeriod is one half-cycle of the cursor blink, as main's 600ms.
+const cursorBlinkPeriod = 600 * time.Millisecond
+
+// padSpan is a run of adjacent cells with the same background, in columns.
+// cursor marks an inverse-video cell, which is how a program draws its own
+// cursor: it stays inside its cell rather than extending into the padding.
+type padSpan struct {
+	x0, x1 int
+	c      vt.RGB
+	cursor bool
+}
+
+// padRow is a row's background spans and whether every cell has a background
+// of its own, other than the default. PaddingExtend only extends filled rows,
+// PaddingExtendAlways extends every row.
+type padRow struct {
+	filled bool
+	spans  []padSpan
+}
+
 func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, h float32, focused bool) gfx.Rect {
 	size, selection := v.FontSize, v.Selection
 	colors := r.Colors()
@@ -226,64 +253,61 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	cur := r.Cursor()
 	cursor := gfx.Rect{X: bounds.X + float32(cur.X)*w, Y: bounds.Y + float32(cur.Y)*h, Width: w, Height: h}
 	cols, rows := max(1, int(bounds.Width/w)), max(1, int(bounds.Height/h))
-	var top, bottom, left, right []gfx.Color
 	extend := v.PaddingColor == "extend" || v.PaddingColor == "always"
+	always := v.PaddingColor == "always"
+	var pads []padRow
 	if extend && (v.PaddingX > 0 || v.PaddingY > 0) {
-		top = make([]gfx.Color, cols)
-		bottom = make([]gfx.Color, cols)
-		left = make([]gfx.Color, rows)
-		right = make([]gfx.Color, rows)
+		pads = make([]padRow, rows)
 	}
 	r.Rows()
 	var marks []rune
-	for y := 0; r.NextRow(); y++ {
+	for y := 0; r.NextRow() && y < rows; y++ {
 		start, end, selected := r.RowSelection()
-		for x, cell := range r.RowCells() {
+		row := padRow{filled: true}
+		cells := r.RowCells()
+		for x := 0; x < len(cells) && x < cols; x++ {
+			cell := cells[x]
 			if cell.Wide == vt.SpacerTail || cell.Wide == vt.SpacerHead {
 				continue
 			}
-			rect := gfx.Rect{X: bounds.X + w*float32(x), Y: bounds.Y + h*float32(y), Width: w, Height: h}
+			width := 1
 			if cell.Wide == vt.WideChar {
-				rect.Width *= 2
+				width = 2
 			}
+			rect := gfx.Rect{X: bounds.X + w*float32(x), Y: bounds.Y + h*float32(y), Width: w * float32(width), Height: h}
 			var style vt.Style
 			if cell.Style != 0 {
 				style = r.CellStyle(x)
 			}
 			fg, bg := resolve(style.FG, &colors.Palette, colors.Foreground), resolve(style.BG, &colors.Palette, colors.Background)
+			hasBg := style.BG.Kind != 0
 			if cell.HasBackground {
 				bg = cell.Background
 				if cell.Palette {
 					bg = colors.Palette[bg.R]
 				}
+				hasBg = true
 			}
-			if style.Inverse {
+			inverse := style.Inverse
+			if inverse {
 				fg, bg = bg, fg
+				hasBg = true
+			}
+			if extend {
+				if !hasBg || bg == colors.Background {
+					row.filled = false
+				}
+				x1 := min(x+width, cols)
+				if n := len(row.spans); n > 0 && row.spans[n-1].x1 == x && row.spans[n-1].c == bg {
+					row.spans[n-1].x1 = x1
+					row.spans[n-1].cursor = row.spans[n-1].cursor && inverse
+				} else {
+					row.spans = append(row.spans, padSpan{x0: x, x1: x1, c: bg, cursor: inverse})
+				}
 			}
 			if selected && x >= start && x <= end {
 				bg = vt.RGB{R: uint8(selection >> 16), G: uint8(selection >> 8), B: uint8(selection)}
 				fg = vt.RGB{R: 255, G: 255, B: 255}
-			}
-			if extend {
-				col := color(bg)
-				if y == 0 {
-					top[min(x, len(top)-1)] = col
-					if cell.Wide == vt.WideChar && x+1 < len(top) {
-						top[x+1] = col
-					}
-				}
-				if y == rows-1 {
-					bottom[min(x, len(bottom)-1)] = col
-					if cell.Wide == vt.WideChar && x+1 < len(bottom) {
-						bottom[x+1] = col
-					}
-				}
-				if x == 0 && y < len(left) {
-					left[y] = col
-				}
-				if x == cols-1 && y < len(right) {
-					right[y] = col
-				}
 			}
 			if bg != colors.Background {
 				c.Fill(rect, v.fade(color(bg)))
@@ -321,51 +345,64 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 				c.Fill(line, v.fade(gfx.RGB(0x4d, 0xa6, 0xff)))
 			}
 		}
+		if extend {
+			pads[y] = row
+		}
 	}
-	if extend {
+	if extend && len(pads) > 0 {
 		padL := bounds.X - pane.X
-		padT := bounds.Y - pane.Y
 		padR := pane.X + pane.Width - (bounds.X + bounds.Width)
-		padB := pane.Y + pane.Height - (bounds.Y + bounds.Height)
-		bg := v.fade(color(colors.Background))
-		get := func(list []gfx.Color, i int) gfx.Color {
-			if i >= 0 && i < len(list) {
-				return v.fade(list[i])
+		extends := func(row padRow) bool { return always || row.filled }
+		for y, row := range pads {
+			if len(row.spans) == 0 || !extends(row) {
+				continue
 			}
-			return bg
-		}
-		for x := 0; x < cols; x++ {
-			rx := bounds.X + w*float32(x)
-			if padT > 0 {
-				c.Fill(gfx.Rect{X: rx, Y: pane.Y, Width: w, Height: padT}, get(top, x))
-			}
-			if padB > 0 {
-				c.Fill(gfx.Rect{X: rx, Y: bounds.Y + bounds.Height, Width: w, Height: padB}, get(bottom, x))
-			}
-		}
-		for y := 0; y < rows; y++ {
 			ry := bounds.Y + h*float32(y)
-			if padL > 0 {
-				c.Fill(gfx.Rect{X: pane.X, Y: ry, Width: padL, Height: h}, get(left, y))
+			if first := row.spans[0]; first.x0 == 0 && !first.cursor && padL > 0 {
+				c.Fill(gfx.Rect{X: pane.X, Y: ry, Width: padL, Height: h}, v.fade(color(first.c)))
 			}
-			if padR > 0 {
-				c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: ry, Width: padR, Height: h}, get(right, y))
+			if last := row.spans[len(row.spans)-1]; last.x1 >= cols && !last.cursor && padR > 0 {
+				c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: ry, Width: padR, Height: h}, v.fade(color(last.c)))
 			}
 		}
-		if padL > 0 && padT > 0 {
-			c.Fill(gfx.Rect{X: pane.X, Y: pane.Y, Width: padL, Height: padT}, get(top, 0))
+		vertical := func(row padRow, y0, y1 float32) {
+			if y1 <= y0 || len(row.spans) == 0 || !extends(row) {
+				return
+			}
+			for _, sp := range row.spans {
+				if sp.cursor {
+					continue
+				}
+				x0 := bounds.X + float32(sp.x0)*w
+				x1 := bounds.X + float32(sp.x1)*w
+				if sp.x0 == 0 {
+					x0 = pane.X
+				}
+				if sp.x1 >= cols {
+					x1 = pane.X + pane.Width
+				}
+				c.Fill(gfx.Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}, v.fade(color(sp.c)))
+			}
 		}
-		if padR > 0 && padT > 0 {
-			c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: pane.Y, Width: padR, Height: padT}, get(top, len(top)-1))
-		}
-		if padL > 0 && padB > 0 {
-			c.Fill(gfx.Rect{X: pane.X, Y: bounds.Y + bounds.Height, Width: padL, Height: padB}, get(bottom, 0))
-		}
-		if padR > 0 && padB > 0 {
-			c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: bounds.Y + bounds.Height, Width: padR, Height: padB}, get(bottom, len(bottom)-1))
-		}
+		vertical(pads[0], pane.Y, bounds.Y)
+		vertical(pads[len(pads)-1], bounds.Y+float32(rows)*h, pane.Y+pane.Height)
 	}
-	if focused && cur.Visible && cur.InView {
+	showCursor := focused && cur.Visible && cur.InView
+	v.blinkHidden = false
+	if showCursor && cur.Blinking && c.WindowActive() && c.HasClock() {
+		if !v.blinkFocused {
+			v.blinkFocused = true
+			v.blinkStart = c.Now()
+		}
+		since := max(c.Now()-v.blinkStart, 0)
+		phase := since % (2 * cursorBlinkPeriod)
+		v.blinkHidden = phase >= cursorBlinkPeriod
+		c.RequestFrameIn(cursorBlinkPeriod - phase%cursorBlinkPeriod)
+		showCursor = !v.blinkHidden
+	} else {
+		v.blinkFocused = false
+	}
+	if showCursor {
 		bar := cursor
 		switch cur.Style {
 		case vt.CursorUnderline:

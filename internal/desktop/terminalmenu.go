@@ -1,0 +1,132 @@
+package desktop
+
+import (
+	"github.com/vivaui/viva/app"
+	"github.com/vivaui/viva/gfx"
+
+	"wtgo/internal/termview"
+	"wtgo/locales"
+)
+
+type terminalMenuState struct {
+	popupMenu
+	view *termview.View
+	// clipboard is read when the menu opens so Paste is disabled when there is
+	// nothing to paste, without a native clipboard call on every painted frame.
+	clipboard string
+}
+
+// openTerminalMenu opens the terminal's context menu at the pointer. Only one
+// popup overlay may hold the keyboard, so any other overlay is dismissed first.
+func (w *Window) openTerminalMenu(v *termview.View, x, y float32) {
+	if v == nil || v.Session == nil {
+		return
+	}
+	w.dismiss()
+	w.closeExclusive()
+	text, _ := app.ClipboardText()
+	m := &terminalMenuState{
+		popupMenu: popupMenu{x: x, y: y, width: 196},
+		view:      v,
+		clipboard: text,
+	}
+	m.selected = firstMenuItem(w.terminalMenuItems(m))
+	w.termMenu = m
+	w.inv.Invalidate()
+}
+
+func (w *Window) closeTerminalMenu() {
+	w.termMenu = nil
+	// Clearing the remembered pane focus makes the next frame ask Viva for
+	// focus on the terminal again, so typing works after the menu closes.
+	w.focus = 0
+}
+
+// terminalMenuItems matches main's terminal context menu: Copy, Paste,
+// Select All, a separator, and Clear Terminal. Copy keeps the selection as
+// Ctrl+Shift+C does; Clear Terminal is disabled on the alternate screen.
+func (w *Window) terminalMenuItems(m *terminalMenuState) []menuItem {
+	if m == nil || m.view == nil || m.view.Session == nil {
+		return nil
+	}
+	s := m.view.Session
+	selected := s.Selection()
+	return []menuItem{
+		{
+			label:    locales.Copy(),
+			disabled: selected == "",
+			run: func() {
+				if text := s.Selection(); text != "" {
+					_ = app.SetClipboardText(text)
+				}
+			},
+		},
+		{
+			label:    locales.Paste(),
+			disabled: m.clipboard == "",
+			run:      func() { w.pasteText(s, m.clipboard) },
+		},
+		{
+			label: locales.SelectAll(),
+			run: func() {
+				if text := s.SelectAll(); text != "" && m.view.CopyOnSelect {
+					_ = app.SetClipboardText(text)
+				}
+				w.inv.Invalidate()
+			},
+		},
+		{},
+		{
+			label:    locales.ClearTerminal(),
+			disabled: s.AltScreen(),
+			run: func() {
+				s.ClearScreen()
+				w.inv.Invalidate()
+			},
+		},
+	}
+}
+
+func (w *Window) terminalMenuKey(e gfx.KeyEvent) {
+	m := w.termMenu
+	if m == nil {
+		return
+	}
+	items := w.terminalMenuItems(m)
+	if len(items) == 0 {
+		w.closeTerminalMenu()
+		return
+	}
+	run, closed := menuKeyEvent(e, items, &m.selected)
+	if !closed {
+		return
+	}
+	w.closeTerminalMenu()
+	if run != nil {
+		run()
+	}
+}
+
+func (w *Window) drawTerminalMenu(c *gfx.Canvas, size gfx.Size) {
+	m := w.termMenu
+	if m == nil {
+		return
+	}
+	items := w.terminalMenuItems(m)
+	if len(items) == 0 {
+		w.termMenu = nil
+		return
+	}
+	chosen, closed := w.drawMenu(c, size, &m.popupMenu, items, termMenuScope, stripHeight+2, true)
+	if !closed {
+		return
+	}
+	w.closeTerminalMenu()
+	if chosen >= 0 {
+		it := items[chosen]
+		if it.label != "" && !it.disabled && it.run != nil {
+			it.run()
+		}
+	}
+	c.RequestFrame()
+}

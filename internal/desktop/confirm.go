@@ -9,6 +9,9 @@ import (
 	"wtgo/locales"
 )
 
+// question is a modal yes/no dialog. The width of the struct is kept as the
+// historical four fields: callers build it positionally, and the clipboard
+// prompt's reject action and session live on Window beside it.
 type question struct {
 	title, body, yes string
 	accept           func()
@@ -21,12 +24,39 @@ func (w *Window) ask(q question) {
 	w.inv.Invalidate()
 }
 
+// askClipboard is ask with a deny label and reject action, used by the
+// clipboard read prompt. Escape and Cancel both run reject.
+func (w *Window) askClipboard(q question, no string, reject func(), s *terminal.Session) {
+	w.dismiss()
+	w.closeExclusive()
+	w.question = &q
+	w.questionNo = no
+	w.questionReject = reject
+	w.questionClipboard = s
+	w.inv.Invalidate()
+}
+
+func (w *Window) clearQuestion() {
+	w.question = nil
+	w.questionNo = ""
+	w.questionReject = nil
+	w.questionClipboard = nil
+}
+
 func (w *Window) answer(yes bool) {
 	q := w.question
-	w.question = nil
-	if yes && q != nil {
-		q.accept()
+	reject := w.questionReject
+	w.clearQuestion()
+	if q != nil {
+		if yes {
+			if q.accept != nil {
+				q.accept()
+			}
+		} else if reject != nil {
+			reject()
+		}
 	}
+	w.presentClipboardPrompt()
 	w.inv.Invalidate()
 }
 
@@ -128,9 +158,13 @@ func (w *Window) drawQuestion(c *gfx.Canvas, size gfx.Size) {
 	c.RoundedBorder(box, 10, 1, t.border, t.card)
 	c.Label(q.title, gfx.Rect{X: x + 20, Y: y + 16, Width: width - 40, Height: 28}, gfx.TextStyle{Size: 16, Weight: 600, Color: t.text})
 	c.LabelOrEllipsis(q.body, gfx.Rect{X: x + 20, Y: y + 50, Width: width - 40, Height: 36}, gfx.TextStyle{Size: 13, Color: t.text})
+	no := w.questionNo
+	if no == "" {
+		no = locales.Cancel()
+	}
 	cancel := gfx.Rect{X: x + width - 222, Y: y + height - 52, Width: 96, Height: 34}
 	yes := gfx.Rect{X: x + width - 116, Y: y + height - 52, Width: 96, Height: 34}
-	if overlayButton(c, t, controlID(101), cancel, locales.Cancel(), false, false) {
+	if overlayButton(c, t, controlID(101), cancel, no, false, false) {
 		w.answer(false)
 		c.RequestFrame()
 		return

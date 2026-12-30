@@ -15,6 +15,7 @@ func (v *View) Text(app.TextInputContext) *app.TextInput {
 	}
 	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.FontSize, AltSendsEscape: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
 		if e.Kind == app.TextInsert || e.Kind == app.TextPaste {
+			v.blinkFocused = false // typing shows the cursor again
 			return app.TextState{}, v.Session.Text(e.Text, e.Kind == app.TextPaste)
 		}
 		return app.TextState{}, nil
@@ -42,6 +43,9 @@ var keys = map[gfx.Key]vt.Key{
 func (v *View) Key(e gfx.KeyEvent) gfx.EventResult {
 	if v.Session.Ended() {
 		return gfx.EventResult{}
+	}
+	if !e.Release {
+		v.blinkFocused = false // a key shows the cursor on the next frame
 	}
 	k := vt.KeyEvent{Key: keys[e.Key], Action: vt.KeyPress, Text: e.Text}
 	if e.Release {

@@ -40,11 +40,15 @@ type Window struct {
 	badData                []byte
 	explicit               bool
 	question               *question
+	questionNo             string
+	questionReject         func()
+	questionClipboard      *terminal.Session
 	prompt                 *prompt
 	pal                    *paletteState
 	about                  *aboutState
 	renaming               *renameState
 	tabMenu                *tabMenuState
+	termMenu               *terminalMenuState
 	showFrames             bool
 	shownTitle             string
 	meter                  frameMeter
@@ -265,19 +269,21 @@ func (w *Window) startIn(p profile.Profile, dir string) (pane.ID, error) {
 		dir = w.settings.StartDirectory
 	}
 	resolvedDir := sys.ExpandPath(sys.StartDir(dir))
-	readClipboard := w.settings.ClipboardRead == "allow"
+	// Clipboard policy is fixed for the tab's lifetime: a change applies to
+	// new tabs, as the settings page says. Ask mode defers reads to a prompt
+	// in the window; deny installs no reader, so the library refuses them.
+	readClipboard := w.settings.ClipboardRead == "allow" || w.settings.ClipboardRead == "ask"
 	writeClipboard := w.settings.ClipboardWrite != "deny"
 	hooks := terminal.Hooks{
-		OnTitle: func() { w.inv.Invalidate() },
-		ClipboardRead: func() (string, error) {
-			if !readClipboard {
-				return "", errors.New("clipboard read denied")
-			}
-			return app.ClipboardText()
-		},
+		OnTitle:       func() { w.inv.Invalidate() },
+		AskClipboard:  w.settings.ClipboardRead == "ask",
+		ClipboardDeny: w.settings.ClipboardRead == "deny",
 		ClipboardWrite: func(text string) bool {
 			return writeClipboard && app.SetClipboardText(text) == nil
 		},
+	}
+	if readClipboard {
+		hooks.ClipboardRead = app.ClipboardText
 	}
 	s, err := terminal.StartWith(pty.Options{Path: path, Args: args, Dir: resolvedDir, Env: append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")}, hooks, w.inv.Invalidate)
 	if err != nil {
@@ -358,6 +364,7 @@ func (w *Window) closeTab(i int) {
 	if tab == w.settingsTab {
 		w.closeSettingsState()
 	}
+	w.cancelClipboardQuestion(tab)
 	for _, id := range tab.IDs() {
 		if v := w.views.Take(id); v != nil {
 			v.Session.Close()
@@ -402,7 +409,7 @@ func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
 	if w.showingSettings() {
 		return w.preferencesText(ctx)
 	}
-	if w.menu {
+	if w.menu || w.tabMenu != nil || w.termMenu != nil {
 		return nil
 	}
 	if w.prompt != nil {

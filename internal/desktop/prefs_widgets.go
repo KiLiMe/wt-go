@@ -3,7 +3,6 @@ package desktop
 import (
 	"math"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/vivaui/viva/gfx"
@@ -340,11 +339,15 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command s
 		return
 	}
 	if key := profile.IconKey(mark); key != "" {
-		bg, fg, symbol := presetLook(key)
-		c.Rounded(r, 3, gfx.RGB(bg[0], bg[1], bg[2]))
-		c.LabelCenter(symbol, r, gfx.TextStyle{Size: min(r.Height-4, 12), Weight: 700, Color: gfx.RGB(fg[0], fg[1], fg[2])})
-		return
+		if ic, ok := icons.Preset(key); ok {
+			// The preset brings its own face and mark colors; DrawIcon's tint
+			// only contributes alpha to layered icons.
+			c.DrawIcon(ic, r, gfx.RGBA(1, 1, 1, 1))
+			return
+		}
 	}
+	// An unknown preset key, or no mark at all, falls back to the plain
+	// terminal mark on the profile's color, as main's tab mark does.
 	face, ink := t.border, t.text
 	if color != "" {
 		face = gfx.RGB24(palette.Mark(color, 0xcccccc))
@@ -353,43 +356,6 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command s
 	c.Rounded(r, r.Width*.3, face)
 	size := r.Width * .62
 	c.DrawIcon(icons.TerminalLine, gfx.Rect{X: r.X + (r.Width-size)/2, Y: r.Y + (r.Height-size)/2, Width: size, Height: size}, ink)
-}
-
-func presetLook(key string) (bg, fg [3]uint8, symbol string) {
-	switch {
-	case strings.HasPrefix(key, "pwsh7:"):
-		if strings.HasSuffix(key, ":light") {
-			return [3]uint8{0xe4, 0xe4, 0xe7}, [3]uint8{0x1d, 0x4e, 0xd8}, ">_"
-		}
-		if strings.HasSuffix(key, ":violet") {
-			return [3]uint8{0x2e, 0x10, 0x65}, [3]uint8{0xc0, 0x84, 0xfc}, ">_"
-		}
-		return [3]uint8{0x1b, 0x22, 0x33}, [3]uint8{0x60, 0xa5, 0xfa}, ">_"
-	case strings.HasPrefix(key, "powershell:"):
-		switch {
-		case strings.HasSuffix(key, ":ocean"):
-			return [3]uint8{0x16, 0x4e, 0x63}, [3]uint8{0xa5, 0xf3, 0xfc}, ">_"
-		case strings.HasSuffix(key, ":amber"):
-			return [3]uint8{0x18, 0x18, 0x1b}, [3]uint8{0xf5, 0x9e, 0x0b}, ">_"
-		}
-		return [3]uint8{0x01, 0x24, 0x56}, [3]uint8{0x93, 0xc5, 0xfd}, ">_"
-	case strings.HasPrefix(key, "cmd:"):
-		switch {
-		case strings.HasSuffix(key, ":matrix"):
-			return [3]uint8{0x05, 0x0a, 0x06}, [3]uint8{0x22, 0xc5, 0x5e}, ">_"
-		case strings.HasSuffix(key, ":amber"):
-			return [3]uint8{0x14, 0x0d, 0x04}, [3]uint8{0xfc, 0xd3, 0x4d}, ">_"
-		}
-		return [3]uint8{0x0c, 0x0c, 0x0c}, [3]uint8{0xf4, 0xf4, 0xf5}, ">_"
-	default: // bash
-		switch {
-		case strings.HasSuffix(key, ":ubuntu"):
-			return [3]uint8{0x2c, 0x00, 0x1e}, [3]uint8{0xe9, 0x54, 0x20}, "$"
-		case strings.HasSuffix(key, ":arch"):
-			return [3]uint8{0x0f, 0x17, 0x2a}, [3]uint8{0x17, 0x93, 0xd1}, "$"
-		}
-		return [3]uint8{0x22, 0x27, 0x2b}, [3]uint8{0x4e, 0xaa, 0x25}, "$"
-	}
 }
 
 // drawPreview paints a terminal card from the live draft: the scheme, the

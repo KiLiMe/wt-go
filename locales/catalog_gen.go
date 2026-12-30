@@ -468,6 +468,14 @@ func Menu() string { return In(Locale()).Menu() }
 // in the language of msgs.
 func (msgs Messages) Menu() string { return Catalog.Format(msgs.locale, "menu", nil) }
 
+// Copy says "Copy"
+// in the language the app shows.
+func Copy() string { return In(Locale()).Copy() }
+
+// Copy says "Copy"
+// in the language of msgs.
+func (msgs Messages) Copy() string { return Catalog.Format(msgs.locale, "copy", nil) }
+
 // Paste says "Paste"
 // in the language the app shows.
 func Paste() string { return In(Locale()).Paste() }
@@ -475,6 +483,22 @@ func Paste() string { return In(Locale()).Paste() }
 // Paste says "Paste"
 // in the language of msgs.
 func (msgs Messages) Paste() string { return Catalog.Format(msgs.locale, "paste", nil) }
+
+// SelectAll says "Select All"
+// in the language the app shows.
+func SelectAll() string { return In(Locale()).SelectAll() }
+
+// SelectAll says "Select All"
+// in the language of msgs.
+func (msgs Messages) SelectAll() string { return Catalog.Format(msgs.locale, "selectAll", nil) }
+
+// ClearTerminal says "Clear Terminal"
+// in the language the app shows.
+func ClearTerminal() string { return In(Locale()).ClearTerminal() }
+
+// ClearTerminal says "Clear Terminal"
+// in the language of msgs.
+func (msgs Messages) ClearTerminal() string { return Catalog.Format(msgs.locale, "clearTerminal", nil) }
 
 // CopyOrPaste says "Copy or paste"
 // in the language the app shows.
@@ -1489,6 +1513,36 @@ func ClipboardRead() string { return In(Locale()).ClipboardRead() }
 // ClipboardRead says "Clipboard read"
 // in the language of msgs.
 func (msgs Messages) ClipboardRead() string { return Catalog.Format(msgs.locale, "clipboardRead", nil) }
+
+// ClipboardReadTitle says "A program wants to read the clipboard"
+// in the language the app shows.
+func ClipboardReadTitle() string { return In(Locale()).ClipboardReadTitle() }
+
+// ClipboardReadTitle says "A program wants to read the clipboard"
+// in the language of msgs.
+func (msgs Messages) ClipboardReadTitle() string {
+	return Catalog.Format(msgs.locale, "clipboardReadTitle", nil)
+}
+
+// ClipboardReadDeny says "Deny"
+// in the language the app shows.
+func ClipboardReadDeny() string { return In(Locale()).ClipboardReadDeny() }
+
+// ClipboardReadDeny says "Deny"
+// in the language of msgs.
+func (msgs Messages) ClipboardReadDeny() string {
+	return Catalog.Format(msgs.locale, "clipboardReadDeny", nil)
+}
+
+// ClipboardReadEmpty says "The clipboard is empty."
+// in the language the app shows.
+func ClipboardReadEmpty() string { return In(Locale()).ClipboardReadEmpty() }
+
+// ClipboardReadEmpty says "The clipboard is empty."
+// in the language of msgs.
+func (msgs Messages) ClipboardReadEmpty() string {
+	return Catalog.Format(msgs.locale, "clipboardReadEmpty", nil)
+}
 
 // ClipboardReadNote says "What a program gets when it asks for the clipboard. Refused unless allowed here: a program that can read it sees what you copied elsewhere. Applies to new tabs."
 // in the language the app shows.

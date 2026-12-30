@@ -9,6 +9,7 @@ import (
 	"wtgo/internal/icons"
 	"wtgo/internal/layout"
 	"wtgo/internal/pane"
+	"wtgo/internal/terminal"
 	"wtgo/internal/termview"
 	"wtgo/locales"
 )
@@ -85,6 +86,10 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	if w.tabMenu != nil {
 		w.drawTabMenu(c, size)
 	}
+	if w.termMenu != nil {
+		w.drawTerminalMenu(c, size)
+	}
+	w.presentClipboardPrompt()
 	if w.pal != nil {
 		w.drawPalette(c, size)
 	}
@@ -110,6 +115,16 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 // terminalPointer handles the mouse in a terminal pane: right-click actions,
 // copy-on-select, and then the session's own pointer handling.
 func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
+	// The menu policy owns both ends of a secondary click: opening the menu on
+	// press and swallowing the release, so a program tracking the mouse never
+	// receives a right-click it would act on.
+	if v.RightClick == "menu" && e.Button == gfx.PointerButtonSecondary &&
+		(e.Kind == gfx.PointerDown || e.Kind == gfx.PointerUp) {
+		if e.Kind == gfx.PointerDown {
+			w.openTerminalMenu(v, e.X, e.Y)
+		}
+		return
+	}
 	if e.Kind == gfx.PointerDown && e.Button == gfx.PointerButtonSecondary {
 		handled := true
 		priority := v.RightClickPriority
@@ -127,8 +142,6 @@ func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
 			} else {
 				handled = false
 			}
-		case "menu":
-			handled = false
 		default: // copyOrPaste
 			if priority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
 				if v.SelectionText() != "" {
@@ -163,10 +176,17 @@ func (w *Window) pasteClipboard(v *termview.View) {
 	if err != nil || text == "" {
 		return
 	}
-	if w.guardPaste(v.Session, text) {
+	w.pasteText(v.Session, text)
+}
+
+func (w *Window) pasteText(s *terminal.Session, text string) {
+	if s == nil || text == "" {
 		return
 	}
-	w.setError(v.Session.Text(text, true))
+	if w.guardPaste(s, text) {
+		return
+	}
+	w.setError(s.Text(text, true))
 }
 
 func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {

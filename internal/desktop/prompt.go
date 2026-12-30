@@ -40,6 +40,7 @@ func (w *Window) dismiss() {
 	w.prompt = nil
 	w.pal = nil
 	w.tabMenu = nil
+	w.termMenu = nil
 	w.focus = 0
 }
 

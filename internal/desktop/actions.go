@@ -268,6 +268,12 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
+	if w.termMenu != nil {
+		if !e.Release {
+			w.terminalMenuKey(e)
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
 	if w.menu {
 		if !e.Release {
 			w.menuKey(e.Key)
@@ -420,7 +426,21 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 		// Let the dialog's text field keep its editing chords.
 		return gfx.EventResult{}
 	}
-	if w.about != nil || w.question != nil || w.tabMenu != nil || w.menu {
+	// Popup menus capture printable letters here because OnShortcut sees a
+	// letter before the text system does; forwarding it to the menu keeps
+	// first-letter navigation working from the real keyboard and headless.
+	if w.tabMenu != nil || w.termMenu != nil {
+		if e.Text != "" && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
+			if w.termMenu != nil {
+				w.terminalMenuKey(gfx.KeyEvent{Text: e.Text})
+			} else {
+				w.tabMenuKey(gfx.KeyEvent{Text: e.Text})
+			}
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		return gfx.EventResult{Handled: true}
+	}
+	if w.about != nil || w.question != nil || w.menu {
 		return gfx.EventResult{Handled: true}
 	}
 	if w.pal != nil {
