@@ -1,0 +1,242 @@
+package desktop
+
+import (
+	"time"
+
+	"github.com/vivaui/viva/gfx"
+)
+
+const (
+	tabDragThreshold = 6
+	tabRevealFrames  = 2
+	tabScrollEdge    = 28
+	tabScrollStep    = 24
+	tabAutoStep      = 12
+	tabAutoInterval  = 16 * time.Millisecond
+)
+
+type tabStripState struct {
+	scroll    float32
+	maxScroll float32
+	reveal    int
+}
+
+// tabDragState follows one primary press on a tab until release, including
+// moves that leave the tab's own rectangle because Viva captures the press
+// target.
+type tabDragState struct {
+	id       gfx.ID
+	from     int
+	startX   float32
+	startY   float32
+	x        float32
+	y        float32
+	moved    bool
+	canceled bool
+	drop     int
+	autoNext time.Duration
+}
+
+func (w *Window) revealTab() { w.tabStrip.reveal = tabRevealFrames }
+
+// scrollTabs moves the strip viewport by DIPs and clamps the offset. Manual
+// scrolling ends any active reveal so the view does not snap back.
+func (w *Window) scrollTabs(by float32) {
+	if by == 0 {
+		return
+	}
+	w.tabStrip.scroll += by
+	if w.tabStrip.scroll < 0 {
+		w.tabStrip.scroll = 0
+	}
+	if w.tabStrip.scroll > w.tabStrip.maxScroll {
+		w.tabStrip.scroll = w.tabStrip.maxScroll
+	}
+	w.tabStrip.reveal = 0
+}
+
+// moveTab reorders the tab at from to to and brings it in front, matching the
+// legacy pane.Set.Move used by MoveTab.
+func (w *Window) moveTab(from, to int) {
+	n := len(w.tabs.Tabs)
+	if from < 0 || from >= n || to < 0 || to >= n || from == to {
+		return
+	}
+	wasActive := w.tabs.Active == from
+	w.tabs.Move(from, to)
+	if !wasActive {
+		w.focus = 0
+	}
+	w.revealTab()
+	w.syncTitle()
+	w.inv.Invalidate()
+}
+
+func (w *Window) beginTabDrag(i int, id gfx.ID, ev gfx.PointerEvent) {
+	w.tabDrag = &tabDragState{
+		id: id, from: i, drop: i,
+		startX: ev.X, startY: ev.Y, x: ev.X, y: ev.Y,
+	}
+}
+
+func tabEdgeDir(g *stripGeometry, x float32) int {
+	if !g.scrolls {
+		return 0
+	}
+	if x < g.viewport.X+tabScrollEdge {
+		return -1
+	}
+	if x > g.viewport.Right()-tabScrollEdge {
+		return 1
+	}
+	return 0
+}
+
+// scrollTabsAtEdge checks the pointer position against the viewport edge and
+// scrolls by step when it is in the edge band.
+func (w *Window) scrollTabsAtEdge(g *stripGeometry, x float32, step float32) bool {
+	if !g.scrolls {
+		return false
+	}
+	dir := tabEdgeDir(g, x)
+	if dir == 0 {
+		return false
+	}
+	before := w.tabStrip.scroll
+	if dir < 0 {
+		w.scrollTabs(-step)
+	} else {
+		w.scrollTabs(step)
+	}
+	return w.tabStrip.scroll != before
+}
+
+// tabDropIndex maps a pointer x over the visible strip to the tab index it
+// is dropped on. A gap belongs to the nearer visible tab.
+func tabDropIndex(g *stripGeometry, x float32) int {
+	best := -1
+	bestDist := float32(1 << 20)
+	for _, tg := range g.tabs {
+		vis := intersectRect(tg.rect, g.viewport)
+		if vis.Width <= 0 {
+			continue
+		}
+		if x >= tg.rect.X && x <= tg.rect.Right() {
+			return tg.index
+		}
+		left := max(tg.rect.X, g.viewport.X)
+		right := min(tg.rect.Right(), g.viewport.Right())
+		dist := float32(0)
+		if x < left {
+			dist = left - x
+		} else if x > right {
+			dist = x - right
+		}
+		if dist < bestDist {
+			bestDist = dist
+			best = tg.index
+		}
+	}
+	return best
+}
+
+// handleTabDrag consumes captured pointer moves and the release for the tab
+// that started the drag. It is called once per paint, after the geometry is
+// known, even when the source tab has scrolled out of view.
+func (w *Window) handleTabDrag(c *gfx.Canvas, g *stripGeometry) {
+	d := w.tabDrag
+	if d == nil {
+		return
+	}
+	ev, ok := c.PointerOn(d.id)
+	if !ok {
+		return
+	}
+	consume := func() { c.Consume() }
+	switch ev.Kind {
+	case gfx.PointerDown:
+		// The tab item already started this drag in the same pass.
+		return
+	case gfx.PointerExit:
+		// Leaving the window ends the press and cancels the drag.
+		consume()
+		w.tabDrag = nil
+		c.RequestFrame()
+		return
+	case gfx.PointerMove:
+		d.x, d.y = ev.X, ev.Y
+		if !d.moved {
+			if absF(ev.X-d.startX) >= tabDragThreshold || absF(ev.Y-d.startY) >= tabDragThreshold {
+				d.moved = true
+			} else {
+				consume()
+				return
+			}
+		}
+		if d.canceled {
+			consume()
+			return
+		}
+		if ev.Y < 0 || ev.Y > stripHeight || ev.X < 0 || ev.X > g.width {
+			d.canceled = true
+			consume()
+			c.RequestFrame()
+			return
+		}
+		if g.scrolls && w.scrollTabsAtEdge(g, ev.X, tabScrollStep) {
+			*g = w.layoutStrip(c, g.width)
+			d.autoNext = c.Now() + tabAutoInterval
+		}
+		d.drop = tabDropIndex(g, ev.X)
+		consume()
+		c.RequestFrame()
+	case gfx.PointerUp:
+		d.x, d.y = ev.X, ev.Y
+		if ev.Y < 0 || ev.Y > stripHeight || ev.X < 0 || ev.X > g.width {
+			d.canceled = true
+		}
+		consume()
+		from, moved, canceled, drop := d.from, d.moved, d.canceled, d.drop
+		if moved && !canceled {
+			if under := tabDropIndex(g, ev.X); under >= 0 {
+				drop = under
+			}
+		}
+		w.tabDrag = nil
+		if moved {
+			if !canceled && drop >= 0 && drop != from {
+				w.moveTab(from, drop)
+			}
+		} else if !canceled {
+			w.activateTab(from)
+		}
+		c.RequestFrame()
+	}
+}
+
+// autoScrollDrag continues scrolling while a drag rests in the edge band.
+func (w *Window) autoScrollDrag(c *gfx.Canvas, g *stripGeometry) {
+	d := w.tabDrag
+	if d == nil || !d.moved || d.canceled || !g.scrolls {
+		return
+	}
+	if tabEdgeDir(g, d.x) == 0 {
+		d.autoNext = 0
+		return
+	}
+	now := c.Now()
+	if now >= d.autoNext {
+		if w.scrollTabsAtEdge(g, d.x, tabAutoStep) {
+			c.RequestFrame()
+		}
+		d.autoNext = now + tabAutoInterval
+	}
+	c.RequestFrameIn(d.autoNext - now)
+}
+
+func absF(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}

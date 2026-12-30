@@ -168,6 +168,7 @@ func (w *Window) closeOtherTabs(keep int) {
 			}
 		}
 	}
+	w.revealTab()
 	w.syncTitle()
 	w.inv.Invalidate()
 }

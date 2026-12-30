@@ -269,6 +269,12 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{}
 	}
+	if w.tabsList != nil {
+		if w.tabsListKey(e) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		return gfx.EventResult{}
+	}
 	if w.tabMenu != nil {
 		if !e.Release {
 			w.tabMenuKey(e)
@@ -489,6 +495,21 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 					w.pal.selected--
 				}
 				w.keepPaletteVisible(items)
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
+		}
+		return gfx.EventResult{}
+	}
+	if w.tabsList != nil {
+		// The tab list is the palette's sibling: Ctrl+N/P step through its
+		// rows, and printable repeats reach the native filter editor.
+		if e.Modifiers&gfx.ModifierControl != 0 {
+			switch strings.ToLower(e.Text) {
+			case "n":
+				w.tabsListMove(1)
+				return gfx.EventResult{Handled: true, Repaint: true}
+			case "p":
+				w.tabsListMove(-1)
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 		}

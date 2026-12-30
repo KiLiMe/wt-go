@@ -192,6 +192,9 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 	// Plain Tab and Shift+Tab are Viva's focus traversal; returning them
 	// unhandled lets the canvas move focus between the page's controls.
 	if e.Key == gfx.KeyTab && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
+		// Plain focus traversal still belongs to the settings modal: a held
+		// Tab must not reach the terminal once settings closes.
+		w.recordModalKeyEvent(e)
 		return gfx.EventResult{}
 	}
 	w.recordModalKeyEvent(e)

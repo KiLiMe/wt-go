@@ -62,6 +62,9 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 		}
 	}
 	w.strip(c, size.Width)
+	if w.tabStrip.reveal > 0 {
+		w.tabStrip.reveal--
+	}
 	w.room = layout.Rect{Y: stripHeight, W: size.Width, H: max(0, size.Height-stripHeight)}
 	if tab, ok := w.tabs.Front(); ok && w.isSettingsTab(tab) && w.prefs != nil {
 		w.drawPreferences(c, size)
@@ -93,6 +96,9 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	w.presentClipboardPrompt()
 	if w.pal != nil {
 		w.drawPalette(c, size)
+	}
+	if w.tabsList != nil {
+		w.drawTabsList(c, size)
 	}
 	if w.about != nil {
 		w.drawAbout(c, size)

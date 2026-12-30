@@ -21,7 +21,7 @@ func (w *Window) presentClipboardPrompt() {
 			w.clearQuestion()
 		}
 	}
-	if w.question != nil || w.pal != nil || w.about != nil || w.renaming != nil ||
+	if w.question != nil || w.pal != nil || w.tabsList != nil || w.about != nil || w.renaming != nil ||
 		w.menu || w.tabMenu != nil || w.termMenu != nil || w.showingSettings() {
 		return
 	}

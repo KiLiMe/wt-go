@@ -54,6 +54,10 @@ type Window struct {
 	renaming               *renameState
 	tabMenu                *tabMenuState
 	termMenu               *terminalMenuState
+	tabsList               *tabsListState
+	tabStrip               tabStripState
+	stripGeom              stripGeometry
+	tabDrag                *tabDragState
 	showFrames             bool
 	shownTitle             string
 	meter                  frameMeter
@@ -134,10 +138,12 @@ func (w *Window) insertTab(tab *pane.Tab) {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
 		w.focus = 0
+		w.revealTab()
 		return
 	}
 	w.tabs.Add(tab)
 	w.focus = 0
+	w.revealTab()
 }
 
 // activateTab makes the tab at i the front one and forgets the pane focus
@@ -145,11 +151,16 @@ func (w *Window) insertTab(tab *pane.Tab) {
 // the new tab's focused pane. Keeping the old focus would make switching from
 // settings back to a terminal leave no focused text input.
 func (w *Window) activateTab(i int) {
-	if i < 0 || i >= len(w.tabs.Tabs) || i == w.tabs.Active {
+	if i < 0 || i >= len(w.tabs.Tabs) {
+		return
+	}
+	if i == w.tabs.Active {
+		w.revealTab()
 		return
 	}
 	w.tabs.Active = i
 	w.focus = 0
+	w.revealTab()
 	w.syncTitle()
 }
 
@@ -376,6 +387,7 @@ func (w *Window) closeTab(i int) {
 		}
 	}
 	w.focus = 0
+	w.revealTab()
 	w.syncTitle()
 }
 
@@ -447,6 +459,9 @@ func (w *Window) rawText(ctx app.TextInputContext) *app.TextInput {
 	if w.pal != nil {
 		return w.paletteText()
 	}
+	if w.tabsList != nil {
+		return w.tabsListText()
+	}
 	if w.showingSettings() {
 		return w.preferencesText(ctx)
 	}
@@ -480,8 +495,8 @@ func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
 	if w.pal != nil {
 		return w.paletteScroll(e)
 	}
-	if w.showingSettings() {
-		return w.preferencesScroll(e)
+	if w.tabsList != nil {
+		return w.tabsListScroll(e)
 	}
 	if w.menu {
 		if e.DeltaY == 0 {
@@ -493,6 +508,20 @@ func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
 		}
 		w.menuIndex = max(0, min(len(w.choices())-1, w.menuIndex+d))
 		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	if e.Y >= 0 && e.Y < stripHeight {
+		by := e.DeltaX
+		if by == 0 {
+			by = e.DeltaY
+		}
+		if by != 0 {
+			w.scrollTabs(by)
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		return gfx.EventResult{Handled: true}
+	}
+	if w.showingSettings() {
+		return w.preferencesScroll(e)
 	}
 	e.DeltaY *= w.settings.ScrollMultiplier
 	if tab, ok := w.tabs.Front(); ok {

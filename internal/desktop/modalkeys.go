@@ -13,17 +13,24 @@ import (
 type modalKeyID struct {
 	key  gfx.Key
 	text string
+	mods gfx.Modifiers
 }
 
 func modalKeyOf(e gfx.KeyEvent) (modalKeyID, bool) {
 	if e.Key != gfx.KeyUnknown {
-		return modalKeyID{key: e.Key}, true
+		// Named keys keep their modifiers so plain Tab and Ctrl+Tab do not
+		// collide: a global Ctrl+Tab repeat stays live after settings closes.
+		mods := e.Modifiers & (gfx.ModifierControl | gfx.ModifierAlt | gfx.ModifierMeta | gfx.ModifierShift)
+		return modalKeyID{key: e.Key, mods: mods}, true
 	}
 	text := strings.ToLower(e.Text)
 	if len([]rune(text)) != 1 {
 		return modalKeyID{}, false
 	}
-	return modalKeyID{text: text}, true
+	// Shift is already reflected in the typed character; keeping it here would
+	// miss the matching TextInsert (which carries no modifiers).
+	mods := e.Modifiers & (gfx.ModifierControl | gfx.ModifierAlt | gfx.ModifierMeta)
+	return modalKeyID{text: text, mods: mods}, true
 }
 
 // modalToken names the overlay or native text context that currently owns the
@@ -31,12 +38,12 @@ func modalKeyOf(e gfx.KeyEvent) (modalKeyID, bool) {
 // the next one, settings leaving or opening its popup) moves the keys the old
 // context consumed into the swallow set.
 type modalToken struct {
-	renaming, about, question, pal, tabMenu, termMenu, prompt uintptr
-	settings                                                  bool
-	prefs, popup                                              uintptr
-	recording                                                 string
-	menu                                                      bool
-	menuSerial, questionSerial                                uint64
+	renaming, about, question, pal, tabsList, tabMenu, termMenu, prompt uintptr
+	settings                                                            bool
+	prefs, popup                                                        uintptr
+	recording                                                           string
+	menu                                                                bool
+	menuSerial, questionSerial                                          uint64
 }
 
 func pointerOf(v any) uintptr {
@@ -56,6 +63,7 @@ func (w *Window) modalTokenNow() modalToken {
 		about:          pointerOf(w.about),
 		question:       pointerOf(w.question),
 		pal:            pointerOf(w.pal),
+		tabsList:       pointerOf(w.tabsList),
 		tabMenu:        pointerOf(w.tabMenu),
 		termMenu:       pointerOf(w.termMenu),
 		prompt:         pointerOf(w.prompt),
@@ -98,7 +106,21 @@ func (w *Window) syncModalContext() {
 	w.modalOwner = t
 }
 
-func (w *Window) hasModalContext() bool { return w.modalOwner != (modalToken{}) }
+// active reports whether any real keyboard owner is present. Serial numbers
+// distinguish two instances of the same overlay but stay non-zero after it
+// closes, so comparing the whole token would make the empty state look busy.
+func (t modalToken) active() bool {
+	return t.renaming != 0 || t.about != 0 || t.question != 0 || t.pal != 0 ||
+		t.tabsList != 0 || t.tabMenu != 0 || t.termMenu != 0 || t.prompt != 0 ||
+		t.settings || t.menu
+}
+
+func (w *Window) hasModalContext() bool {
+	// Read the live fields: modalOwner may still name an overlay whose field
+	// was cleared since the last sync, and serial numbers alone must not keep
+	// the context active once every overlay closed.
+	return w.modalTokenNow().active()
+}
 
 // modalConsumesAllKeys reports a context that owns every key it sees. The
 // settings page without a popup or recording is narrower: it consumes named
@@ -106,7 +128,7 @@ func (w *Window) hasModalContext() bool { return w.modalOwner != (modalToken{}) 
 // while global shortcuts stay live and must not be marked as consumed.
 func (w *Window) modalConsumesAllKeys() bool {
 	if w.renaming != nil || w.about != nil || w.question != nil || w.pal != nil ||
-		w.tabMenu != nil || w.termMenu != nil || w.menu || w.prompt != nil {
+		w.tabsList != nil || w.tabMenu != nil || w.termMenu != nil || w.menu || w.prompt != nil {
 		return true
 	}
 	return w.showingSettings() && w.prefs != nil && (w.prefs.popup != nil || w.prefs.recording != "")

@@ -366,3 +366,88 @@ func TestRepeatAfterRenameTextCancelIsSwallowed(t *testing.T) {
 	}
 	f.noLeak()
 }
+
+// TestRepeatAfterSettingsTabCloseIsSwallowed covers QA P2: plain Tab focus
+// traversal in settings is a modal key too, while Ctrl+Tab stays a live global
+// shortcut.
+func TestRepeatAfterSettingsTabCloseIsSwallowed(t *testing.T) {
+	f := openRepeatFixture(t)
+	f.w.dispatch(action.Settings, false)
+	f.s.Frame()
+	if !f.w.showingSettings() {
+		t.Fatal("settings did not open")
+	}
+	if f.w.key(gfx.KeyEvent{Key: gfx.KeyTab}).Handled {
+		t.Fatal("plain Tab should be left to Viva focus traversal")
+	}
+	if err := f.s.ClickLabel(locales.Cancel()); err != nil {
+		t.Fatalf("settings cancel: %v", err)
+	}
+	f.s.Frame()
+	if f.w.showingSettings() {
+		t.Fatal("settings did not close")
+	}
+	if !pumpUntil(t, f.s, func() bool { return terminalFocused(f.s) }) {
+		t.Fatal("terminal focus was not restored after settings closed")
+	}
+	if !f.sendKey(gfx.KeyEvent{Key: gfx.KeyTab, Repeat: true}) {
+		t.Fatal("repeat Tab was not swallowed after settings closed")
+	}
+	f.noLeak()
+	// A fresh press clears the stale entry and reaches the terminal as a tab.
+	f.sendKey(gfx.KeyEvent{Key: gfx.KeyTab})
+	f.waitLeak("\t")
+}
+
+// TestHasModalContextClearsAfterOverlayClose covers QA P2: serial numbers
+// alone must not keep hasModalContext true after an overlay closes, or every
+// later terminal TextInsert would be recorded into activeModalKeys.
+func TestHasModalContextClearsAfterOverlayClose(t *testing.T) {
+	f := openRepeatFixture(t)
+	f.w.openAbout()
+	f.s.Frame()
+	f.w.closeAbout()
+	f.w.syncModalContext()
+	if f.w.hasModalContext() {
+		t.Fatal("hasModalContext stayed true after About closed")
+	}
+	f.w.noteModalText("q")
+	if len(f.w.activeModalKeys) != 0 {
+		t.Fatalf("terminal text was recorded with no modal: %v", f.w.activeModalKeys)
+	}
+
+	f.w.menu = true
+	f.w.menuSerial++
+	f.s.Frame()
+	f.w.closeProfileMenu()
+	f.w.syncModalContext()
+	if f.w.menuSerial == 0 || f.w.hasModalContext() {
+		t.Fatalf("profile menu serial=%d hasModal=%v", f.w.menuSerial, f.w.hasModalContext())
+	}
+	f.w.noteModalText("q")
+	if len(f.w.activeModalKeys) != 0 {
+		t.Fatalf("terminal text was recorded after profile menu closed: %v", f.w.activeModalKeys)
+	}
+
+	f.w.ask(question{title: "?", yes: "OK"})
+	f.s.Frame()
+	if !f.w.hasModalContext() {
+		t.Fatal("question context is not active")
+	}
+	f.w.answer(true)
+	f.s.Frame()
+	f.w.syncModalContext()
+	if f.w.questionSerial == 0 || f.w.hasModalContext() {
+		t.Fatalf("question serial=%d hasModal=%v", f.w.questionSerial, f.w.hasModalContext())
+	}
+	if !pumpUntil(t, f.s, func() bool { return terminalFocused(f.s) }) {
+		t.Fatal("terminal focus was not restored after question")
+	}
+	if err := f.s.Type("a"); err != nil {
+		t.Fatalf("terminal type after overlays: %v", err)
+	}
+	if len(f.w.activeModalKeys) != 0 {
+		t.Fatalf("terminal TextInsert recorded into activeModalKeys: %v", f.w.activeModalKeys)
+	}
+	f.waitLeak("a")
+}
