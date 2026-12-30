@@ -96,6 +96,7 @@ func (w *Window) preferences() {
 				break
 			}
 		}
+		w.restoreFileNote()
 		w.syncTitle()
 		w.inv.Invalidate()
 		return
@@ -112,6 +113,7 @@ func (w *Window) preferences() {
 		editors:  map[string]*textEditor{},
 	}
 	w.prefs = p
+	w.restoreFileNote()
 	w.syncTitle()
 	w.inv.Invalidate()
 }
@@ -391,6 +393,7 @@ func (w *Window) discard() {
 	w.clearSchemeCache()
 	p.validation = ""
 	p.note = ""
+	w.restoreFileNote()
 	p.resetEditors()
 	if w.profileByID(p.editingID) == nil && (p.editingID != "" || p.page == pageProfiles) {
 		w.selectFirstProfile()

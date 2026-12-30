@@ -75,6 +75,7 @@ func (w *Window) linkNote(err error) {
 	note := locales.ErrOpenLink(line)
 	if w.prefs != nil {
 		w.prefs.note = note
+		w.transientNote = note
 	}
 	w.setError(errors.New(note))
 	w.inv.Invalidate()

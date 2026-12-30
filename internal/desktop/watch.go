@@ -49,9 +49,6 @@ func (w *Window) reload() {
 		line := fault.Line(fault.BadSettings, err.Error())
 		log.Printf("wt-go: %s", line)
 		w.setSettingsError(errors.New(line))
-		if w.prefs != nil {
-			w.prefs.note = locales.ErrSettings(err.Error())
-		}
 		w.inv.Invalidate()
 		return
 	}
@@ -93,17 +90,16 @@ func (w *Window) reload() {
 			line := fault.Line(faultCode(perr), perr.Error())
 			log.Printf("wt-go: %s", line)
 			w.setSettingsError(errors.New(line))
-			w.prefs.note = locales.ErrSettings(perr.Error())
 			w.inv.Invalidate()
 			return
 		}
 		// The watcher also sees the window's own save: the same bytes as the
 		// base are not an external change and must not erase the "Saved" note.
-		hadError := w.badData != nil || w.settingsErr
+		hadError := w.badData != nil || w.fileErr != nil
 		sameAsBase := w.prefs.baseData != nil && bytes.Equal(data, w.prefs.baseData)
 		w.forgetSettingsError()
 		if sameAsBase {
-			if hadError {
+			if hadError && (w.transientNote == "" || w.prefs.note != w.transientNote) {
 				w.prefs.note = ""
 			}
 			w.inv.Invalidate()

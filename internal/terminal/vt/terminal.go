@@ -30,14 +30,16 @@ type Terminal struct {
 	// reply gathers what the library writes while it answers a clipboard
 	// read, which WritePTY then gets at once.
 	reply *[]byte
-	// mouseShapeAsked records whether the program sent OSC 22 since the
-	// terminal was made or reset. Ghostty reports its default text shape as 8
-	// both before and after an explicit OSC 22 text, so the shape alone cannot
-	// tell an override from the default.
+	// mouseShapeAsked records whether the program sent a valid OSC 22. Ghostty
+	// reports its default text shape as 8 both before and after an explicit
+	// OSC 22 text, so the shape alone cannot tell an override from the default.
+	// RIS/Reset do not reset the library's MouseShape, so they do not clear
+	// this either.
 	mouseShapeAsked bool
 	oscState        uint8
-	oscPrefix       [3]byte
+	oscBuf          [32]byte
 	oscLen          int
+	oscOverflow     bool
 }
 
 // ClipboardRead is a program's request to read the clipboard.
@@ -246,10 +248,10 @@ func (t *Terminal) Write(p []byte) {
 	}
 }
 
-// noteMouseShape watches the output stream for OSC 22, even when the shape it
-// names is Ghostty's default text shape, so Cursor can honor an explicit text
-// request with pointerText off. It buffers only the first three bytes of an
-// OSC header and ignores the rest until the string terminator.
+// noteMouseShape watches the output stream for a valid OSC 22, even when
+// the shape it names is Ghostty's default text shape, so Cursor can honor an
+// explicit text request with pointerText off. It buffers a short OSC payload
+// and ignores the rest until the string terminator.
 func (t *Terminal) noteMouseShape(p []byte) {
 	for _, b := range p {
 		switch t.oscState {
@@ -262,13 +264,13 @@ func (t *Terminal) noteMouseShape(p []byte) {
 			case ']':
 				t.oscState = 2
 				t.oscLen = 0
-			case 'c':
-				// RIS resets the terminal and its pointer shape request.
-				t.mouseShapeAsked = false
-				t.oscState = 0
+				t.oscOverflow = false
 			case 0x1b:
 				t.oscState = 1
 			default:
+				// RIS (ESC c) and other escape sequences are not OSC 22. The
+				// library keeps its MouseShape across RIS/Reset, so asked
+				// stays as it was.
 				t.oscState = 0
 			}
 		case 2:
@@ -278,9 +280,11 @@ func (t *Terminal) noteMouseShape(p []byte) {
 				t.oscState = 0
 			case b == 0x1b:
 				t.oscState = 3
-			case t.oscLen < len(t.oscPrefix):
-				t.oscPrefix[t.oscLen] = b
+			case t.oscLen < len(t.oscBuf):
+				t.oscBuf[t.oscLen] = b
 				t.oscLen++
+			default:
+				t.oscOverflow = true
 			}
 		case 3:
 			if b == '\\' {
@@ -295,9 +299,43 @@ func (t *Terminal) noteMouseShape(p []byte) {
 	}
 }
 
+// mouseShapeNames are the pointer shape names libghostty accepts for OSC 22,
+// in its enum order.
+var mouseShapeNames = []string{
+	"default", "context-menu", "help", "pointer", "progress", "wait", "cell",
+	"crosshair", "text", "vertical-text", "alias", "copy", "move", "no-drop",
+	"not-allowed", "grab", "grabbing", "all-scroll", "col-resize", "row-resize",
+	"n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize",
+	"se-resize", "sw-resize", "ew-resize", "ns-resize", "nesw-resize",
+	"nwse-resize", "zoom-in", "zoom-out",
+}
+
+func validMouseShape(name string) bool {
+	for _, s := range mouseShapeNames {
+		if name == s {
+			return true
+		}
+	}
+	return false
+}
+
 func (t *Terminal) finishOSC() {
-	prefix := string(t.oscPrefix[:t.oscLen])
-	if prefix == "22" || strings.HasPrefix(prefix, "22;") {
+	if t.oscOverflow {
+		return
+	}
+	payload := string(t.oscBuf[:t.oscLen])
+	if payload == "22" {
+		// An OSC 22 with no argument is the reset to the text shape.
+		t.mouseShapeAsked = true
+		return
+	}
+	if !strings.HasPrefix(payload, "22;") {
+		return
+	}
+	name := strings.TrimPrefix(payload, "22;")
+	if name == "" || validMouseShape(name) {
+		// An empty parameter resets to the text shape, which is a valid
+		// explicit override of pointerText.
 		t.mouseShapeAsked = true
 	}
 }
@@ -324,12 +362,13 @@ func (t *Terminal) Cursor() (x, y int) {
 	return int(cx), int(cy)
 }
 
-// Reset resets the terminal fully (RIS).
+// Reset resets the terminal fully (RIS). libghostty keeps the pointer shape a
+// program asked for across Reset, so mouseShapeAsked is kept as well.
 func (t *Terminal) Reset() {
 	call(fnTerminalReset, t.h)
-	t.mouseShapeAsked = false
 	t.oscState = 0
 	t.oscLen = 0
+	t.oscOverflow = false
 }
 
 // SetColors sets the default colors, which programs may change: the

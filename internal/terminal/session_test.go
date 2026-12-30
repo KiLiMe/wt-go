@@ -3,6 +3,8 @@
 package terminal
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,9 +13,33 @@ import (
 	"wtgo/internal/terminal/vt"
 )
 
-// TestSessionCloseDoesNotWaitForClosedStdio covers P1-4: a program that closes
-// its stdio and ignores SIGHUP/TERM must not hold Session.Close for its own
-// lifetime, and the exit waiter must still finish.
+func waitContent(t *testing.T, s *Session, want string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(s.Contents(), want) {
+		s.Drain()
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout waiting for %q, screen %q", want, s.Contents())
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func waitEnded(t *testing.T, s *Session, within time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(within)
+	for !s.Ended() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !s.Ended() {
+		t.Fatalf("process did not end within %v", within)
+	}
+}
+
+// TestSessionCloseDoesNotWaitForClosedStdio covers P1-4/P1: a program that
+// closes its stdio and ignores SIGHUP/TERM must not hold Close for its own
+// lifetime; Close returns immediately, and the process is killed only after
+// the grace period.
 func TestSessionCloseDoesNotWaitForClosedStdio(t *testing.T) {
 	s, err := Start(pty.Options{
 		Path: "/bin/sh",
@@ -22,41 +48,76 @@ func TestSessionCloseDoesNotWaitForClosedStdio(t *testing.T) {
 	if err != nil {
 		t.Skipf("shell unavailable: %v", err)
 	}
+	s.closeGrace = 150 * time.Millisecond
 	time.Sleep(250 * time.Millisecond)
 	start := time.Now()
 	s.Close()
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("Close took %v with a process that closed stdio", d)
 	}
-	deadline := time.Now().Add(time.Second)
-	for !s.Ended() && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
+	// The stubborn process must survive the hangup until the grace timer.
+	if s.Ended() {
+		t.Fatal("process was killed immediately instead of after the grace period")
 	}
-	if !s.Ended() {
-		t.Fatal("exit waiter did not finish after Close")
-	}
+	waitEnded(t, s, 1500*time.Millisecond)
+	s.Close()
 }
 
-// TestSessionExitCodeAfterExit covers that moving the wait out of Close still
-// publishes the exit code before Ended becomes true.
-func TestSessionExitCodeAfterExit(t *testing.T) {
-	s, err := Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", "exit 7"}}, func() {})
+// TestSessionCloseGivesHUPGrace covers P1: Close closes the PTY first so a
+// program can run its SIGHUP handler; only a process still alive after the
+// grace period is killed. The grace timer must not delay Close itself.
+func TestSessionCloseGivesHUPGrace(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "marker")
+	s, err := Start(pty.Options{
+		Path: "/bin/sh",
+		Args: []string{"sh", "-c", `trap 'echo saved > marker; exit 0' HUP; echo ready; while :; do :; done`},
+		Dir:  dir,
+	}, func() {})
 	if err != nil {
 		t.Skipf("shell unavailable: %v", err)
 	}
 	defer s.Close()
-	deadline := time.Now().Add(5 * time.Second)
-	for !s.Ended() {
-		s.Drain()
-		if time.Now().After(deadline) {
-			t.Fatal("shell did not end")
+	s.closeGrace = time.Second
+	waitContent(t, s, "ready")
+	start := time.Now()
+	s.Close()
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Fatalf("Close held for %v waiting on the hangup grace", d)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if b, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(b)) == "saved" {
+			break
 		}
-		time.Sleep(time.Millisecond)
+		if time.Now().After(deadline) {
+			t.Fatalf("HUP handler did not write marker within grace; screen %q", s.Contents())
+		}
+		time.Sleep(2 * time.Millisecond)
 	}
+	waitEnded(t, s, 2*time.Second)
+	if code, ok := s.ExitCode(); !ok || code != 0 {
+		t.Fatalf("HUP handler exit = %d ok=%v, want 0", code, ok)
+	}
+	// Close is idempotent.
+	s.Close()
+}
+
+// TestSessionExitCodeAfterExit covers that moving the wait out of Close still
+// publishes the exit code before Ended becomes true, and repeated Close is
+// safe (the wait reaped the process, no zombie is left).
+func TestSessionExitCodeAfterExit(t *testing.T) {
+	s, err := Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", "exit 3"}}, func() {})
+	if err != nil {
+		t.Skipf("shell unavailable: %v", err)
+	}
+	waitEnded(t, s, 5*time.Second)
 	code, ok := s.ExitCode()
-	if !ok || code != 7 {
-		t.Fatalf("ExitCode = %d ok=%v, want 7", code, ok)
+	if !ok || code != 3 {
+		t.Fatalf("ExitCode = %d ok=%v, want 3", code, ok)
 	}
+	s.Close()
+	s.Close()
 }
 
 func TestClampPointNearestGridEdge(t *testing.T) {
@@ -80,14 +141,7 @@ func TestPointerPaddingDoesNotStartSelection(t *testing.T) {
 		t.Skipf("shell unavailable: %v", err)
 	}
 	defer s.Close()
-	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(s.Contents(), "hello world") {
-		s.Drain()
-		if time.Now().After(deadline) {
-			t.Fatalf("shell output = %q", s.Contents())
-		}
-		time.Sleep(time.Millisecond)
-	}
+	waitContent(t, s, "hello world")
 	if err := s.Pointer(vt.MousePress, vt.ButtonLeft, 0, -4, -4); err != nil {
 		t.Fatal(err)
 	}

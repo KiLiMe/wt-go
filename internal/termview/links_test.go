@@ -222,6 +222,30 @@ func TestCursorPointerTextAndOSC22(t *testing.T) {
 			t.Fatalf("explicit OSC 22 text (%q) cursor = %v, want I-beam", script, got)
 		}
 	}
+	// libghostty keeps the OSC 22 pointer shape across RIS/Reset, so the
+	// asked flag and the hand cursor must survive ESC c too.
+	voRIS := startView(t, `printf '\033]22;pointer\a\033cDONE\r\n'; cat`)
+	waitView(t, voRIS, "RIS after pointer", func() bool {
+		return strings.Contains(voRIS.Contents(), "DONE") && voRIS.MouseShapeAsked()
+	})
+	if got := voRIS.MouseShape(); got != 3 {
+		t.Fatalf("RIS reset OSC 22 shape to %d, want 3", got)
+	}
+	v5 := View{Session: voRIS, cellW: 8, cellH: 16, PointerText: false}
+	if got := v5.Cursor(); got != gfx.PointerCursorHand {
+		t.Fatalf("cursor after RIS = %v, want hand", got)
+	}
+	// An unknown OSC 22 shape is ignored by libghostty and must not override
+	// the pointerText setting either.
+	voBad := startView(t, `printf '\033]22;bogus\aDONE\r\n'; cat`)
+	waitView(t, voBad, "invalid OSC 22", func() bool { return strings.Contains(voBad.Contents(), "DONE") })
+	if voBad.MouseShapeAsked() {
+		t.Fatal("invalid OSC 22 shape marked as asked")
+	}
+	v6 := View{Session: voBad, cellW: 8, cellH: 16, PointerText: false}
+	if got := v6.Cursor(); got != gfx.PointerCursorDefault {
+		t.Fatalf("cursor after invalid OSC 22 = %v, want default arrow", got)
+	}
 }
 
 // TestPointerUpForwardedAfterOpeningLink covers both halves of the click: the

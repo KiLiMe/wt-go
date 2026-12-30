@@ -314,6 +314,105 @@ func TestStartupBadSettingsArchivesAndOpensSettings(t *testing.T) {
 	}
 }
 
+// TestSettingsFaultCoexistsWithTransient covers P2-2: the settings.json fault
+// is kept apart from E301/E209, survives closing/reopening the settings tab,
+// and comes back in the bar and footer when the transient error clears.
+func TestSettingsFaultCoexistsWithTransient(t *testing.T) {
+	t.Run("E201 with E301", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		if err := sys.WriteSettings([]byte("{")); err != nil {
+			t.Fatal(err)
+		}
+		w, err := openStartupWindow("", []string{"/no/such/shell"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close()
+		if string(w.badData) != "{" || w.fileErr == nil || !strings.Contains(w.fileErr.Error(), "E201") {
+			t.Fatalf("startup bad file: bad=%q fileErr=%v", w.badData, w.fileErr)
+		}
+		if w.transientErr == nil || !strings.Contains(w.transientErr.Error(), "E301") {
+			t.Fatalf("startup shell fault = %v", w.transientErr)
+		}
+		if w.err == nil || !strings.Contains(w.err.Error(), "E301") {
+			t.Fatalf("bottom bar = %v, want E301", w.err)
+		}
+		if w.prefs == nil || !strings.Contains(w.prefs.note, "E201") {
+			t.Fatalf("settings note = %v, want E201", w.prefs)
+		}
+		w.closePreferences()
+		if w.prefs != nil || w.err == nil || !strings.Contains(w.err.Error(), "E301") {
+			t.Fatalf("close settings: prefs=%v err=%v", w.prefs != nil, w.err)
+		}
+		w.dispatch(action.Settings, false)
+		if w.prefs == nil || !strings.Contains(w.prefs.note, "E201") {
+			t.Fatalf("reopened settings note = %v, want E201", w.prefs)
+		}
+		if w.err == nil || !strings.Contains(w.err.Error(), "E301") {
+			t.Fatalf("reopen bottom bar = %v, want E301", w.err)
+		}
+		// Clearing the transient error restores E201 to the bar and note.
+		w.setError(nil)
+		if w.err == nil || !strings.Contains(w.err.Error(), "E201") {
+			t.Fatalf("cleared transient left bar %v, want E201", w.err)
+		}
+		if w.prefs == nil || !strings.Contains(w.prefs.note, "E201") {
+			t.Fatalf("cleared transient left note %v, want E201", w.prefs)
+		}
+		if err := w.save(); err != nil {
+			t.Fatalf("save startup bad file after transient clear: %v", err)
+		}
+		if w.fileErr != nil || w.err != nil || w.badData != nil {
+			t.Fatalf("save left error: file=%v err=%v bad=%q", w.fileErr, w.err, w.badData)
+		}
+	})
+
+	t.Run("E201 with E209", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		cfg := store.Default()
+		cfg.Language = "en"
+		initial, err := store.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := writeSettingsForTest(initial); err != nil {
+			t.Fatal(err)
+		}
+		w, s := openTest(t, cfg)
+		w.settingsData = initial
+		w.dispatch(action.Settings, false)
+		s.Frame()
+		if err := writeSettingsForTest([]byte("{")); err != nil {
+			t.Fatal(err)
+		}
+		w.reload()
+		if w.fileErr == nil || w.err == nil || !strings.Contains(w.err.Error(), "E201") || !strings.Contains(w.prefs.note, "E201") {
+			t.Fatalf("clean invalid reload: file=%v err=%v note=%q", w.fileErr, w.err, w.prefs.note)
+		}
+		t.Setenv("PATH", t.TempDir())
+		w.openLink("url", "ftp://example.com/nope", "")
+		if w.transientErr == nil || !strings.Contains(w.transientErr.Error(), "E209") {
+			t.Fatalf("link transient = %v", w.transientErr)
+		}
+		if w.err == nil || !strings.Contains(w.err.Error(), "E209") || !strings.Contains(w.prefs.note, "E209") {
+			t.Fatalf("link error: err=%v note=%q", w.err, w.prefs.note)
+		}
+		w.setError(nil)
+		if w.transientErr != nil {
+			t.Fatalf("transient not cleared: %v", w.transientErr)
+		}
+		if w.err == nil || !strings.Contains(w.err.Error(), "E201") {
+			t.Fatalf("cleared E209 left bar %v, want E201", w.err)
+		}
+		if !strings.Contains(w.prefs.note, "E201") {
+			t.Fatalf("cleared E209 left note %q, want E201", w.prefs.note)
+		}
+		if w.fileErr == nil {
+			t.Fatal("settings fault lost after clearing transient")
+		}
+	})
+}
+
 // TestDiscardAdoptsExternalAndAllowsSaveAfterReopen covers P1-3: Discard
 // adopting a valid external file must also move w.settingsData, or reopening
 // the settings tab compares against stale bytes and refuses every save.

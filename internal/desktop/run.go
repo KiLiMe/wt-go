@@ -131,20 +131,12 @@ func openStartupWindow(dir string, args []string) (*Window, error) {
 		window.settingsData = data
 	}
 	window.badData = badData
-	startErr := window.err
 	if loadErr != nil {
-		// The settings page opens on a bad file, as the legacy window did, so
-		// the defaults can be saved over it; the reason stays visible.
+		// Keep the settings fault apart from a transient startup error such as
+		// E301: the settings page opens on the bad file, as the legacy window
+		// did, and its note carries E201 even when the bottom bar shows E301.
+		window.setSettingsError(loadErr)
 		window.preferences()
-		if window.prefs != nil {
-			window.prefs.note = loadErr.Error()
-		}
-		if startErr != nil {
-			window.err = startErr
-			window.settingsErr = false
-		} else {
-			window.setSettingsError(loadErr)
-		}
 	}
 	return window, nil
 }

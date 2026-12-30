@@ -59,11 +59,15 @@ type Window struct {
 	inv                    app.Invalidator
 	room                   layout.Rect
 	focus                  pane.ID
-	err                    error
-	// settingsErr marks err as coming from settings.json so only a valid
-	// restore, deletion or save clears it; entering/leaving the settings page
-	// or opening another tab must leave E201 and unrelated E209/E301 visible.
-	settingsErr    bool
+	// err is what the bottom bar shows: the transient error when one is
+	// present, else the settings.json fault. fileErr and transientErr are kept
+	// apart so an E209/E301 never loses a still-present E201 and clearing the
+	// transient error restores the file fault.
+	err            error
+	fileErr        error
+	fileNote       string
+	transientErr   error
+	transientNote  string
 	drag           float32
 	relaunch       func() error
 	appearanceStop func()
@@ -140,30 +144,76 @@ func (w *Window) activateTab(i int) {
 	w.syncTitle()
 }
 
-// setError records a transient window error. A nil clears the last transient
-// error only: a settings.json fault stays visible until the file is restored,
-// deleted or saved.
+func (w *Window) syncError() {
+	switch {
+	case w.transientErr != nil:
+		w.err = w.transientErr
+	case w.fileErr != nil:
+		w.err = w.fileErr
+	default:
+		w.err = nil
+	}
+}
+
+// setError records a transient window error (E301, E209, find, paste). A nil
+// clears the transient error and lets a still-present settings.json fault come
+// back into the bar and the settings note.
 func (w *Window) setError(err error) {
 	if err != nil {
-		w.err = err
-		w.settingsErr = false
+		w.transientErr = err
+		w.syncError()
 		return
 	}
-	if !w.settingsErr {
-		w.err = nil
+	oldNote := w.transientNote
+	w.transientErr = nil
+	w.transientNote = ""
+	if w.prefs != nil && oldNote != "" && w.prefs.note == oldNote {
+		if w.fileErr != nil {
+			w.prefs.note = w.fileNote
+		} else {
+			w.prefs.note = ""
+		}
 	}
+	w.syncError()
 }
 
-// setSettingsError records an error that came from settings.json.
+// setSettingsError records an error that came from settings.json, separately
+// from transient errors. A nil clears only the file fault.
 func (w *Window) setSettingsError(err error) {
-	w.err = err
-	w.settingsErr = err != nil
+	oldNote := w.fileNote
+	w.fileErr = err
+	if err != nil {
+		w.fileNote = err.Error()
+		if w.prefs != nil && (w.transientNote == "" || w.prefs.note != w.transientNote) {
+			w.prefs.note = w.fileNote
+		}
+	} else {
+		w.fileNote = ""
+		if w.prefs != nil {
+			if w.transientNote != "" && w.prefs.note == w.transientNote {
+				// Keep the transient note visible until it clears; setError(nil)
+				// restores the file note if one is still there.
+			} else if w.prefs.note == oldNote {
+				w.prefs.note = ""
+			}
+		}
+	}
+	w.syncError()
 }
 
-func (w *Window) clearSettingsError() {
-	if w.settingsErr {
-		w.err = nil
-		w.settingsErr = false
+func (w *Window) clearSettingsError() { w.setSettingsError(nil) }
+
+// restoreFileNote puts a still-present settings.json fault back in the footer
+// when a settings tab opens or returns to the front without a transient note.
+func (w *Window) restoreFileNote() {
+	if w.prefs == nil || w.fileErr == nil {
+		return
+	}
+	if w.transientNote != "" && w.prefs.note == w.transientNote {
+		return
+	}
+	if w.prefs.note == "" {
+		w.prefs.note = w.fileNote
 	}
 }
 

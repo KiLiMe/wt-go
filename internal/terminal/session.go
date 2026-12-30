@@ -37,6 +37,10 @@ type Session struct {
 	exitCode           int
 	exitErr            error
 	onPointer          func(vt.MouseAction)
+	// closeGrace is how long Close lets a hangup (SIGHUP / console close)
+	// end the program before killing it. Two seconds matches the desktop's
+	// window close behaviour; tests may shorten it.
+	closeGrace time.Duration
 }
 
 // Hooks are the embedder's answers to what the terminal asks of the desktop:
@@ -68,7 +72,7 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	if o.Cols <= 0 || o.Rows <= 0 {
 		o.Cols, o.Rows = 80, 24
 	}
-	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer}
+	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer, closeGrace: 2 * time.Second}
 	effects := vt.Effects{Size: func() (int, int, int, int) { return s.cols, s.rows, s.cw, s.ch }}
 	if pty.PassesReplies() {
 		effects.WritePTY = func(p []byte) { s.send(p) }
@@ -181,12 +185,12 @@ func (s *Session) Close() {
 		close(s.done)
 	}
 	if s.process != nil {
-		// Kill before closing the master so a program that ignores SIGHUP and
-		// closed its stdio cannot outlive the tab or hold the exit waiter open.
-		if !s.Ended() {
-			_ = s.process.Kill()
-		}
+		// Close the PTY first: on Unix its master close sends SIGHUP, and on
+		// Windows ClosePseudoConsole sends CTRL_CLOSE_EVENT, so a program can
+		// run its hangup handler. A program that ignores the hangup is killed
+		// after a grace period by a goroutine Close does not wait for.
 		_ = s.process.Close()
+		s.scheduleKill()
 		s.workers.Wait()
 	}
 	if s.search != nil {
@@ -207,6 +211,44 @@ func (s *Session) Close() {
 	if s.screen != nil {
 		s.screen.Free()
 	}
+}
+
+// scheduleKill starts the grace timer that hangs up a stubborn program. The
+// goroutine ends as soon as the process exits, and Close never waits for the
+// grace period or for this goroutine.
+func (s *Session) scheduleKill() {
+	if s.process == nil || s.exited == nil {
+		return
+	}
+	proc, exited := s.process, s.exited
+	if s.Ended() {
+		return
+	}
+	grace := s.closeGrace
+	if grace <= 0 {
+		grace = 2 * time.Second
+	}
+	go func() {
+		timer := time.NewTimer(grace)
+		defer timer.Stop()
+		select {
+		case <-exited:
+			return
+		case <-proc.Exited():
+			return
+		case <-timer.C:
+		}
+		// A closed proc.Exited means the process was already reaped, so
+		// skipping Kill avoids signalling a PID the system may have reused.
+		select {
+		case <-exited:
+			return
+		case <-proc.Exited():
+			return
+		default:
+		}
+		_ = proc.Kill()
+	}()
 }
 
 func (s *Session) send(b []byte) error {
