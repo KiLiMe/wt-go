@@ -27,6 +27,16 @@ func rectangle(r layout.Rect) gfx.Rect { return gfx.Rect{X: r.X, Y: r.Y, Width: 
 
 var glyphs = map[string]gfx.Icon{"+": icons.AddLine, "×": icons.CloseLine, "⚙": icons.Settings3Line, "↑": icons.ArrowUpSLine, "↓": icons.ArrowDownSLine, "‹": icons.ArrowLeftSLine, "›": icons.ArrowRightSLine}
 
+// buttonIconRect keeps a button's icon inside its hit rectangle, shrinking it
+// for the compact find bar's close button on very narrow panes.
+func buttonIconRect(b gfx.Rect) (gfx.Rect, bool) {
+	size := min(float32(16), min(b.Width, b.Height))
+	if size <= 0 {
+		return gfx.Rect{}, false
+	}
+	return gfx.Rect{X: b.X + (b.Width-size)/2, Y: b.Y + (b.Height-size)/2, Width: size, Height: size}, true
+}
+
 func button(c *gfx.Canvas, t chrome, id gfx.ID, b gfx.Rect, label, glyph string) bool {
 	c.HitWithOptions(id, b, label, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
 	if c.Hovered() == id {
@@ -34,7 +44,9 @@ func button(c *gfx.Canvas, t chrome, id gfx.ID, b gfx.Rect, label, glyph string)
 	}
 	ink := t.text
 	if icon, ok := glyphs[glyph]; ok {
-		c.DrawIcon(icon, gfx.Rect{X: b.X + (b.Width-16)/2, Y: b.Y + (b.Height-16)/2, Width: 16, Height: 16}, ink)
+		if r, ok := buttonIconRect(b); ok {
+			c.DrawIcon(icon, r, ink)
+		}
 	} else {
 		c.LabelCenter(glyph, b, gfx.TextStyle{Size: 14, Color: ink})
 	}
@@ -49,7 +61,6 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	}
 	w.syncModalContext()
 	w.syncTitle()
-	promptOpen := w.prompt != nil && w.syncPromptTarget()
 	w.lastFocused = c.Focused()
 	if w.showingSettings() && !w.hasOverlay() && isSettingsControlID(w.lastFocused) {
 		w.lastSettingsFocus = w.lastFocused
@@ -90,7 +101,9 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	if w.menu {
 		w.profileMenu(c, size)
 	}
-	if promptOpen && w.prompt != nil {
+	// panes() may move focus on a press in this paint; sync after it so the bar
+	// never draws one frame with the old pane's session over the new pane.
+	if w.prompt != nil && w.syncPromptTarget() {
 		w.drawPrompt(c, size)
 	}
 	if w.tabMenu != nil {

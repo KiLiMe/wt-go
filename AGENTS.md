@@ -11,7 +11,7 @@
 ## 验证
 
 - 界面交互与截图用 Viva 自带的 headless 会话（`github.com/vivaui/viva/headless`）验证，不要用 XTest 之类控制用户屏幕。
-- 用法：用 `headless.Open(desktop.Configure(page, vapp.Config{...}), nil, headless.Options{Scale: 1})` 打开会话，通过 `Session` 的 `Move` / `Press` / `Release` / `Click` / `DoubleClick` / `Type` / `Keys` 驱动输入，`Frame()` 或 `Snapshot()` 取状态，`Screenshot(path)` 或 `Image()` 保存截图；无头单元测试继续用 `app.Driver`（见 `internal/app/viva_test.go` 的 `openTest`）。
+- 用法：`w, err := desktop.Open(settings, args)` 后 `headless.Open(w.Config(), nil, headless.Options{Scale: 1})` 打开会话，通过 `Session` 的 `Move` / `Press` / `Release` / `Click` / `DoubleClick` / `Type` / `Keys` 驱动输入，`Frame()` 或 `Snapshot()` 取状态，`Screenshot(path)` 或 `Image()` 保存截图；无头单元测试用 `app.Driver`，窗口夹具见 `internal/desktop/prefs_testutil_test.go` 的 `openTest` / `openWindowTest`。
 - 临时截图放 `tmp_agent/`，验证完清理；不要提交到仓库。
 
 
@@ -21,8 +21,8 @@
 | --- | --- |
 | `main.go` | 入口，一行 `os.Exit(desktop.Run())` |
 | `internal/desktop/` | 应用状态与动作：标签、窗格、设置读写、热重载、浮层管理、进程生命周期、命令面板与查找栏 |
-| `internal/terminal/` | 会话、PTY、ConPTY、Ghostty VT 绑定与动态库清单 |
-| `internal/termview/` | Viva 终端网格、输入、选择和滚动 |
+| `internal/terminal/` | 会话、PTY/ConPTY、Ghostty VT 绑定与动态库清单、剪贴板、查找、指针/选区与自动滚动 |
+| `internal/termview/` | Viva 终端网格、输入、选择与滚动、链接、内联图片、滚动条、查找高亮与自动滚动 |
 | `tools/ghostty/` / `tools/vivabuild/` | 固定版本原生库获取和校验、跨平台便携包组装 |
 | `legacy/` | 旧 MyGo 前端，独立 Go 模块 |
 | `internal/action/` | 动作目录：id、标题、分组、默认键位、连发标志（纯函数） |
@@ -43,6 +43,7 @@
 | `resources/windows-<goarch>/conpty/` | 随包 ConPTY（`conpty.dll` / `OpenConsole.exe` / `ConPTY-LICENSE.txt`，ADR-82）；哈希钉在 `Scripts/conpty.json`，`conpty_test.go` 校验 |
 | `resources/data/README.txt` | 装出来是 exe 旁的 `data/README.txt`：同目录存在 `data` 目录即走便携模式（ADR-83） |
 | `Scripts/build.ps1` / `build.sh` | 日常构建与打包（`-Test`/`--test`、`-Clean`/`--clean`、`-Package`/`--package`、`--install` 仅 Linux：装到 `~/.local/opt`、`-Version`/`--expect <版本>`） |
+| `docs/Viva迁移.md` | 当前 Viva 实现的功能边界、构建与验证入口（其他文档见 `docs/`） |
 | `docs/` | `使用说明.md` / `配置参考.md` / `故障排查.md` / `代码导读.md` / `性能优化.md` / `内存优化.md` / `decisions.md` |
 | `viva.toml` | `go tool viva build` 的包名、版本与打包信息 |
 | `refs/` | 只读参考项目（`.gitignore`），清单见 `refs/AGENTS.md` |

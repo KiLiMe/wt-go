@@ -50,12 +50,27 @@ type findLayout struct {
 }
 
 func layoutFind(room gfx.Rect) findLayout {
-	const btn, gap, padNormal, statusW, scopeStatusW = float32(28), float32(6), float32(8), float32(90), float32(110)
+	const btn, gapNormal, padNormal, statusW, scopeStatusW = float32(28), float32(6), float32(8), float32(90), float32(110)
 	var l findLayout
-	if room.Width < findCompactWidth {
+	narrow := room.Width < findNarrow
+	required := findHeight
+	if narrow {
+		required += findScopeHeight
+	}
+	// A pane too short for the chosen row layout falls back to the compact
+	// one-row form, then the prompt itself shrinks to the pane's height.
+	compact := room.Width < findCompactWidth || (room.Height > 0 && room.Height < required)
+	if compact {
 		pad, margin := padNormal, findMargin
-		if room.Width < findVeryNarrow {
+		switch {
+		case room.Width < 16:
+			pad, margin = 0, 0
+		case room.Width < findVeryNarrow:
 			pad, margin = 4, 2
+		}
+		height := findHeight
+		if room.Height > 0 && height > room.Height {
+			height = room.Height
 		}
 		width := min(findWidth, max(room.Width-2*margin, 0))
 		if width <= 0 {
@@ -66,26 +81,32 @@ func layoutFind(room gfx.Rect) findLayout {
 			x = room.X + max(room.Width-width, 0)
 		}
 		y := room.Y + findMargin
-		if room.Height > 0 && y+findHeight > room.Y+room.Height {
-			y = room.Y + max(room.Height-findHeight, 0)
+		if room.Height > 0 && y+height > room.Y+room.Height {
+			y = room.Y + max(room.Height-height, 0)
 		}
-		l.bounds = gfx.Rect{X: x, Y: y, Width: width, Height: findHeight}
+		l.bounds = gfx.Rect{X: x, Y: y, Width: width, Height: height}
 		l.compact = true
 		inner := max(width-2*pad, 0)
+		gap := gapNormal
 		closeW := min(btn, max(float32(16), inner/3))
 		if inner < closeW+gap+1 {
-			closeW = max(inner-gap-1, 0)
+			// Reclaim the gap first, then shrink the close hit target so a
+			// tiny prompt still has a positive field and clickable close.
+			gap = min(gap, max(inner-closeW-1, 0))
+			closeW = max(min(closeW, inner-gap-1), 0)
 		}
-		closeH := min(btn, findHeight-8)
-		l.close = gfx.Rect{X: x + width - pad - closeW, Y: y + (findHeight-closeH)/2, Width: closeW, Height: closeH}
+		closeH := min(btn, max(height-8, 0))
+		if closeH == 0 && height > 0 {
+			closeH = min(btn, height)
+		}
+		l.close = gfx.Rect{X: x + width - pad - closeW, Y: y + (height-closeH)/2, Width: closeW, Height: closeH}
 		fieldRight := l.close.X - gap
 		if closeW == 0 {
 			fieldRight = x + width - pad
 		}
-		l.field = gfx.Rect{X: x + pad, Y: y, Width: max(fieldRight-(x+pad), 0), Height: findHeight}
+		l.field = gfx.Rect{X: x + pad, Y: y, Width: max(fieldRight-(x+pad), 0), Height: height}
 		return l
 	}
-	narrow := room.Width < findNarrow
 	width := min(findWidth, max(room.Width-2*findMargin, 0))
 	x, y := room.X+findMargin, room.Y+findMargin
 	if !narrow {
@@ -97,26 +118,29 @@ func layoutFind(room gfx.Rect) findLayout {
 	if narrow {
 		height += findScopeHeight
 	}
+	if room.Height > 0 && y+height > room.Y+room.Height {
+		y = room.Y + max(room.Height-height, 0)
+	}
 	l.bounds = gfx.Rect{X: x, Y: y, Width: width, Height: height}
 	row := gfx.Rect{X: x, Y: y, Width: width, Height: findHeight}
 	l.close = gfx.Rect{X: row.X + row.Width - padNormal - btn, Y: row.Y + (findHeight-btn)/2, Width: btn, Height: btn}
-	l.next = gfx.Rect{X: l.close.X - gap - btn, Y: l.close.Y, Width: btn, Height: btn}
-	l.prev = gfx.Rect{X: l.next.X - gap - btn, Y: l.close.Y, Width: btn, Height: btn}
+	l.next = gfx.Rect{X: l.close.X - gapNormal - btn, Y: l.close.Y, Width: btn, Height: btn}
+	l.prev = gfx.Rect{X: l.next.X - gapNormal - btn, Y: l.close.Y, Width: btn, Height: btn}
 	l.showButtons = true
 	field := gfx.Rect{X: row.X + padNormal, Y: row.Y, Height: findHeight}
 	if narrow {
-		field.Width = max(l.prev.X-gap-field.X, 0)
+		field.Width = max(l.prev.X-gapNormal-field.X, 0)
 		l.showScope = true
 		scope := gfx.Rect{X: x, Y: y + findHeight, Width: width, Height: findScopeHeight}
 		left := gfx.Rect{X: scope.X + padNormal, Y: scope.Y, Width: max(scope.Width-2*padNormal, 0), Height: scope.Height}
-		sw := min(scopeStatusW, max(left.Width-gap, 0))
-		l.scopeLabel = gfx.Rect{X: left.X, Y: left.Y, Width: max(left.Width-sw-gap, 0), Height: left.Height}
+		sw := min(scopeStatusW, max(left.Width-gapNormal, 0))
+		l.scopeLabel = gfx.Rect{X: left.X, Y: left.Y, Width: max(left.Width-sw-gapNormal, 0), Height: left.Height}
 		l.scopeStatus = gfx.Rect{X: left.X + left.Width - sw, Y: left.Y, Width: sw, Height: left.Height}
 		l.showStatus = sw > 0
 	} else {
 		l.wide = true
-		l.status = gfx.Rect{X: l.prev.X - gap - statusW, Y: row.Y, Width: statusW, Height: findHeight}
-		field.Width = max(l.status.X-gap-field.X, 0)
+		l.status = gfx.Rect{X: l.prev.X - gapNormal - statusW, Y: row.Y, Width: statusW, Height: findHeight}
+		field.Width = max(l.status.X-gapNormal-field.X, 0)
 		l.showStatus = true
 	}
 	l.field = field

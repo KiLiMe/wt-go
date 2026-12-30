@@ -406,3 +406,85 @@ func TestDesktopFourPanesCombinedFindScrollbarAutoscroll(t *testing.T) {
 }
 
 var _ = app.AccessNode{}
+
+func TestFindLayoutShortHeights(t *testing.T) {
+	for _, width := range []float32{900, 400, 300, 299, 200, 152, 151, 60} {
+		for _, height := range []float32{20, 30, 40, 48, 56, 120} {
+			room := gfx.Rect{X: 30, Y: 40, Width: width, Height: height}
+			l := layoutFind(room)
+			if !rectIn(l.bounds, room) {
+				t.Fatalf("width %v height %v: prompt %+v outside pane %+v", width, height, l.bounds, room)
+			}
+			if l.bounds.Height > height+promptEps {
+				t.Fatalf("width %v height %v: prompt height %v exceeds pane", width, height, l.bounds.Height)
+			}
+			required := findHeight
+			if width < findNarrow {
+				required += findScopeHeight
+			}
+			wantCompact := width < findCompactWidth || height < required
+			if l.compact != wantCompact {
+				t.Fatalf("width %v height %v: compact=%v want %v (layout %+v)", width, height, l.compact, wantCompact, l)
+			}
+			active := []gfx.Rect{l.field, l.close}
+			if l.showButtons {
+				active = append(active, l.prev, l.next)
+			}
+			if l.showStatus && l.wide {
+				active = append(active, l.status)
+			}
+			if l.showScope {
+				active = append(active, l.scopeLabel, l.scopeStatus)
+			}
+			for i, r := range active {
+				if !rectIn(r, l.bounds) {
+					t.Fatalf("width %v height %v: rect %d %+v outside prompt %+v", width, height, i, r, l.bounds)
+				}
+				for j := i + 1; j < len(active); j++ {
+					if rectOverlap(r, active[j]) {
+						t.Fatalf("width %v height %v: rect %d overlaps %d", width, height, i, j)
+					}
+				}
+			}
+			if l.field.Width <= 0 || l.close.Width <= 0 || l.close.Height <= 0 {
+				t.Fatalf("width %v height %v: unusable field/close: %+v", width, height, l)
+			}
+			if l.compact {
+				if l.showButtons || l.showScope || l.wide {
+					t.Fatalf("width %v height %v: compact layout kept rows: %+v", width, height, l)
+				}
+				wantH := min(findHeight, height)
+				if l.bounds.Height != wantH {
+					t.Fatalf("width %v height %v: compact height %v, want %v", width, height, l.bounds.Height, wantH)
+				}
+			} else if l.bounds.Height != required {
+				t.Fatalf("width %v height %v: layout height %v, want %v", width, height, l.bounds.Height, required)
+			}
+		}
+	}
+}
+
+func TestFindLayoutCompactCloseIconFits(t *testing.T) {
+	for _, width := range []float32{8, 12, 14, 16, 20, 24, 28, 32, 40, 56.875} {
+		for _, height := range []float32{20, 30, 38, 56, 120} {
+			room := gfx.Rect{X: 5, Y: 7, Width: width, Height: height}
+			l := layoutFind(room)
+			if !l.compact {
+				t.Fatalf("width %v: layout not compact: %+v", width, l)
+			}
+			if !rectIn(l.bounds, room) || l.bounds.Height > height+promptEps {
+				t.Fatalf("width %v height %v: prompt %+v outside pane %+v", width, height, l.bounds, room)
+			}
+			if l.field.Width <= 0 || l.close.Width <= 0 || l.close.Height <= 0 {
+				t.Fatalf("width %v height %v: field %+v close %+v not clickable", width, height, l.field, l.close)
+			}
+			if rectOverlap(l.field, l.close) || !rectIn(l.field, l.bounds) || !rectIn(l.close, l.bounds) {
+				t.Fatalf("width %v height %v: field %+v close %+v overlap/overflow prompt %+v", width, height, l.field, l.close, l.bounds)
+			}
+			icon, ok := buttonIconRect(l.close)
+			if !ok || !rectIn(icon, l.close) {
+				t.Fatalf("width %v height %v: close icon %+v (ok=%v) outside close %+v", width, height, icon, ok, l.close)
+			}
+		}
+	}
+}

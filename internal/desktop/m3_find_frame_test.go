@@ -36,6 +36,12 @@ func TestFindScheduledFramePaintsCompletedHighlights(t *testing.T) {
 	if err := s.Frame(); err != nil {
 		t.Fatal(err)
 	}
+	// Start from the top so the oldest rows, which the search reaches last,
+	// are the ones painted by the frame that finishes the scan.
+	view.Session.Scroll(-1_000_000)
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Keys("ctrl+shift+f"); err != nil {
 		t.Fatal(err)
 	}
@@ -46,32 +52,33 @@ func TestFindScheduledFramePaintsCompletedHighlights(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := view.Session.SearchStatus()
-	if !st.Searching || st.Total == 0 {
-		// With this much scrollback the 3ms budget cannot finish in one frame;
-		// if the machine is fast enough to finish, the test loses its point.
-		t.Skipf("search completed in one frame: %+v", st)
-	}
-	if !s.Transitioning() {
-		t.Fatal("find prompt did not request the next frame while searching")
-	}
-	// Watch the oldest rows, which the search reaches last, while scrolling
-	// the viewport to them.
-	view.Session.Scroll(-1_000_000)
-	if err := s.Frame(); err != nil {
-		t.Fatal(err)
-	}
-	if !view.Session.SearchStatus().Searching {
-		t.Skip("search finished before the viewport reached the oldest rows")
-	}
-	for i := 0; i < 200; i++ {
-		if err := s.Advance(16 * time.Millisecond); err != nil {
+	if st.Searching {
+		// The prompt must ask for the next frame; drive only scheduled frames
+		// from here, with no manual Frame, until the search completes.
+		if !s.Transitioning() {
+			t.Fatal("find prompt did not request the next frame while searching")
+		}
+		// showSelectedMatch may have moved the viewport to the selected match;
+		// put it back on the oldest rows before the scheduled frame paints.
+		view.Session.Scroll(-1_000_000)
+		for i := 0; i < 512 && view.Session.SearchStatus().Searching; i++ {
+			if err := s.Advance(16 * time.Millisecond); err != nil {
+				t.Fatal(err)
+			}
+		}
+		st = view.Session.SearchStatus()
+		if st.Searching {
+			t.Fatalf("scheduled frames did not finish search: %+v", st)
+		}
+	} else {
+		// Completed on the first frame: one manual paint puts the completed
+		// highlights on the already scrolled top viewport.
+		view.Session.Scroll(-1_000_000)
+		if err := s.Frame(); err != nil {
 			t.Fatal(err)
 		}
-		if !view.Session.SearchStatus().Searching {
-			break
-		}
+		st = view.Session.SearchStatus()
 	}
-	st = view.Session.SearchStatus()
 	if st.Searching || st.Total == 0 {
 		t.Fatalf("scheduled frames did not finish search: %+v", st)
 	}
