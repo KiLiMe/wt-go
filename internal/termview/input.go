@@ -146,7 +146,8 @@ func (v *View) Pointer(e gfx.PointerEvent) {
 	case gfx.PointerButtonMiddle:
 		button = vt.ButtonMiddle
 	}
-	v.err = v.Session.Pointer(action, button, modifiers(e.Modifiers), e.X-v.bounds.X, e.Y-v.bounds.Y)
+	s := v.renderScale()
+	v.err = v.Session.Pointer(action, button, modifiers(e.Modifiers), (e.X-v.bounds.X)*s, (e.Y-v.bounds.Y)*s)
 }
 
 func abs32(v float32) float32 {

@@ -321,6 +321,8 @@ func (s *Session) Ended() bool {
 	}
 }
 
+// Resize sets the screen in cells and the cell size in device pixels; the
+// PTY pixel size and mouse encoder geometry use those same device pixels.
 func (s *Session) Resize(cols, rows, cw, ch int) error {
 	if s.cols == cols && s.rows == rows && s.cw == cw && s.ch == ch {
 		return nil

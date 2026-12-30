@@ -46,6 +46,11 @@ func solidPixels(w, h int, r, g, b, a byte) []byte {
 // input; feed returns another batch after a read line.
 func openImageSession(t *testing.T, v *View, batches ...[]byte) (*terminal.Session, *headless.Session) {
 	t.Helper()
+	return openImageSessionAt(t, v, 400, 200, 1, batches...)
+}
+
+func openImageSessionAt(t *testing.T, v *View, width, height int, scale float64, batches ...[]byte) (*terminal.Session, *headless.Session) {
+	t.Helper()
 	dir := t.TempDir()
 	script := "#!/bin/sh\n"
 	for i, b := range batches {
@@ -73,12 +78,12 @@ func openImageSession(t *testing.T, v *View, batches ...[]byte) (*terminal.Sessi
 	t.Cleanup(s.Close)
 	v.Session = s
 	var inv app.Invalidator
-	win, err := headless.Open(v.Config(&inv), nil, headless.Options{Scale: 1})
+	win, err := headless.Open(v.Config(&inv), nil, headless.Options{Scale: scale})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { win.Close() })
-	if err := win.Resize(400, 200); err != nil {
+	if err := win.Resize(width, height); err != nil {
 		t.Fatal(err)
 	}
 	if err := win.Frame(); err != nil {
@@ -335,8 +340,10 @@ func TestInlineImageClippedToPaddedGridAndFollowsCellSize(t *testing.T) {
 	if img.Bounds.Width <= v.bounds.Width || img.Bounds.Height <= v.bounds.Height {
 		t.Fatalf("test image %+v was not larger than grid %+v", img.Bounds, v.bounds)
 	}
-	if !img.HasClip || img.ClipOf != v.bounds {
-		t.Fatalf("image clip = %+v (%v), want grid %+v", img.ClipOf, img.HasClip, v.bounds)
+	cols, rows := s.Size()
+	grid := gfx.Rect{X: v.bounds.X, Y: v.bounds.Y, Width: float32(cols) * v.cellW, Height: float32(rows) * v.cellH}
+	if !img.HasClip || img.ClipOf != grid {
+		t.Fatalf("image clip = %+v (%v), want grid %+v", img.ClipOf, img.HasClip, grid)
 	}
 	if got := screenRGB(win, int(v.bounds.X+3), int(v.bounds.Y+3)); got != [3]uint8{255, 0, 0} {
 		t.Fatalf("inside grid pixel = %v, want red", got)
@@ -346,6 +353,37 @@ func TestInlineImageClippedToPaddedGridAndFollowsCellSize(t *testing.T) {
 	}
 	if got := screenRGB(win, int(v.bounds.X)+3, int(v.bounds.Y+v.bounds.Height)+3); got == [3]uint8{255, 0, 0} {
 		t.Fatal("image painted into the bottom padding")
+	}
+	// The leftover margin inside the pane below the last full row stays
+	// unpainted: the image clips to the exact rows by cols grid.
+	if marginY := v.bounds.Y + float32(rows)*v.cellH + 3; marginY < v.bounds.Y+v.bounds.Height {
+		if got := screenRGB(win, int(v.bounds.X+3), int(marginY)); got == [3]uint8{255, 0, 0} {
+			t.Fatalf("image painted into the bottom row remainder at y=%v", marginY)
+		}
+	}
+	// A window resize that leaves a right remainder still clips at the grid
+	// and recomputes its geometry.
+	if err := win.Resize(403, 200); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	cols, rows = s.Size()
+	grid = gfx.Rect{X: v.bounds.X, Y: v.bounds.Y, Width: float32(cols) * v.cellW, Height: float32(rows) * v.cellH}
+	if !win.Snapshot().Images[0].HasClip || win.Snapshot().Images[0].ClipOf != grid {
+		t.Fatalf("resized image clip = %+v, want grid %+v", win.Snapshot().Images[0], grid)
+	}
+	if marginX := grid.X + grid.Width + 1; marginX < v.bounds.X+v.bounds.Width {
+		if got := screenRGB(win, int(marginX), int(grid.Y+3)); got == [3]uint8{255, 0, 0} {
+			t.Fatalf("image painted into the right remainder at x=%v", marginX)
+		}
+	}
+	if err := win.Resize(400, 200); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.Frame(); err != nil {
+		t.Fatal(err)
 	}
 
 	// A larger cell size moves and resizes a c/r placement on the next frame.
@@ -522,8 +560,10 @@ func TestInlineImageClipsToPane(t *testing.T) {
 	if len(images) != 1 {
 		t.Fatalf("pane images = %+v", images)
 	}
-	if !images[0].HasClip || images[0].ClipOf != left {
-		t.Fatalf("pane image clip = %+v, want %+v", images[0].ClipOf, left)
+	cols, rows := s.Size()
+	grid := gfx.Rect{X: 0, Y: 0, Width: float32(cols) * v.cellW, Height: float32(rows) * v.cellH}
+	if !images[0].HasClip || images[0].ClipOf != grid {
+		t.Fatalf("pane image clip = %+v, want %+v", images[0].ClipOf, grid)
 	}
 	if got := screenRGB(win, 30, 30); got != [3]uint8{255, 0, 0} {
 		t.Fatalf("inside pane pixel = %v, want red", got)

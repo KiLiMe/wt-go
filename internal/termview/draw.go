@@ -142,8 +142,8 @@ func (v *View) drawBackgrounds(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colo
 	}
 }
 
-// drawTexts draws cell text, underlines, strikethrough and link hover, between
-// the below-text and above-text image layers.
+// drawTexts draws cell text, underlines and strikethrough between the
+// below-text and above-text image layers.
 func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bounds gfx.Rect, cols, rows int, w, h, size float32, selection uint32) {
 	var marks []rune
 	r.Rows()
@@ -195,11 +195,57 @@ func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bo
 					c.Fill(line, v.fade(color(fg)))
 				}
 			}
-			if v.hoverActive && y == v.hoverRow && x >= v.hoverStart && x <= v.hoverEnd {
-				line := gfx.Rect{X: rect.X, Y: rect.Y + h - 2, Width: rect.Width, Height: 1}
-				c.Fill(line, v.fade(gfx.RGB(0x4d, 0xa6, 0xff)))
-			}
 		}
+	}
+}
+
+// drawHover draws the link hover underline after the above-text images, as
+// Ghostty does, so a z>=0 image cannot hide it.
+func (v *View) drawHover(c *gfx.Canvas, bounds gfx.Rect, cols, rows int, w, h float32) {
+	if !v.hoverActive || v.hoverRow < 0 || v.hoverRow >= rows {
+		return
+	}
+	x0, x1 := max(v.hoverStart, 0), min(v.hoverEnd, cols-1)
+	if x0 > x1 {
+		return
+	}
+	rect := gfx.Rect{X: bounds.X + w*float32(x0), Y: bounds.Y + h*float32(v.hoverRow), Width: w * float32(x1-x0+1), Height: h}
+	line := gfx.Rect{X: rect.X, Y: rect.Y + h - 2, Width: rect.Width, Height: 1}
+	c.Fill(line, v.fade(gfx.RGB(0x4d, 0xa6, 0xff)))
+}
+
+func cursorInk(colors *vt.Colors) vt.RGB {
+	if colors.HasCursor {
+		return colors.Cursor
+	}
+	return colors.Foreground
+}
+
+// drawBlockCursor draws the block fill before above-text images, matching
+// Ghostty, so images at z>=0 cover the cursor.
+func (v *View) drawBlockCursor(c *gfx.Canvas, bar gfx.Rect, colors *vt.Colors) {
+	ink := cursorInk(colors)
+	c.Fill(bar, v.fade(gfx.RGBA(ink.R, ink.G, ink.B, .65)))
+}
+
+// drawCursor draws the non-block cursor styles after the above-text images
+// and link hover, as Ghostty does.
+func (v *View) drawCursor(c *gfx.Canvas, bar gfx.Rect, cur vt.Cursor, colors *vt.Colors) {
+	switch cur.Style {
+	case vt.CursorUnderline:
+		bar.Y += bar.Height - 2
+		bar.Height = 2
+	case vt.CursorBar:
+		bar.Width = 2
+	}
+	ink := cursorInk(colors)
+	switch cur.Style {
+	case vt.CursorBlockHollow:
+		c.Border(bar, 1, v.fade(color(ink)), gfx.RGBA(0, 0, 0, 0))
+	case vt.CursorBlock:
+		v.drawBlockCursor(c, bar, colors)
+	default:
+		c.Fill(bar, v.fade(color(ink)))
 	}
 }
 
@@ -226,14 +272,11 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	if len(v.virtual) > 0 {
 		v.collectHolders(r, cols, rows)
 	}
-	grid := bounds
-	v.drawImages(c, imageLayerBelowBackground, grid, w, h)
+	grid := gfx.Rect{X: bounds.X, Y: bounds.Y, Width: float32(cols) * w, Height: float32(rows) * h}
+	v.drawImages(c, imageLayerBelowBackground, grid)
 
 	v.drawBackgrounds(c, r, &colors, bounds, cols, rows, w, h, selection)
-	v.drawImages(c, imageLayerBelowText, grid, w, h)
-
-	v.drawTexts(c, r, &colors, bounds, cols, rows, w, h, size, selection)
-	v.drawImages(c, imageLayerAboveText, grid, w, h)
+	v.drawImages(c, imageLayerBelowText, grid)
 
 	showCursor := focused && cur.Visible && cur.InView
 	v.blinkHidden = false
@@ -252,27 +295,15 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	} else {
 		v.blinkFocused = false
 	}
-	if showCursor {
-		bar := cursor
-		switch cur.Style {
-		case vt.CursorUnderline:
-			bar.Y += bar.Height - 2
-			bar.Height = 2
-		case vt.CursorBar:
-			bar.Width = 2
-		}
-		ink := colors.Foreground
-		if colors.HasCursor {
-			ink = colors.Cursor
-		}
-		switch cur.Style {
-		case vt.CursorBlockHollow:
-			c.Border(bar, 1, v.fade(color(ink)), gfx.RGBA(0, 0, 0, 0))
-		case vt.CursorBlock:
-			c.Fill(bar, v.fade(gfx.RGBA(ink.R, ink.G, ink.B, .65)))
-		default:
-			c.Fill(bar, v.fade(color(ink)))
-		}
+
+	v.drawTexts(c, r, &colors, bounds, cols, rows, w, h, size, selection)
+	if showCursor && cur.Style == vt.CursorBlock {
+		v.drawBlockCursor(c, cursor, &colors)
+	}
+	v.drawImages(c, imageLayerAboveText, grid)
+	v.drawHover(c, bounds, cols, rows, w, h)
+	if showCursor && cur.Style != vt.CursorBlock {
+		v.drawCursor(c, cursor, cur, &colors)
 	}
 	return cursor
 }

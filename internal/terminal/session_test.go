@@ -155,3 +155,29 @@ func TestPointerPaddingDoesNotStartSelection(t *testing.T) {
 		t.Fatalf("padding press selected %q, want empty", got)
 	}
 }
+
+// TestSessionResizeReportsDevicePixels covers that Resize gives Ghostty the
+// device-pixel cell size: the window size report (CSI 14 t) must return
+// cols*cw by rows*ch in device pixels, which is also what the PTY gets.
+func TestSessionResizeReportsDevicePixels(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "size.sh")
+	body := "#!/bin/sh\nprintf 'READY\\n'\nread _\nstty raw -echo 2>/dev/null || true\nprintf '\\033[14t'\ndd bs=1 count=12 2>/dev/null | od -An -tx1\ncat\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", script}}, func() {})
+	if err != nil {
+		t.Skipf("shell unavailable: %v", err)
+	}
+	defer s.Close()
+	waitContent(t, s, "READY")
+	if err := s.Resize(10, 5, 15, 44); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Text("\n", false); err != nil {
+		t.Fatal(err)
+	}
+	// CSI 4;height;width t: 5*44=220, 10*15=150.
+	waitContent(t, s, "1b 5b 34 3b 32 32 30 3b 31 35 30 74")
+}

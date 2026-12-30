@@ -125,12 +125,16 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 	}
 
 	// The close button only shows for the active or hovered tab; its room
-	// stays reserved by the name width so tabs never change width. An active
-	// terminal tab takes the terminal foreground (and 16% of it for hover),
-	// while a settings tab keeps the chrome text/hover it sits on.
+	// stays reserved by the name width so tabs never change width. On an
+	// active tab its ink is the surface's foreground (terminal foreground or
+	// theme text) and its hover background is 16% of that ink, as legacy
+	// closeButton does; inactive hovered tabs keep the chrome text and hover.
 	closeInk, closeHover := t.text, t.hover
-	if active && !w.isSettingsTab(tab) {
-		closeInk = w.fade(gfx.RGB24(w.colors.Foreground))
+	if active {
+		closeInk = t.text
+		if !w.isSettingsTab(tab) {
+			closeInk = w.fade(gfx.RGB24(w.colors.Foreground))
+		}
 		closeHover = closeInk
 		closeHover.Alpha *= .16
 	}

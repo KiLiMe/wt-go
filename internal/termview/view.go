@@ -53,6 +53,7 @@ type View struct {
 	wheel              float32
 	err                error
 	cellW, cellH       float32
+	scale              float32
 	pointerX, pointerY float32
 	pointerIn          bool
 	pointerMods        gfx.Modifiers
@@ -80,7 +81,6 @@ type View struct {
 	imageSession *terminal.Session
 	virtual      map[uint32][]virtualImage
 	holders      [][]holderRun
-	bitmapSerial uint64
 	imageBuilds  int
 }
 
@@ -96,7 +96,8 @@ func (v *View) Scroll(e gfx.ScrollEvent) gfx.EventResult {
 	n := int(v.wheel)
 	v.wheel -= float32(n)
 	if n != 0 {
-		v.err = v.Session.Wheel(n, modifiers(e.Modifiers), e.X-v.bounds.X, e.Y-v.bounds.Y)
+		s := v.renderScale()
+		v.err = v.Session.Wheel(n, modifiers(e.Modifiers), (e.X-v.bounds.X)*s, (e.Y-v.bounds.Y)*s)
 	}
 	return gfx.EventResult{Handled: true, Repaint: n != 0}
 }
@@ -158,8 +159,14 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		h = max(1, float32(math.Round(float64(v.FontSize*v.LineHeight))))
 	}
 	v.cellW, v.cellH = w, h
+	scale := c.SnapScale()
+	if scale <= 0 {
+		scale = 1
+	}
+	v.scale = scale
 	cols, rows := max(1, int(inner.Width/w)), max(1, int(inner.Height/h))
-	err := v.Session.Resize(cols, rows, int(math.Round(float64(w))), int(math.Round(float64(h))))
+	cw, ch := v.cellPixels()
+	err := v.Session.Resize(cols, rows, cw, ch)
 	frame, frameErr := v.Session.Frame()
 	if err == nil {
 		err = frameErr
@@ -179,6 +186,22 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		c.Fill(line, v.fade(gfx.RGB24(0x323640)))
 		c.Label(msg, line, gfx.TextStyle{Size: v.FontSize, Color: v.fade(gfx.RGB24(0xffffff))})
 	}
+}
+
+// renderScale is the canvas display scale, defaulting to 1 when the canvas
+// has no pixel scale (or before the first paint).
+func (v *View) renderScale() float32 {
+	if v.scale <= 0 {
+		return 1
+	}
+	return v.scale
+}
+
+// cellPixels is the device-pixel cell size handed to Ghostty, the PTY and
+// the mouse encoder; Viva lays cells out in logical pixels.
+func (v *View) cellPixels() (int, int) {
+	s := v.renderScale()
+	return max(1, int(math.Round(float64(v.cellW*s)))), max(1, int(math.Round(float64(v.cellH*s))))
 }
 
 func color(rgb vt.RGB) gfx.Color { return gfx.RGB(rgb.R, rgb.G, rgb.B) }

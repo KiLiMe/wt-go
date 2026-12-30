@@ -2,11 +2,16 @@ package termview
 
 import (
 	"slices"
+	"sync/atomic"
 
 	"github.com/vivaui/viva/gfx"
 
 	"wtgo/internal/terminal/vt"
 )
+
+// nextBitmapID allocates process-wide bitmap identities: Viva renderers cache
+// uploaded textures by id, so two panes' images must never share one.
+var nextBitmapID atomic.Uint64
 
 // Image layers as Ghostty draws Kitty graphics by z: below all cell
 // backgrounds, between backgrounds and text, or above text.
@@ -45,6 +50,9 @@ func imageLayerOf(z int32) int {
 // Bitmaps no placement showed this frame are dropped so clearing, deleting or
 // scrolling images away frees their pixels.
 func (v *View) readImages() {
+	// Clear the backing array too, so replaced bitmaps no longer stay alive
+	// through the previous frame's shown images while the new ones decode.
+	clear(v.images)
 	v.images = v.images[:0]
 	if v.imageSession != v.Session {
 		// Bitmap generations are per terminal; a replaced or closed session's
@@ -83,12 +91,13 @@ func (v *View) readImages() {
 			if !ok {
 				return
 			}
+			scale := v.renderScale()
 			v.images = append(v.images, shownImage{
 				bmp: bmp,
 				src: gfx.Rect{X: float32(pl.SrcX), Y: float32(pl.SrcY), Width: float32(pl.SrcW), Height: float32(pl.SrcH)},
-				x:   float32(pl.Col)*v.cellW + float32(pl.XOffset),
-				y:   float32(pl.Row)*v.cellH + float32(pl.YOffset),
-				w:   float32(pl.Width), h: float32(pl.Height),
+				x:   float32(pl.Col)*v.cellW + float32(pl.XOffset)/scale,
+				y:   float32(pl.Row)*v.cellH + float32(pl.YOffset)/scale,
+				w:   float32(pl.Width) / scale, h: float32(pl.Height) / scale,
 				z: pl.Z, layer: imageLayerOf(pl.Z),
 			})
 		})
@@ -121,6 +130,11 @@ func (v *View) imageBitmap(id uint32) (gfx.Bitmap, bool) {
 		c.seen = true
 		return c.bmp, true
 	}
+	// Drop the old generation before copying and decoding the new one so the
+	// replacement does not keep both bitmaps alive at the decode peak.
+	if v.imageCache != nil {
+		delete(v.imageCache, id)
+	}
 	img, ok := v.Session.Image(id)
 	if !ok {
 		return gfx.Bitmap{}, false
@@ -129,8 +143,7 @@ func (v *View) imageBitmap(id uint32) (gfx.Bitmap, bool) {
 	if !ok {
 		return gfx.Bitmap{}, false
 	}
-	v.bitmapSerial++
-	bmp.ID = v.bitmapSerial
+	bmp.ID = nextBitmapID.Add(1)
 	bmp.Version = 1
 	if v.imageCache == nil {
 		v.imageCache = map[uint32]*cachedImage{}
@@ -141,8 +154,9 @@ func (v *View) imageBitmap(id uint32) (gfx.Bitmap, bool) {
 }
 
 // decodeImage converts a Kitty image's pixels to premultiplied BGRA, the
-// format gfx.Bitmap requires. Every format Ghostty hands us is covered:
-// RGBA/RGB pixel data and PNG-decoded RGBA, plus GrayAlpha and Gray.
+// format gfx.Bitmap requires. Ghostty's wire protocol accepts PNG (decoded to
+// RGBA) and RGB/RGBA; GrayAlpha/Gray remain covered because vt exposes those
+// image formats even though libghostty refuses f=3/f=4.
 func decodeImage(img vt.Image) (gfx.Bitmap, bool) {
 	w, h := img.Width, img.Height
 	if w <= 0 || h <= 0 {
@@ -197,7 +211,7 @@ func decodeImage(img vt.Image) (gfx.Bitmap, bool) {
 }
 
 // drawImages draws one z layer of placements, clipped to the terminal grid.
-func (v *View) drawImages(c *gfx.Canvas, layer int, grid gfx.Rect, cw, ch float32) {
+func (v *View) drawImages(c *gfx.Canvas, layer int, grid gfx.Rect) {
 	if len(v.images) == 0 && len(v.virtual) == 0 {
 		return
 	}
@@ -212,6 +226,6 @@ func (v *View) drawImages(c *gfx.Canvas, layer int, grid gfx.Rect, cw, ch float3
 		dst := gfx.Rect{X: grid.X + im.x, Y: grid.Y + im.y, Width: im.w, Height: im.h}
 		c.DrawBitmapRegion(im.bmp, im.src, dst)
 	}
-	v.drawHolders(c, layer, grid, cw, ch)
+	v.drawHolders(c, layer, grid)
 	c.Unclip()
 }

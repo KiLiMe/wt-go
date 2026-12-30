@@ -141,9 +141,10 @@ func (v *View) virtualFor(image, placement uint32) (virtualImage, bool) {
 	return best, found
 }
 
-// holderRegion returns the image part a placeholder run shows and where it
-// goes within the run, both in pixels; a virtual image is fitted centered in
-// its placed cells like Ghostty does.
+// holderRegion returns the image part a placeholder run shows (in bitmap
+// pixels) and where it goes within the run (in device pixels from the run's
+// top left); cw and ch are Ghostty's device-pixel cell sizes. A virtual image
+// is fitted centered in its placed cells like Ghostty does.
 func holderRegion(h holderRun, vi virtualImage, cw, ch float32) (src, dst gfx.Rect, ok bool) {
 	if cw <= 0 || ch <= 0 {
 		return src, dst, false
@@ -173,22 +174,28 @@ func holderRegion(h holderRun, vi virtualImage, cw, ch float32) (src, dst gfx.Re
 	return src, dst, true
 }
 
-func (v *View) drawHolders(c *gfx.Canvas, layer int, grid gfx.Rect, cw, ch float32) {
+func (v *View) drawHolders(c *gfx.Canvas, layer int, grid gfx.Rect) {
 	if len(v.virtual) == 0 {
 		return
 	}
+	cw, ch := v.cellPixels()
+	scale := v.renderScale()
 	for y := range v.holders {
 		for _, h := range v.holders[y] {
 			vi, ok := v.virtualFor(h.image, h.placement)
 			if !ok || vi.layer != layer {
 				continue
 			}
-			src, dst, ok := holderRegion(h, vi, cw, ch)
+			// holderRegion fits the image in Ghostty's device-pixel cells;
+			// dst comes back in device pixels from the run's top left.
+			src, dst, ok := holderRegion(h, vi, float32(cw), float32(ch))
 			if !ok {
 				continue
 			}
-			dst.X += grid.X + float32(h.x)*cw
-			dst.Y += grid.Y + float32(y)*ch
+			dst.X = grid.X + float32(h.x)*v.cellW + dst.X/scale
+			dst.Y = grid.Y + float32(y)*v.cellH + dst.Y/scale
+			dst.Width /= scale
+			dst.Height /= scale
 			c.DrawBitmapRegion(vi.bmp, src, dst)
 		}
 	}

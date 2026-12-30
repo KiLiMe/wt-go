@@ -105,8 +105,9 @@
 | ADR-97 | `modalKeyID` 保留命名键修饰符（plain Tab 与 Ctrl+Tab 分离）；`modalSwallow` 以同 base key/text 且当前修饰符为记录修饰符子集匹配（松开 Shift/Ctrl 仍吞，新增修饰符不误吞）；`modalToken.active()` 只比较实际上下文字段，`hasModalContext()` 不因序列号永久为真 | 有效 |
 | ADR-98 | 标签拖动在窗口失活/失焦/平台 PointerCancel/捕获丢失时立即取消并停掉自动滚动帧（`OnPointer` Exit + `OnDeactivate` + `OnFocusLost` + PointerPass 捕获检查 + `autoScrollDrag` 的 `WindowActive` 检查）；活动设置标签背景改用主题背景；全部标签列表非活动图标与标签条一致用 0.85 alpha | 有效 |
 | ADR-99 | 主版 main 的 `legacy/internal/app/terminal_options.go` 从未启用 `terminal.Options.ShellIntegration`，故不移植 zsh 注入/OSC 133 提示符装饰或退出码 UI；VT 层 `RowPrompt` 的 OSC 133 语义保留供将来使用 | 有效 |
-| ADR-100 | 内联图片对齐 main：`Session` 默认 Kitty 图片预算 320 MiB（移除默认 0），支持 PNG/RGB/RGBA/GrayAlpha/Gray 转 premultiplied BGRA 并按 `ImageID+Generation` 缓存、未出现即淘汰；每代新 `Bitmap.ID`/`Version`；按 z 分三层（低于背景/低于文字/高于文字）并裁剪到 padding 内网格；虚拟 U+10EEEE 占位符按 mygo 居中缩放与行/列/ID 规则实现 | 有效 |
-| ADR-101 | 活动终端标签关闭按钮跟随终端前景色、hover 为前景 16% alpha；活动设置标签关闭按钮用窗口主题 `text`/`hover`（对齐 legacy closeButton） | 有效 |
+| ADR-100 | 内联图片对齐 main：`Session` 默认 Kitty 存储预算 320 MiB（移除默认 0）；线协议 PNG/RGB/RGBA 与 GrayAlpha/Gray 解码路径转 premultiplied BGRA；按 `ImageID+Generation` 缓存、未见即淘汰，同 ID 更新先删旧缓存再解码，`Bitmap.ID` 进程级 atomic 分配且每代新 `Version`；总预算超限由 Ghostty 淘汰最旧图片，单图超预算/尺寸上限拒绝；按 z 分三层并裁剪精确网格；虚拟 U+10EEEE 占位符按 mygo 居中缩放与行/列/ID 规则实现，其单元格仍作为文本参与 Contents/Find/选区，普通图片不进入文本 | 有效 |
+| ADR-102 | HiDPI 图片几何：Ghostty/PTY/鼠标编码器使用设备像素 cell（`round(逻辑 cell*scale)`），View 网格与光标仍用逻辑坐标；placement 偏移/尺寸除 scale 后按精确 `cols*cellW×rows*cellH` 裁剪，源区域保持位图像素，虚拟 holderRegion 用设备格尺寸且 dst 除 scale；块光标填充在高于文字图片之前、链接 hover 下划线在高于文字图片之后且非块光标之前（对齐 mygo，图片缩放/滚动不可见淘汰并重解码、解码峰值可高于 320 MiB 存储预算） | 有效 |
+| ADR-101 | 活动标签关闭按钮前景：终端标签用终端前景色、设置标签用主题 `text`；hover 背景均为各自前景色 16% alpha（对齐 legacy `closeButton` 的 `face.Foreground.Alpha(0.16)`）；未活动悬停标签保持主题 `text`/`hover` | 有效 |
 
 ---
 

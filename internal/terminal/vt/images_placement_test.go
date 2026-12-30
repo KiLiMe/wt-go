@@ -164,3 +164,77 @@ func TestPlacementsDeleteAll(t *testing.T) {
 		t.Fatalf("placements after d=a = %d, want 0", got)
 	}
 }
+
+// TestImageBudgetEvictsOldestAndRejectsOversize covers Ghostty's two budget
+// outcomes: a new image over the total budget evicts the oldest stored image
+// (and its placements), while one image larger than the limit is rejected and
+// leaves existing images alone.
+func TestImageBudgetEvictsOldestAndRejectsOversize(t *testing.T) {
+	loadLib(t)
+	term, err := NewTerminal(10, 5, Effects{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Free()
+	if err := term.Resize(10, 5, 8, 16); err != nil {
+		t.Fatal(err)
+	}
+	term.SetImageLimit(64)
+	// Each 4x4 RGBA image is exactly 64 bytes; the second evicts the first.
+	term.Write(append([]byte("\x1b[1;1H"), kittyRGBA(1, 4, 4, solidRGB(4, 4, 255, 0, 0, 255), ",C=1")...))
+	term.Write(append([]byte("\x1b[2;1H"), kittyRGBA(2, 4, 4, solidRGB(4, 4, 0, 255, 0, 255), ",C=1")...))
+	if _, ok := term.Image(1); ok {
+		t.Fatal("oldest image survived the total budget")
+	}
+	if _, ok := term.Image(2); !ok {
+		t.Fatal("newest image was not kept after evicting the oldest")
+	}
+	ps := collectPlacements(term)
+	if len(ps) != 1 || ps[0].ImageID != 2 {
+		t.Fatalf("placements after eviction = %+v, want only image 2", ps)
+	}
+	// A single image larger than the whole limit is refused, not admitted by
+	// evicting the image already shown.
+	term.Write(append([]byte("\x1b[3;1H"), kittyRGBA(3, 8, 8, solidRGB(8, 8, 0, 0, 255, 255), ",C=1")...))
+	if _, ok := term.Image(3); ok {
+		t.Fatal("oversize individual image was accepted")
+	}
+	if _, ok := term.Image(2); !ok {
+		t.Fatal("rejected image evicted an existing image")
+	}
+	ps = collectPlacements(term)
+	if len(ps) != 1 || ps[0].ImageID != 2 {
+		t.Fatalf("placements after rejection = %+v, want image 2 preserved", ps)
+	}
+}
+
+// TestGrayWireFormatsRefused records that libghostty's Kitty protocol accepts
+// PNG and RGB/RGBA but refuses f=3/f=4; termview keeps Gray/GrayAlpha decoding
+// for the vt.Image API and PNG-decoded pixels only.
+func TestGrayWireFormatsRefused(t *testing.T) {
+	loadLib(t)
+	term, err := NewTerminal(10, 5, Effects{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Free()
+	if err := term.Resize(10, 5, 8, 16); err != nil {
+		t.Fatal(err)
+	}
+	term.SetImageLimit(1 << 20)
+	wire := func(f, id int, px []byte) {
+		term.Write([]byte(fmt.Sprintf("\x1b[%d;1H\x1b_Ga=T,f=%d,s=2,v=1,i=%d,q=2;%s\x1b\\",
+			id, f, id, base64.StdEncoding.EncodeToString(px))))
+	}
+	wire(3, 4, []byte{1, 2})
+	wire(4, 5, []byte{1, 2, 3, 4})
+	if _, ok := term.Image(4); ok {
+		t.Fatal("f=3 gray wire image was accepted")
+	}
+	if _, ok := term.Image(5); ok {
+		t.Fatal("f=4 gray-alpha wire image was accepted")
+	}
+	if ps := collectPlacements(term); len(ps) != 0 {
+		t.Fatalf("refused gray image left placements: %+v", ps)
+	}
+}

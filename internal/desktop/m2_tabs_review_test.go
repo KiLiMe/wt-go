@@ -1156,7 +1156,8 @@ func TestStripActiveCloseColors(t *testing.T) {
 		t.Fatalf("active terminal close hover did not paint: %v", got)
 	}
 
-	// The active settings tab keeps the chrome text and hover colors instead.
+	// The active settings tab uses the theme text and the same 16% hover
+	// alpha over its chrome background, as legacy face.Foreground does.
 	if !w.dispatch(action.Settings, false) {
 		t.Fatal("settings did not open")
 	}
@@ -1186,10 +1187,19 @@ func TestStripActiveCloseColors(t *testing.T) {
 	}
 	px = hoverImg.RGBAAt(int(settingsClose.Bounds.X+3), int(settingsClose.Bounds.Y+13))
 	got = [3]uint8{px.R, px.G, px.B}
-	if !pixelMatches(got, rgbOf(ch.hover), 6) {
-		t.Fatalf("active settings close hover = %v, want theme hover %v", got, rgbOf(ch.hover))
+	settingsBG := rgbOf(ch.background)
+	wantSettings := [3]uint8{
+		uint8(float32(settingsBG[0])*.84 + float32(themeText[0])*.16),
+		uint8(float32(settingsBG[1])*.84 + float32(themeText[1])*.16),
+		uint8(float32(settingsBG[2])*.84 + float32(themeText[2])*.16),
+	}
+	if !pixelMatches(got, wantSettings, 10) {
+		t.Fatalf("active settings close hover = %v, want theme text 16%% blend %v", got, wantSettings)
+	}
+	if pixelMatches(got, rgbOf(ch.hover), 4) {
+		t.Fatalf("active settings close hover used theme hover %v instead of theme text 16%%", rgbOf(ch.hover))
 	}
 	if pixelMatches(got, termFG, 4) {
-		t.Fatalf("active settings close hover used terminal foreground %v (got %v, theme text %v, hover %v)", termFG, got, themeText, rgbOf(ch.hover))
+		t.Fatalf("active settings close hover used terminal foreground %v (got %v)", termFG, got)
 	}
 }
