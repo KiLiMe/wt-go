@@ -1,7 +1,10 @@
 package termview
 
 import (
+	"net/url"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -20,16 +23,22 @@ type linkHit struct {
 }
 
 // linkAt returns the link under a viewport cell, when the switches and the
-// pointer gesture allow one.
+// pointer gesture allow one. A program that asked for mouse events owns the
+// pointer unless Shift hands it back, which is the same gesture that takes the
+// mouse away from a program for selection.
 func (v *View) linkAt(col, row int, mods gfx.Modifiers, cols, rows int) linkHit {
 	if !v.Links.Open || cols <= 0 || rows <= 0 {
+		return linkHit{}
+	}
+	if v.Session.MouseTracking() && mods&gfx.ModifierShift == 0 {
 		return linkHit{}
 	}
 	if !v.Links.Hover && mods&gfx.ModifierControl == 0 {
 		return linkHit{}
 	}
-	col = min(max(col, 0), cols-1)
-	row = min(max(row, 0), rows-1)
+	if col < 0 || col >= cols || row < 0 || row >= rows {
+		return linkHit{}
+	}
 	if v.Links.Program {
 		if uri := v.Session.HyperlinkAt(col, row); uri != "" {
 			start, end := col, col
@@ -104,12 +113,39 @@ func matchRow(runes []rune, cols []int, target int, expr *regexp.Regexp, accept 
 	return linkHit{}, false
 }
 
+// PathWithoutPlace is a printed path with the ":line" or ":line:col" that
+// follows it taken off. The colon after a drive letter is not a place, or a
+// path on C: would lose its drive.
+func PathWithoutPlace(path string) string {
+	for {
+		i := strings.LastIndexByte(path, ':')
+		if i <= 1 || !allDigits(path[i+1:]) {
+			return path
+		}
+		path = path[:i]
+	}
+}
+
+func allDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // looksLikePath is the terminal's guess at a printed file path: a word with a
-// directory separator or a file extension. URLs are not paths.
+// directory separator or a file extension. URLs are not paths, and the place
+// after a file name is not part of its extension.
 func looksLikePath(word string) bool {
 	if strings.Contains(word, "://") || strings.HasPrefix(strings.ToLower(word), "mailto:") {
 		return false
 	}
+	word = PathWithoutPlace(word)
 	if strings.ContainsAny(word, "/\\") {
 		return true
 	}
@@ -135,13 +171,22 @@ func looksLikePath(word string) bool {
 }
 
 // mouseLink is the link under a window point, for a click that is not a drag.
+// A point in the pane's padding is outside the grid: rounding it into cell 0
+// would let a click on empty space open the first word of the row.
 func (v *View) mouseLink(x, y float32, mods gfx.Modifiers) linkHit {
 	if v.cellW <= 0 || v.cellH <= 0 {
 		return linkHit{}
 	}
+	dx, dy := x-v.bounds.X, y-v.bounds.Y
+	if dx < 0 || dy < 0 || dx >= v.bounds.Width || dy >= v.bounds.Height {
+		return linkHit{}
+	}
 	cols, rows := v.Session.Size()
-	col := int((x - v.bounds.X) / v.cellW)
-	row := int((y - v.bounds.Y) / v.cellH)
+	col := int(dx / v.cellW)
+	row := int(dy / v.cellH)
+	if col < 0 || col >= cols || row < 0 || row >= rows {
+		return linkHit{}
+	}
 	return v.linkAt(col, row, mods, cols, rows)
 }
 
@@ -169,13 +214,34 @@ func (v *View) updateHover(cols, rows int) {
 // working directory, else where the pane started.
 func (v *View) directory() string {
 	if pwd := strings.TrimSpace(v.Session.Pwd()); pwd != "" {
-		return pwd
+		if strings.HasPrefix(strings.ToLower(pwd), "file://") {
+			if u, err := url.Parse(pwd); err == nil {
+				pwd = u.Path
+				if runtime.GOOS == "windows" && len(pwd) > 2 && pwd[0] == '/' && pwd[2] == ':' {
+					pwd = pwd[1:]
+				}
+			}
+		}
+		if filepath.IsAbs(pwd) {
+			return pwd
+		}
 	}
 	return v.StartDir
 }
 
+// Directory is where the pane is: the shell's reported working directory, else
+// where it started. A new tab or split made from this pane starts here.
+func (v *View) Directory() string { return v.directory() }
+
+// mouseShapeDefault is the Ghostty mouse shape a freshly made terminal reports
+// before any program sends OSC 22: I-beam is shape 8, the same as a program
+// asking for text. Treating it as an override would make pointerText=false
+// ineffective, so shape 8 falls back to the pointerText setting.
+const mouseShapeDefault = 8
+
 // Cursor is the pointer shape over the terminal: a link's hand, the shape the
-// program asked for, or the arrow/I-beam the pointer setting names.
+// program asked for with OSC 22, or the arrow/I-beam the pointer setting names.
+// Mouse reporting owns the pointer until Shift returns it for selection.
 func (v *View) Cursor() gfx.PointerCursor {
 	if v.hoverActive {
 		return gfx.PointerCursorHand
@@ -183,15 +249,14 @@ func (v *View) Cursor() gfx.PointerCursor {
 	if v.cellW <= 0 {
 		return gfx.PointerCursorDefault
 	}
-	shape := v.Session.MouseShape()
-	if shape != 0 {
-		return cursorShape(shape)
-	}
 	if v.Session.MouseTracking() {
 		if v.pointerMods&gfx.ModifierShift != 0 {
 			return gfx.PointerCursorText
 		}
 		return gfx.PointerCursorDefault
+	}
+	if shape := v.Session.MouseShape(); shape != 0 && shape != mouseShapeDefault {
+		return cursorShape(shape)
 	}
 	if v.PointerText {
 		return gfx.PointerCursorText

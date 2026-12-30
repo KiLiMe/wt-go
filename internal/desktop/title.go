@@ -3,6 +3,7 @@ package desktop
 import (
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"wtgo/internal/pane"
@@ -17,6 +18,9 @@ func (w *Window) tabName(tab *pane.Tab) string {
 	if tab == nil {
 		return "wt-go"
 	}
+	if w.isSettingsTab(tab) {
+		return locales.Settings()
+	}
 	var v *termview.View
 	if n := tab.First(); n != nil {
 		v = w.views.Get(n.ID)
@@ -30,7 +34,10 @@ func (w *Window) tabName(tab *pane.Tab) string {
 	}
 	name := tabLabel(tab.Name, title, tab.ProfileName, tab.Runs)
 	if v != nil && v.Session != nil && v.Session.Ended() {
-		name += " · " + locales.TabExited()
+		name += " - " + locales.TabExited()
+		if code, ok := v.Session.ExitCode(); ok {
+			name += " (" + strconv.Itoa(code) + ")"
+		}
 	}
 	return name
 }

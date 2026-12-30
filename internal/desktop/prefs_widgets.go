@@ -63,7 +63,7 @@ func (pg *pageCtx) section(title string, body func()) {
 	pg.maxY = max(pg.maxY, pg.y-pg.body.Y+pg.scroll)
 }
 
-func (pg *pageCtx) field(key, title, note string, control func(r gfx.Rect)) {
+func (pg *pageCtx) field(key, title, note string, control func(r gfx.Rect)) float32 {
 	inline := pg.width >= 560
 	rowH := float32(64)
 	if note == "" {
@@ -102,6 +102,7 @@ func (pg *pageCtx) field(key, title, note string, control func(r gfx.Rect)) {
 	pg.rows[key] = rel
 	pg.y += rowH
 	pg.maxY = max(pg.maxY, pg.y-pg.body.Y+pg.scroll)
+	return rel
 }
 
 func (pg *pageCtx) reveal(key string, row gfx.Rect) {
@@ -320,14 +321,22 @@ func (w *Window) drawPopup(c *gfx.Canvas, size gfx.Size, t chrome) {
 }
 
 // drawMark paints a profile's tab mark: a glyph, a preset shell shape, or the
-// plain terminal icon in the profile's color.
-func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, fallback gfx.Color, command string) {
+// plain terminal icon on a square of the profile's color. A profile with no
+// color wears the quiet square (border face, text mark), so clearing the color
+// never falls back to the shell's default color.
+func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command string) {
 	mark := icon
 	if mark == "" {
 		mark = profile.IconFor(store.Profile{Command: command, Icon: icon})
 	}
 	if glyph := profile.Glyph(mark); glyph != "" {
-		c.LabelCenter(glyph, r, gfx.TextStyle{Size: min(r.Height-2, 16), Color: fallback})
+		face, ink := t.border, t.text
+		if color != "" {
+			face = gfx.RGB24(palette.Mark(color, 0xcccccc))
+			ink = readableOn(face, t.background, t.text)
+		}
+		c.Rounded(r, r.Width*.3, face)
+		c.LabelCenter(glyph, r, gfx.TextStyle{Size: min(r.Height-2, r.Width*.72), Color: ink})
 		return
 	}
 	if key := profile.IconKey(mark); key != "" {
@@ -336,11 +345,14 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, fallback gfx.Color,
 		c.LabelCenter(symbol, r, gfx.TextStyle{Size: min(r.Height-4, 12), Weight: 700, Color: gfx.RGB(fg[0], fg[1], fg[2])})
 		return
 	}
-	tint := fallback
+	face, ink := t.border, t.text
 	if color != "" {
-		tint = gfx.RGB24(palette.Mark(color, 0xcccccc))
+		face = gfx.RGB24(palette.Mark(color, 0xcccccc))
+		ink = readableOn(face, t.background, t.text)
 	}
-	c.DrawIcon(icons.TerminalLine, r, tint)
+	c.Rounded(r, r.Width*.3, face)
+	size := r.Width * .62
+	c.DrawIcon(icons.TerminalLine, gfx.Rect{X: r.X + (r.Width-size)/2, Y: r.Y + (r.Height-size)/2, Width: size, Height: size}, ink)
 }
 
 func presetLook(key string) (bg, fg [3]uint8, symbol string) {

@@ -27,13 +27,13 @@ func TestSettingsProfiles(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cfg := testProfileSettings()
 	w, s := openDefaultProfile(t, cfg)
+	tab, _ := w.tabs.Front()
 	s.ClickLabel(locales.Settings())
 	s.Frame()
 	clickSetting(t, s, w, locales.Profiles())
 	if w.prefs.editingID != "sh" {
 		t.Fatalf("editing = %q", w.prefs.editingID)
 	}
-	tab, _ := w.tabs.Front()
 	// Rename, directory and color edit the profile live and follow to the tab.
 	setText(t, s, w, locales.Name(), "My Shell")
 	if w.settings.Profiles[0].Name != "My Shell" || tab.ProfileName != "My Shell" {

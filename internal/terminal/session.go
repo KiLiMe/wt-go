@@ -34,6 +34,8 @@ type Session struct {
 	workers            sync.WaitGroup
 	cols, rows, cw, ch int
 	ended              bool
+	exitCode           int
+	exitErr            error
 }
 
 // Hooks are the embedder's answers to what the terminal asks of the desktop:
@@ -140,6 +142,14 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 				}
 			}
 			if err != nil {
+				// Wait before closing the output so that Ended implies the exit
+				// status is already known to tabName. An explicit Close skips
+				// the wait: it must not block on a program that ignores SIGHUP.
+				select {
+				case <-s.done:
+				default:
+					s.exitCode, s.exitErr = s.process.Wait()
+				}
 				return
 			}
 		}
@@ -278,9 +288,18 @@ func (s *Session) Frame() (*vt.RenderState, error) {
 
 func (s *Session) PID() int               { return s.process.Pid() }
 func (s *Session) Size() (cols, rows int) { return s.cols, s.rows }
-func (s *Session) Pwd() string            { return s.screen.Pwd() }
-func (s *Session) MouseShape() int        { return s.screen.MouseShape() }
-func (s *Session) MouseTracking() bool    { return s.screen.MouseTracking() }
+
+// ExitCode is the process's exit status once it ended, and false while it is
+// still running. The window says how a tab ended without waiting for it.
+func (s *Session) ExitCode() (int, bool) {
+	if !s.ended || s.process == nil {
+		return 0, false
+	}
+	return s.exitCode, s.exitErr == nil
+}
+func (s *Session) Pwd() string         { return s.screen.Pwd() }
+func (s *Session) MouseShape() int     { return s.screen.MouseShape() }
+func (s *Session) MouseTracking() bool { return s.screen.MouseTracking() }
 
 // HyperlinkAt returns the OSC 8 URI at a cell of the viewport, or "".
 func (s *Session) HyperlinkAt(col, row int) string {

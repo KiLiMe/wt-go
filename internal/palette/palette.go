@@ -1,3 +1,4 @@
+// Package palette resolves terminal colors without depending on either renderer.
 package palette
 
 import (
@@ -12,6 +13,7 @@ type ghosttyTheme struct {
 	colors [22]uint32
 }
 
+// Colors are the terminal's own colors, as programs see them.
 type Colors struct {
 	Background, Foreground, Cursor, Selection uint32
 	Palette                                   [16]uint32

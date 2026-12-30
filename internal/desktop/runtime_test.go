@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -66,6 +67,9 @@ func TestRightClickPastes(t *testing.T) {
 	cfg.ConfirmClose = store.ConfirmNever
 	w, s := openTest(t, cfg, "/bin/sh", "-c", `while IFS= read -r line; do printf 'got=%s\r\n' "$line"; done`)
 	view := w.active()
+	if view.RightClick != "paste" || !view.RightClickPriority {
+		t.Fatalf("initial right-click policy = %q/%v", view.RightClick, view.RightClickPriority)
+	}
 	s.Driver().SetClipboard("pasted-text\n")
 	if err := s.RightClickLabel("Terminal"); err != nil {
 		t.Fatal(err)
@@ -73,24 +77,47 @@ func TestRightClickPastes(t *testing.T) {
 	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "got=pasted-text") }) {
 		t.Fatalf("right click paste: %q", view.Session.Contents())
 	}
-	// copyOrPaste with no selection pastes as well.
+	// Changing rightClick applies to new tabs only, as the docs say.
 	w.settings.RightClick = "copyOrPaste"
+	w.settings.RightClickCopyPastePriority = false
+	if err := w.openTab(w.defaultProfile); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	view2 := w.active()
+	if view2 == view {
+		t.Fatal("new tab did not open")
+	}
+	if view.RightClick != "paste" || !view.RightClickPriority {
+		t.Fatalf("existing view policy changed: %q/%v", view.RightClick, view.RightClickPriority)
+	}
+	if view2.RightClick != "copyOrPaste" || view2.RightClickPriority {
+		t.Fatalf("new view policy = %q/%v", view2.RightClick, view2.RightClickPriority)
+	}
 	s.Driver().SetClipboard("second\n")
 	if err := s.RightClickLabel("Terminal"); err != nil {
 		t.Fatal(err)
 	}
-	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "got=second") }) {
-		t.Fatalf("right click copyOrPaste: %q", view.Session.Contents())
+	if !pumpUntil(t, s, func() bool { return strings.Contains(view2.Session.Contents(), "got=second") }) {
+		t.Fatalf("right click copyOrPaste: %q", view2.Session.Contents())
 	}
 	// nothing does not paste.
 	w.settings.RightClick = "nothing"
+	if err := w.openTab(w.defaultProfile); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	view3 := w.active()
+	if view3.RightClick != "nothing" || view3.RightClickPriority {
+		t.Fatalf("third view policy = %q/%v", view3.RightClick, view3.RightClickPriority)
+	}
 	s.Driver().SetClipboard("third\n")
 	s.RightClickLabel("Terminal")
 	for i := 0; i < 5; i++ {
 		s.Frame()
 	}
-	if strings.Contains(view.Session.Contents(), "got=third") {
-		t.Fatalf("right click nothing pasted: %q", view.Session.Contents())
+	if strings.Contains(view3.Session.Contents(), "got=third") {
+		t.Fatalf("right click nothing pasted: %q", view3.Session.Contents())
 	}
 }
 
@@ -126,27 +153,69 @@ func TestClipboardWriteAllowed(t *testing.T) {
 	}
 }
 
+// stubOpener puts a fake desktop opener first on PATH and returns the file it
+// appends each target to. The clipboard and URL driver in Viva only records
+// app.OpenURL; the window deliberately uses internal/sys so ftp and mailto go
+// through the desktop, which is what this stub observes.
+func stubOpener(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "opened.log")
+	tool := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		tool = "open"
+	}
+	quoted := "'" + strings.ReplaceAll(logPath, "'", "'\\''") + "'"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$1\" >> " + quoted + "\n"
+	if err := os.WriteFile(filepath.Join(dir, tool), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return logPath
+}
+
+func waitOpened(t *testing.T, logPath, want string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		data, _ := os.ReadFile(logPath)
+		for _, line := range strings.Split(string(data), "\n") {
+			if strings.TrimSpace(line) == want {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("opener never saw %q; log %q", want, string(data))
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
 func TestOpenLink(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	cfg := store.Default()
-	w, s := openTest(t, cfg)
+	opened := stubOpener(t)
+	w, _ := openTest(t, store.Default())
 	w.openLink("url", "https://example.com/page", "")
-	if got, ok := s.Driver().LastOpenedURL(); !ok || got != "https://example.com/page" {
-		t.Fatalf("url = %q ok=%v", got, ok)
-	}
+	waitOpened(t, opened, "https://example.com/page")
+	// ftp and mailto go through the desktop too, not the UI toolkit's
+	// http/https-only opener.
+	w.openLink("url", "ftp://example.com/file", "")
+	waitOpened(t, opened, "ftp://example.com/file")
+	w.openLink("url", "mailto:me@example.com", "")
+	waitOpened(t, opened, "mailto:me@example.com")
 	file := filepath.Join(t.TempDir(), "note.txt")
 	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	w.openLink("path", file+":12:3", "")
-	if got, ok := s.Driver().LastOpenedPath(); !ok || got != file {
-		t.Fatalf("path = %q ok=%v, want %q", got, ok, file)
-	}
+	waitOpened(t, opened, file)
 	// A missing path is not opened, and a relative one resolves against the
 	// reported directory.
+	before, _ := os.ReadFile(opened)
 	w.openLink("path", "does-not-exist.txt", t.TempDir())
-	if got, _ := s.Driver().LastOpenedPath(); got != file {
-		t.Fatalf("missing path opened %q", got)
+	after, _ := os.ReadFile(opened)
+	if string(before) != string(after) {
+		t.Fatalf("missing path was opened: %q", string(after))
 	}
 	relDir := t.TempDir()
 	relFile := filepath.Join(relDir, "rel.txt")
@@ -154,8 +223,14 @@ func TestOpenLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.openLink("path", "rel.txt", "file://"+relDir)
-	if got, ok := s.Driver().LastOpenedPath(); !ok || got != relFile {
-		t.Fatalf("relative path = %q ok=%v, want %q", got, ok, relFile)
+	waitOpened(t, opened, relFile)
+	// A failure of the desktop opener is visible on the window, with its
+	// fault code, not only in the log.
+	t.Setenv("PATH", t.TempDir())
+	w.err = nil
+	w.openLink("url", "ftp://example.com/fail", "")
+	if w.err == nil || !strings.Contains(w.err.Error(), "E209") {
+		t.Fatalf("link failure err = %v, want E209", w.err)
 	}
 }
 
@@ -226,6 +301,7 @@ func TestCopyOnSelect(t *testing.T) {
 
 func TestLinkClickOpensURL(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	opened := stubOpener(t)
 	cfg := store.Default()
 	cfg.Links = store.Links{Open: true, Program: true, URL: true, Path: true, Hover: true}
 	w, s := openTest(t, cfg, "/bin/sh", "-c", `printf 'https://example.com/a\r\n'; cat`)
@@ -240,7 +316,5 @@ func TestLinkClickOpensURL(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Frame()
-	if got, ok := s.Driver().LastOpenedURL(); !ok || got != "https://example.com/a" {
-		t.Fatalf("clicked link opened %q ok=%v", got, ok)
-	}
+	waitOpened(t, opened, "https://example.com/a")
 }

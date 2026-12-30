@@ -87,11 +87,11 @@ func chord(e gfx.KeyEvent) (string, bool) {
 	if e.Modifiers&gfx.ModifierControl != 0 {
 		parts = append(parts, "ctrl")
 	}
-	if e.Modifiers&gfx.ModifierShift != 0 {
-		parts = append(parts, "shift")
-	}
 	if e.Modifiers&gfx.ModifierAlt != 0 {
 		parts = append(parts, "alt")
+	}
+	if e.Modifiers&gfx.ModifierShift != 0 {
+		parts = append(parts, "shift")
 	}
 	if e.Modifiers&gfx.ModifierMeta != 0 {
 		parts = append(parts, "super")
@@ -170,15 +170,17 @@ func parseChord(s string) (mods, key string, ok bool) {
 	if !validKeyName(rawKey) {
 		return "", "", false
 	}
+	// Canonical modifier order matches the catalog's default bindings, so
+	// normalization does not turn "alt+shift+right" into another spelling.
 	var out []string
 	if ctrl {
 		out = append(out, "ctrl")
 	}
-	if shift {
-		out = append(out, "shift")
-	}
 	if alt {
 		out = append(out, "alt")
+	}
+	if shift {
+		out = append(out, "shift")
 	}
 	if super {
 		out = append(out, "super")
@@ -261,9 +263,8 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{}
 	}
 	if w.tabMenu != nil {
-		if !e.Release && e.Key == gfx.KeyEscape {
-			w.tabMenu = nil
-			return gfx.EventResult{Handled: true, Repaint: true}
+		if !e.Release {
+			w.tabMenuKey(e)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
@@ -273,7 +274,7 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
-	if w.prefs != nil {
+	if w.showingSettings() {
 		return w.preferencesKey(e)
 	}
 	if w.prompt != nil {
@@ -303,8 +304,12 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 		return true
 	}
 	tab, ok := w.tabs.Front()
-	if !ok && id != action.TabNew {
-		return false
+	if !ok {
+		switch id {
+		case action.Settings, action.About, action.Palette, action.TabNew:
+		default:
+			return false
+		}
 	}
 	switch id {
 	case action.Settings:
@@ -321,46 +326,61 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 	case action.TabNew:
 		w.err = w.openTab(w.defaultProfile)
 	case action.TabDuplicate:
-		p := w.defaultProfile
-		for _, candidate := range w.profiles {
-			if candidate.ID == tab.ProfileID {
-				p = candidate
-				break
-			}
-		}
-		w.err = w.openTab(p)
+		w.duplicateTab(w.tabs.Active)
 	case action.TabClose:
 		w.requestTab(w.tabs.Active)
 	case action.TabNext:
-		w.tabs.Active = (w.tabs.Active + 1) % len(w.tabs.Tabs)
+		if len(w.tabs.Tabs) > 0 {
+			w.tabs.Active = (w.tabs.Active + 1) % len(w.tabs.Tabs)
+		}
 	case action.TabPrev:
-		w.tabs.Active = (w.tabs.Active + len(w.tabs.Tabs) - 1) % len(w.tabs.Tabs)
+		if len(w.tabs.Tabs) > 0 {
+			w.tabs.Active = (w.tabs.Active + len(w.tabs.Tabs) - 1) % len(w.tabs.Tabs)
+		}
 	case action.PaneSplitRight:
 		w.err = w.split(layout.SideBySide)
 	case action.PaneSplitDown:
 		w.err = w.split(layout.Stacked)
 	case action.PaneSplitAuto:
-		w.err = w.split(tab.Auto(w.room))
+		if tab != nil && !w.isSettingsTab(tab) {
+			w.err = w.split(tab.Auto(w.room))
+		}
 	case action.PaneFocusLeft:
-		tab.Move(pane.Left, w.room)
+		if tab != nil && !w.isSettingsTab(tab) {
+			tab.Move(pane.Left, w.room)
+		}
 	case action.PaneFocusRight:
-		tab.Move(pane.Right, w.room)
+		if tab != nil && !w.isSettingsTab(tab) {
+			tab.Move(pane.Right, w.room)
+		}
 	case action.PaneFocusUp:
-		tab.Move(pane.Up, w.room)
+		if tab != nil && !w.isSettingsTab(tab) {
+			tab.Move(pane.Up, w.room)
+		}
 	case action.PaneFocusDown:
-		tab.Move(pane.Down, w.room)
+		if tab != nil && !w.isSettingsTab(tab) {
+			tab.Move(pane.Down, w.room)
+		}
 	case action.PaneClose:
-		if tab.Count() == 1 {
+		if tab != nil && w.isSettingsTab(tab) {
 			w.requestTab(w.tabs.Active)
-		} else {
+		} else if tab != nil && tab.Count() == 1 {
+			w.requestTab(w.tabs.Active)
+		} else if tab != nil {
 			id, _ := tab.Close()
-			w.views.Take(id).Session.Close()
+			if v := w.views.Take(id); v != nil {
+				v.Session.Close()
+			}
 		}
 	case action.PaneCloseOthers:
-		for _, n := range tab.Panes() {
-			if n != tab.Focus {
-				id, _ := tab.CloseAt(n)
-				w.views.Take(id).Session.Close()
+		if tab != nil && !w.isSettingsTab(tab) {
+			for _, n := range tab.Panes() {
+				if n != tab.Focus {
+					id, _ := tab.CloseAt(n)
+					if v := w.views.Take(id); v != nil {
+						v.Session.Close()
+					}
+				}
 			}
 		}
 	default:
@@ -424,7 +444,7 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{}
 	}
-	if w.prefs != nil {
+	if w.showingSettings() {
 		p := w.prefs
 		if p.recording != "" {
 			if key, ok := chord(e); ok {
@@ -434,13 +454,11 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 			}
 			return gfx.EventResult{}
 		}
-		if _, editing := p.fieldByID[e.Target]; editing {
-			return gfx.EventResult{}
-		}
+		// Global bindings stay live while a settings text field has focus:
+		// the native editor only sees chords no action claimed.
 		if key, ok := chord(e); ok {
 			for _, kb := range w.settings.Keybindings {
-				if sameChord(kb.Key, key) && kb.Action == action.Palette {
-					w.openPalette()
+				if sameChord(kb.Key, key) && w.dispatch(kb.Action, e.Repeat) {
 					return gfx.EventResult{Handled: true, Repaint: true}
 				}
 			}

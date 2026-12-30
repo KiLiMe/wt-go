@@ -406,7 +406,7 @@ func (pg *pageCtx) keyRow(id string, clashes map[string]int) {
 	ink := t.text
 	clashing := false
 	for _, key := range keys {
-		if clashes[key] > 1 {
+		if clashes[normalizeChord(key)] > 1 {
 			ink = t.danger
 			clashing = true
 		}

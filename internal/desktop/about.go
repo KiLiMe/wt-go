@@ -178,7 +178,7 @@ func aboutLines(a *aboutState) []aboutLineRow {
 		}
 	}
 	add(locales.AboutCommit(), a.revision)
-	add(locales.AboutMygo(), a.framework)
+	add(locales.AboutViva(), a.framework)
 	add(locales.AboutRuntime(), strings.TrimSpace(a.goVer+" "+a.platform))
 	mode := locales.AboutModeInstalled()
 	if a.portable {

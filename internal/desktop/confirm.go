@@ -5,8 +5,6 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
 	"wtgo/internal/terminal"
 	"wtgo/locales"
 )
@@ -53,38 +51,60 @@ func (w *Window) guardPaste(s *terminal.Session, text string) bool {
 }
 
 func (w *Window) requestTab(i int) {
-	if len(w.tabs.Tabs) == 1 && w.settings.CloseOnLastTab && w.CloseWindow != nil {
-		w.CloseWindow()
+	if i < 0 || i >= len(w.tabs.Tabs) {
 		return
 	}
 	tab := w.tabs.Tabs[i]
-	if w.settings.ConfirmClose != store.ConfirmNever {
-		procs, err := sys.Processes()
-		table := sys.TableOf(procs)
-		busy := err != nil
-		for _, v := range w.views.All(tab) {
-			if v.Session.Ended() {
-				continue
-			}
-			p, ok := table.Proc(v.Session.PID())
-			if !ok || table.Activity(sys.ShellProc{Pid: p.Pid, Name: p.Name}) != sys.Idle {
-				busy = true
-				break
-			}
+	closeNow := func() {
+		j := w.tabs.Index(tab)
+		if j < 0 {
+			return
 		}
-		if w.settings.ConfirmClose.Ask(busy) {
-			w.ask(question{locales.ConfirmCloseTabTitle(), tab.ProfileName, locales.Close(), func() {
-				if i := w.tabs.Index(tab); i >= 0 {
-					w.closeTab(i)
-				}
-			}})
+		last := len(w.tabs.Tabs) == 1 && w.settings.CloseOnLastTab && w.CloseWindow != nil
+		if !w.isSettingsTab(tab) && last {
+			w.CloseWindow()
+			return
+		}
+		// A settings tab drops the draft before the last-tab window close, so
+		// the window close does not ask about the same draft a second time.
+		w.closeTab(j)
+		if last {
+			w.CloseWindow()
+		}
+	}
+	// Closing the settings tab drops a draft that was never written; ask
+	// before dropping it, as the legacy window did.
+	if w.isSettingsTab(tab) && w.prefsDirty() {
+		w.ask(question{locales.ConfirmCloseSettingsTitle(), locales.ConfirmCloseSettingsText(), locales.Close(), closeNow})
+		return
+	}
+	if !w.neverAsksClose() {
+		list := w.processList()
+		act := w.activity(tab, list)
+		if w.asksClose(act) {
+			w.ask(question{locales.ConfirmCloseTabTitle(), w.closeText(act, closeTabTexts), locales.Close(), closeNow})
 			return
 		}
 	}
-	w.closeTab(i)
+	closeNow()
 }
 
 func (w *Window) requestClose(allow func()) {
+	// Closing the window while the settings tab holds an unsaved draft keeps
+	// the window open to ask, even when the tab count alone would not ask.
+	// The draft is dropped only after the answer is yes, so cancelling keeps
+	// it for the next save.
+	if w.prefsDirty() {
+		w.ask(question{locales.ConfirmCloseSettingsTitle(), locales.ConfirmCloseSettingsText(), locales.Close(), func() {
+			w.discard()
+			allow()
+		}})
+		return
+	}
+	w.confirmWindowClose(allow)
+}
+
+func (w *Window) confirmWindowClose(allow func()) {
 	if w.settings.ConfirmCloseWindow && len(w.tabs.Tabs) > 1 {
 		w.ask(question{locales.ConfirmCloseWindowTitle(), locales.ConfirmCloseWindowText(len(w.tabs.Tabs)), locales.Close(), allow})
 		return

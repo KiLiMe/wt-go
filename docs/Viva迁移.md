@@ -23,21 +23,24 @@ Windows 本地运行 `pwsh ./Scripts/build.ps1 -Test`。脚本从 `viva.toml` �
 
 ## 模块与版本
 
-- `internal/desktop` 管理窗口、快捷键、标签、分屏、配置、查找、命令面板和确认框。`internal/pane` 中的树只保存稳定 ID，窗口负责会话的创建与释放。
+- `internal/desktop` 管理窗口、标签（设置页本身也是一个普通标签页）、快捷键、分屏、配置、热重载、窗口状态、浮层、链接打开与查找。`internal/pane` 中的树只保存稳定 ID，窗口负责会话的创建与释放。
 - `internal/terminal` 管理 PTY 和 Ghostty 状态。VT 绑定、PTY、ConPTY 键位兼容逻辑与对应测试来自 `github.com/KiLiMe/mygo` 的 `680cb128acef`，MIT 声明见 `internal/terminal/LICENSE`。`internal/termview` 负责 Viva 输入和字符网格绘制。Motty 仅作参考。
 - libghostty-vt 固定为 `befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028`。版本、下载地址和哈希见 `internal/terminal/native/ghostty.json`。运行时优先使用 `MYGO_GHOSTTY_VT` 指定的文件，其次使用程序旁和用户缓存中的库。加载前校验 SHA-256，运行时不下载。
 - `internal/palette` 合并自定义、7 套内置和 617 套 Ghostty 配色。`go generate ./locales ./internal/icons` 更新消息访问函数和图标。
 
 ## 当前功能边界
 
-- `Ctrl+Shift+T` 新建标签，`Ctrl+Tab` 切换，`Alt+Shift+Right` 或 `Alt+Shift+Down` 分屏，`Alt+方向键` 移动焦点，`Ctrl+Shift+W` 关闭窗格。可以拖动分割线或鼠标选择文本，`Ctrl+Shift+C` 复制。
-- `Ctrl+Shift+F` 查找，`Ctrl+Shift+P` 打开命令面板。标签栏与窗口标题栏合并，新增标签旁的下拉菜单可选择 Shell。设置页可编辑语言、默认 profile、配色、标签宽度、字号、回滚容量、多行粘贴确认、关闭窗口确认和标签关闭确认。外部保存会触发重新加载。文件无效时保留运行中的有效设置，打开的旧草稿不会直接覆盖外部更新。
-- 原版的完整设置页、快捷键录制、标签拖动与上下文菜单、链接打开、内联图片、Shell Integration、完整剪贴板策略和部分窗口行为尚未完全移植。设置文件仍使用原模型，能解析一个字段不代表新版界面已实现对应行为。
+- 标签栏与窗口标题栏合并，支持新建/切换/拆分/关闭标签与窗格、拖动分割线、鼠标选择与 `Ctrl+Shift+C` 复制；标签右键菜单、重命名与设置标签页均可用。设置页是普通标签页，`Ctrl+,` 或 `settings.open` 只切回原标签、不重建草稿；切到别的标签保留草稿与当前页面，关闭有未保存改动的设置标签页或窗口前会确认。
+- 设置页包含「常规与启动」「终端与交互」「外观与排版」「配置文件」「快捷键」「高级与系统」六页，支持跨页搜索（字段标签、`settings.json` 键名、中英文页面名与关键词；窄窗口也显示可点击结果）、实时预览、校验横幅、保存前外部修改检测与未知键保留。配置文件页可增删改、隐藏、重置内置、重新探测与编辑名称/命令/参数/目录/颜色/图标；快捷键页支持录制、冲突检测与恢复默认；外观页的主题与终端配色分离，支持自定义配色复制/删除、字体与光标排版实时预览。
+- 终端交互：右键策略按新标签固定；链接支持 OSC 8 / URL（含 `ftp://`、`mailto:`）/路径（`main.go:12:3` 自动去掉行列后缀），鼠标上报时按住 Shift 才交给链接，链接打开失败在窗口显示 `E209`；支持选中即复制、多行粘贴确认与 OSC 52 写入/读取策略。`pointerText` 控制指针形状，程序 `OSC 22` 可覆盖。
+- 浮层：关于（显示 Viva 版本、运行时、ConPTY 来源、设置与日志路径等）、帧率读数、标签右键菜单（支持键盘导航与首字母）、标签重命名、确认框和增强命令面板；所有弹出菜单/浮层同一时间只保留一个。
+- 窗口状态：保存并恢复 `window-state.json` 的位置、大小与最大化状态；首次标签启动失败或配置读取失败时窗口不退出，保留空态/默认配置并在窗口提示故障码（`E301`/`E201` 等）。运行时写入 `wt-go.log`，崩溃写崩溃日志。
+- 尚未完全对齐旧版的部分：光标闪烁周期动画、`rightClick: "menu"` 的终端上下文菜单、`clipboardRead: "ask"` 的确认流程（现按拒绝处理）、`paddingColor` 的 `extend` 与 `always` 精确区分、标签拖动排序与滚动、内联图片、Shell Integration、完整多色预设图标与部分平台相关窗口行为。Windows/macOS 真机行为仍需回归。
 
 ## 验证
 
 ```sh
-go test -race -count=1 -timeout 60s ./...
+go test -race -count=1 -timeout 120s ./...
 go vet ./...
 (cd legacy && go test ./...)
 ```

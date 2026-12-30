@@ -4,7 +4,6 @@ import (
 	"github.com/vivaui/viva/gfx"
 
 	"wtgo/internal/icons"
-	"wtgo/internal/palette"
 	"wtgo/internal/profile"
 	"wtgo/locales"
 )
@@ -113,7 +112,7 @@ func (w *Window) profileMenu(c *gfx.Canvas, size gfx.Size) {
 		}
 		if i < len(choices) {
 			p := choices[i]
-			drawMark(c, gfx.Rect{X: r.X + 10, Y: r.Y + 8, Width: 17, Height: 17}, p.Icon, p.Color, gfx.RGB24(palette.Mark(p.Color, w.colors.Foreground)), p.Command)
+			drawMark(c, gfx.Rect{X: r.X + 10, Y: r.Y + 8, Width: 17, Height: 17}, p.Icon, p.Color, t, p.Command)
 		} else if i == len(choices) {
 			c.DrawIcon(icons.Settings3Line, gfx.Rect{X: r.X + 10, Y: r.Y + 8, Width: 17, Height: 17}, t.text)
 		}

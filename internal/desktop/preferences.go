@@ -7,7 +7,6 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
 	"wtgo/locales"
 )
 
@@ -163,12 +162,12 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 	if e.Key == gfx.KeyEnter {
 		return gfx.EventResult{Handled: true}
 	}
-	// Allow the command palette while settings is open; every other key is the
-	// settings page's.
+	// Global shortcuts stay live on the settings tab, including while a text
+	// field has the keyboard, so the palette and tab actions do not go dead
+	// just because the person is editing a setting.
 	if keyboard, ok := chord(e); ok {
 		for _, kb := range w.settings.Keybindings {
-			if sameChord(kb.Key, keyboard) && kb.Action == action.Palette {
-				w.openPalette()
+			if sameChord(kb.Key, keyboard) && w.dispatch(kb.Action, e.Repeat) {
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 		}
@@ -249,6 +248,14 @@ func (w *Window) drawPreferences(c *gfx.Canvas, size gfx.Size) {
 		side = 0
 		gap = 8
 		navH = 66
+		if strings.TrimSpace(p.search) != "" {
+			// The hit list takes the place of the page tabs while searching,
+			// so a narrow window can still see and click what it found. Leave
+			// room for the footer and a readable strip of body below it.
+			want := min(max(float32(150), size.Height*.35), 240)
+			limit := max(float32(66), size.Height-footer-stripHeight-50)
+			navH = min(want, limit)
+		}
 		top = stripHeight + navH + 4
 	}
 	// The footer first, because it sits above the page body and is always
@@ -316,10 +323,15 @@ func (w *Window) drawPreferences(c *gfx.Canvas, size gfx.Size) {
 	p.contentH[p.page] = ctx.maxY + 16
 	if p.revealKey != "" && p.revealPending {
 		if y, ok := ctx.rows[p.revealKey]; ok {
+			// rows holds the row's offset in the page content, not a window
+			// coordinate: subtract only the margin, never body.Y again.
 			maxScroll := max(0, p.contentH[p.page]-body.Height)
-			p.offset[p.page] = clampScroll(y-body.Y-70, maxScroll)
+			p.offset[p.page] = clampScroll(y-70, maxScroll)
 		}
 		p.revealPending = false
+		// Start the fade when the row first becomes visible: building a page
+		// (font enumeration) may take longer than the fade itself.
+		p.revealAt = time.Now()
 		c.RequestFrame()
 	}
 	// Paint card backgrounds under the content layer, clipped to the body.
@@ -427,28 +439,7 @@ func (w *Window) drawNav(c *gfx.Canvas, t chrome, p *preferences, r gfx.Rect, ac
 	defer c.Unclip()
 	words := strings.ToLower(strings.TrimSpace(p.search))
 	if words != "" {
-		hits := searchSettingsIndex(words)
-		if len(hits) == 0 {
-			c.Label(locales.NoMatchingSettings(), gfx.Rect{X: r.X + 6, Y: r.Y + 4, Width: r.Width - 12, Height: 40}, gfx.TextStyle{Size: 12, Color: t.muted})
-		}
-		for i, h := range hits {
-			row := gfx.Rect{X: r.X, Y: r.Y + float32(i)*42, Width: r.Width, Height: 40}
-			if row.Y > r.Y+r.Height {
-				break
-			}
-			id := navID("hit." + h.key + "." + h.page)
-			c.HitWithOptions(id, row, h.name, gfx.HitOptions{Role: gfx.RoleButton})
-			if c.Hovered() == id {
-				c.Rounded(row, 6, t.hover)
-			}
-			c.LabelOrEllipsis(h.name, gfx.Rect{X: row.X + 10, Y: row.Y + 1, Width: row.Width - 20, Height: 20}, gfx.TextStyle{Size: 13, Color: t.text})
-			c.LabelOrEllipsis(h.pageName, gfx.Rect{X: row.X + 10, Y: row.Y + 19, Width: row.Width - 20, Height: 16}, gfx.TextStyle{Size: 11, Color: t.muted})
-			if c.Clicked(id) {
-				w.revealSetting(h.page, h.key)
-				c.RequestFrame()
-				return
-			}
-		}
+		w.drawSearchHits(c, t, p, r, 42)
 		return
 	}
 	for i, pg := range pages() {
@@ -475,11 +466,52 @@ func (w *Window) drawNav(c *gfx.Canvas, t chrome, p *preferences, r gfx.Rect, ac
 	}
 }
 
+// drawSearchHits paints the settings that answer the search, each clickable
+// to reveal its row on the page that holds it. Both the wide navigation column
+// and the narrow compact bar use it.
+func (w *Window) drawSearchHits(c *gfx.Canvas, t chrome, p *preferences, r gfx.Rect, rowH float32) {
+	words := strings.ToLower(strings.TrimSpace(p.search))
+	if words == "" || r.Width <= 0 || r.Height <= 0 {
+		return
+	}
+	hits := searchSettingsIndex(words)
+	if len(hits) == 0 {
+		c.LabelOrEllipsis(locales.NoMatchingSettings(), gfx.Rect{X: r.X + 6, Y: r.Y + 4, Width: max(20, r.Width-12), Height: 40}, gfx.TextStyle{Size: 12, Color: t.muted})
+		return
+	}
+	c.Clip(r)
+	defer c.Unclip()
+	for i, h := range hits {
+		row := gfx.Rect{X: r.X, Y: r.Y + float32(i)*rowH, Width: r.Width, Height: rowH - 2}
+		if row.Y+row.Height > r.Y+r.Height {
+			break
+		}
+		id := navID("hit." + h.key + "." + h.page)
+		c.HitWithOptions(id, row, h.name, gfx.HitOptions{Role: gfx.RoleButton})
+		if c.Hovered() == id {
+			c.Rounded(row, 6, t.hover)
+		}
+		nameH := row.Height - 16
+		c.LabelOrEllipsis(h.name, gfx.Rect{X: row.X + 10, Y: row.Y + 1, Width: row.Width - 20, Height: nameH}, gfx.TextStyle{Size: 13, Color: t.text})
+		c.LabelOrEllipsis(h.pageName, gfx.Rect{X: row.X + 10, Y: row.Y + row.Height - 17, Width: row.Width - 20, Height: 16}, gfx.TextStyle{Size: 11, Color: t.muted})
+		if c.Clicked(id) {
+			w.revealSetting(h.page, h.key)
+			c.RequestFrame()
+			return
+		}
+	}
+}
+
 func (w *Window) drawCompactNav(c *gfx.Canvas, t chrome, p *preferences, r gfx.Rect, accent gfx.Color) {
 	// A narrow window keeps both the cross-page search box and every page:
-	// the pages become a row of short tabs under the search field.
+	// the pages become a row of short tabs under the search field. While a
+	// search is active the hits replace the tabs so they can be clicked.
 	search := gfx.Rect{X: 8, Y: r.Y + 2, Width: max(80, r.Width-16), Height: 28}
 	w.drawSearchBox(c, t, search)
+	if strings.TrimSpace(p.search) != "" {
+		w.drawSearchHits(c, t, p, gfx.Rect{X: 8, Y: r.Y + 36, Width: max(80, r.Width-16), Height: r.Height - 40}, 36)
+		return
+	}
 	tabs := pages()
 	tabW := r.Width / float32(len(tabs))
 	for i, pg := range tabs {

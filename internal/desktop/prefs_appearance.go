@@ -109,7 +109,7 @@ func (pg *pageCtx) appearancePage() {
 		})
 	})
 	pg.section(locales.AppearanceCursor(), func() {
-		pg.field("cursorShape", locales.Cursor(), locales.CursorNote(), func(r gfx.Rect) {
+		cursorRow := pg.field("cursorShape", locales.Cursor(), locales.CursorNote(), func(r gfx.Rect) {
 			sel := gfx.Rect{X: r.X, Y: r.Y, Width: min(float32(160), r.Width*.55), Height: r.Height}
 			pg.selectControl(sel, "cursorShape", locales.Cursor(), "cursorShape", s.CursorShape, []popupOption{
 				{value: "bar", label: locales.Bar()},
@@ -124,6 +124,9 @@ func (pg *pageCtx) appearancePage() {
 				pg.c.RequestFrame()
 			}
 		})
+		// The cursor shape and its Blink switch share one row: the search
+		// index names both cursorShape and cursorBlink, and both scroll here.
+		pg.rows["cursorBlink"] = cursorRow
 		pg.field("pointerText", locales.Pointer(), locales.PointerNote(), func(r gfx.Rect) {
 			pg.c.Label(locales.PointerIBeam(), gfx.Rect{X: r.X, Y: r.Y, Width: r.Width - 46, Height: r.Height}, gfx.TextStyle{Size: 12, Color: pg.t.muted})
 			if pg.switchControl(r, "pointerText", locales.Pointer(), s.PointerText) {

@@ -33,6 +33,11 @@ type View struct {
 	CopyOnSelect       bool
 	Links              LinkSettings
 	PointerText        bool
+	// RightClick and RightClickPriority are copied from the settings when the
+	// terminal is made: they are the tab's own pointer policy, as the docs say
+	// a new tab takes them.
+	RightClick         string
+	RightClickPriority bool
 	PaddingColor       string
 	PaddingX, PaddingY float32
 	// StartDir is where the pane started, the fallback directory for a

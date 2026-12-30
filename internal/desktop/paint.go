@@ -53,7 +53,7 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	}
 	c.Fill(gfx.Rect{Width: size.Width, Height: size.Height}, w.chrome().background)
 	for i, t := range w.tabs.Tabs {
-		if i != w.tabs.Active || w.prefs != nil || w.hasOverlay() {
+		if i != w.tabs.Active || w.isSettingsTab(t) || w.hasOverlay() {
 			for _, v := range w.views.All(t) {
 				v.Session.Drain()
 			}
@@ -61,9 +61,9 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	}
 	w.strip(c, size.Width)
 	w.room = layout.Rect{Y: stripHeight, W: size.Width, H: max(0, size.Height-stripHeight)}
-	if tab, ok := w.tabs.Front(); w.prefs != nil {
+	if tab, ok := w.tabs.Front(); ok && w.isSettingsTab(tab) && w.prefs != nil {
 		w.drawPreferences(c, size)
-	} else if ok {
+	} else if ok && tab.Focus != nil {
 		w.panes(c, tab)
 	} else {
 		w.focus = 0
@@ -112,16 +112,17 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
 	if e.Kind == gfx.PointerDown && e.Button == gfx.PointerButtonSecondary {
 		handled := true
-		switch w.settings.RightClick {
+		priority := v.RightClickPriority
+		switch v.RightClick {
 		case "nothing":
 		case "copy":
-			if w.settings.RightClickCopyPastePriority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
+			if priority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
 				w.copySelection(v)
 			} else {
 				handled = false
 			}
 		case "paste":
-			if w.settings.RightClickCopyPastePriority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
+			if priority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
 				w.pasteClipboard(v)
 			} else {
 				handled = false
@@ -129,7 +130,7 @@ func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
 		case "menu":
 			handled = false
 		default: // copyOrPaste
-			if w.settings.RightClickCopyPastePriority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
+			if priority || !v.Session.MouseTracking() || e.Modifiers&gfx.ModifierShift != 0 {
 				if v.SelectionText() != "" {
 					w.copySelection(v)
 				} else {
@@ -210,7 +211,7 @@ func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {
 		if c.Clicked(id) || c.Pressed() == id {
 			t.Focus = n
 		}
-		v.Paint(c, r, n == t.Focus && w.prefs == nil && !w.menu && !w.hasOverlay())
+		v.Paint(c, r, n == t.Focus && !w.menu && !w.hasOverlay())
 	}
 	if w.focus != t.Focus.ID {
 		w.focus = t.Focus.ID

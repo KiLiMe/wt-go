@@ -11,6 +11,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 
 	"wtgo/internal/palette"
+	"wtgo/internal/pane"
 	"wtgo/internal/profile"
 	"wtgo/internal/store"
 	"wtgo/internal/sys"
@@ -30,15 +31,19 @@ type preferences struct {
 	base     store.Settings
 	baseData []byte
 
-	page           string
-	search         string
-	schemeFilter   string
-	keyFilter      string
-	profileFilter  string
-	onlyChanged    bool
-	numbered       bool
-	recording      string
-	editingID      string
+	page          string
+	search        string
+	schemeFilter  string
+	keyFilter     string
+	profileFilter string
+	onlyChanged   bool
+	numbered      bool
+	recording     string
+	editingID     string
+	// editingShape is the preset a profile held before a character was typed
+	// into its glyph box, so emptying the box keeps the shape, as the legacy
+	// page did.
+	editingShape   string
 	revealKey      string
 	revealAt       time.Time
 	revealPending  bool
@@ -78,8 +83,25 @@ type popupOption struct {
 	note  string
 }
 
+// preferences shows the settings, which live in a regular tab: opening it
+// again switches to that tab instead of replacing a draft in progress, and
+// switching to another tab keeps the draft and the page it was on.
 func (w *Window) preferences() {
 	w.dismiss()
+	w.closeExclusive()
+	if w.settingsTab != nil {
+		for i, tab := range w.tabs.Tabs {
+			if tab == w.settingsTab {
+				w.tabs.Active = i
+				break
+			}
+		}
+		w.syncTitle()
+		w.inv.Invalidate()
+		return
+	}
+	w.settingsTab = &pane.Tab{Name: locales.Settings()}
+	w.insertTab(w.settingsTab)
 	base := w.settings.Clone()
 	p := &preferences{
 		base:     base,
@@ -91,7 +113,18 @@ func (w *Window) preferences() {
 	}
 	w.prefs = p
 	w.err = nil
+	w.syncTitle()
 	w.inv.Invalidate()
+}
+
+// showingSettings reports whether the tab in front is the settings tab.
+func (w *Window) showingSettings() bool {
+	tab, ok := w.tabs.Front()
+	return ok && tab == w.settingsTab && w.prefs != nil
+}
+
+func (w *Window) isSettingsTab(tab *pane.Tab) bool {
+	return tab != nil && tab == w.settingsTab
 }
 
 // language applies the message catalog the settings name.
@@ -219,9 +252,15 @@ func (w *Window) newView(view *termview.View) {
 	view.PaddingX, view.PaddingY = s.Padding.X, s.Padding.Y
 	view.PaddingColor = s.PaddingColor
 	view.PointerText = s.PointerText
+	view.RightClick = s.RightClick
+	view.RightClickPriority = s.RightClickCopyPastePriority
 	w.syncView(view, s)
 }
 
+// settingsFileUnchanged reports whether settings.json still holds the bytes
+// the window last loaded or saved, or the invalid content it started with or
+// last rejected. A bad file that is still the exact bad content is not an
+// external edit: saving over it is how the settings page repairs it.
 func (w *Window) settingsFileUnchanged() (bool, error) {
 	data, ok, err := sys.ReadSettings()
 	if err != nil {
@@ -230,12 +269,23 @@ func (w *Window) settingsFileUnchanged() (bool, error) {
 	if !ok {
 		return true, nil
 	}
-	if w.prefs != nil && w.prefs.baseData != nil {
-		return bytes.Equal(data, w.prefs.baseData), nil
+	if w.prefs != nil && w.prefs.baseData != nil && bytes.Equal(data, w.prefs.baseData) {
+		return true, nil
 	}
-	current, err := store.Parse(data)
+	if w.badData != nil && bytes.Equal(data, w.badData) {
+		return true, nil
+	}
+	if w.prefs != nil && w.prefs.baseData != nil {
+		// The file changed on disk to something else, valid or not: refuse
+		// to write over another program's edit.
+		return false, nil
+	}
+	if w.badData != nil {
+		return false, nil
+	}
+	current, err := parseSettings(data)
 	if err != nil {
-		return false, err
+		return false, nil
 	}
 	if w.prefs != nil {
 		return store.Equal(current, w.prefs.base), nil
@@ -301,42 +351,74 @@ func (w *Window) save() error {
 		return err
 	}
 	w.settingsData = data
+	w.badData = nil
+	w.err = nil
 	w.prefs.base = draft.Clone()
 	w.prefs.baseData = data
+	w.clearSchemeCache()
 	w.apply(draft)
+	w.syncEditingShape()
 	w.prefs.note = locales.Saved()
 	return nil
 }
 
 // discard resets the draft to the file's last settings and stays on the page.
 func (w *Window) discard() {
-	if w.prefs == nil {
+	p := w.prefs
+	if p == nil {
 		return
 	}
-	saved := w.prefs.base.Clone()
+	saved := p.base.Clone()
 	// Pick up an external change the watcher held back while the draft was
 	// dirty, as closing the page does.
 	if data, ok, err := sys.ReadSettings(); err == nil && ok {
 		if parsed, err := parseSettings(data); err == nil {
-			saved, w.prefs.base, w.prefs.baseData = parsed, parsed.Clone(), data
+			saved, p.base, p.baseData = parsed, parsed.Clone(), data
+			w.badData = nil
+			w.err = nil
 		}
+	} else if err == nil && !ok {
+		w.badData = nil
+		w.err = nil
 	}
 	w.apply(saved)
-	w.prefs.validation = ""
-	w.prefs.note = ""
-	w.resetEditors()
+	// The scheme list and swatches are derived from the draft the page held;
+	// dropping the draft must drop them too or a deleted custom scheme stays
+	// listed until the tab is opened again.
+	w.clearSchemeCache()
+	p.validation = ""
+	p.note = ""
+	p.resetEditors()
+	if w.profileByID(p.editingID) == nil && (p.editingID != "" || p.page == pageProfiles) {
+		w.selectFirstProfile()
+	} else {
+		w.syncEditingShape()
+	}
 	w.syncEditors()
+}
+
+// closeSettingsState drops the settings tab's state, rolling its draft back
+// to what the file holds. The caller removes the tab from the strip.
+func (w *Window) closeSettingsState() {
+	if w.prefs != nil {
+		w.discard()
+	}
+	w.prefs = nil
+	w.settingsTab = nil
+	w.err = nil
 }
 
 // closePreferences leaves the settings page, restoring the file's settings
 // and re-reading a change the watcher held back.
 func (w *Window) closePreferences() {
-	if w.prefs == nil {
-		return
+	if w.settingsTab != nil {
+		if i := w.tabs.Index(w.settingsTab); i >= 0 {
+			w.closeTab(i)
+			return
+		}
 	}
-	w.discard()
-	w.prefs = nil
-	w.err = nil
+	w.closeSettingsState()
+	w.inv.Invalidate()
 }
 
 func (w *Window) setNote(note string) {

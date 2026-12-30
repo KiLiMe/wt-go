@@ -1,12 +1,18 @@
 package desktop
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"log"
 	"os"
+	"runtime/debug"
+	"strings"
 
 	"github.com/vivaui/viva/app"
 
 	"wtgo/internal/cli"
+	"wtgo/internal/fault"
 	"wtgo/internal/store"
 	"wtgo/internal/sys"
 )
@@ -23,6 +29,22 @@ func Run() int {
 		}
 		args = nil
 	}
+	// A window started from Explorer has no console: what it says goes to
+	// wt-go.log too, so that wt-go diag can read it back later.
+	if f, ferr := sys.OpenLog(); ferr == nil {
+		old := log.Writer()
+		log.SetOutput(io.MultiWriter(f, os.Stderr))
+		defer func() {
+			log.SetOutput(old)
+			_ = f.Close()
+		}()
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			reportCrash(r)
+			panic(r)
+		}
+	}()
 	if err := run(command.StartDir, args); err != nil {
 		log.Print(err)
 		return 1
@@ -30,47 +52,96 @@ func Run() int {
 	return 0
 }
 
+// faultCode is the code a settings error answers for: a field out of range
+// is a different fix from a file that is not JSON at all.
+func faultCode(err error) fault.Code {
+	if strings.Contains(err.Error(), " must be ") {
+		return fault.BadField
+	}
+	return fault.BadSettings
+}
+
+// reportCrash writes what stopped the program next to the settings, so that a
+// window that goes away leaves something to read.
+func reportCrash(r any) {
+	path, err := sys.WriteCrashLog(fmt.Sprint(r), debug.Stack())
+	if err != nil {
+		log.Printf("wt-go: %s", fault.Line(fault.Crashed, fmt.Sprintf("%v (%v)", r, err)))
+		return
+	}
+	log.Printf("wt-go: %s", fault.Line(fault.Crashed, fmt.Sprintf("%v (written to %s)", r, path)))
+}
+
+// loadStartupSettings reads settings.json for the window, writing the first
+// launch's probed profiles. A file that cannot be read or parsed is reported
+// rather than returned as a fatal error: the window still opens with the
+// defaults and the fault on screen.
+func loadStartupSettings() (settings store.Settings, data, badData []byte, loadErr error) {
+	settings = store.Default()
+	raw, ok, err := sys.ReadSettings()
+	switch {
+	case err != nil:
+		line := fault.Line(fault.BadSettings, err.Error())
+		log.Printf("wt-go: %s", line)
+		return settings, nil, nil, errors.New(line)
+	case ok:
+		parsed, perr := parseSettings(raw)
+		if perr == nil {
+			return parsed, raw, nil, nil
+		}
+		code := faultCode(perr)
+		detail := perr.Error()
+		badData = raw
+		if path, aerr := sys.ArchiveSettings(raw); aerr != nil {
+			log.Print(aerr)
+		} else if path != "" {
+			detail += "; kept at " + path
+		}
+		line := fault.Line(code, detail)
+		log.Printf("wt-go: %s", line)
+		return settings, nil, badData, errors.New(line)
+	default:
+		// The first launch probes the machine once and writes what it found;
+		// after that settings.json is the only source of profiles.
+		settings.Profiles = profilesFromFound(discoverFound())
+		raw, err = store.Marshal(settings)
+		if err == nil {
+			err = sys.WriteSettings(raw)
+		}
+		if err != nil {
+			line := fault.Line(fault.SettingsWrite, err.Error())
+			log.Printf("wt-go: %s", line)
+			return settings, nil, nil, errors.New(line)
+		}
+		return settings, raw, nil, nil
+	}
+}
+
 func run(dir string, args []string) error {
 	sys.UseBundledConPTY()
 	if err := sys.HoldChildren(); err != nil {
 		log.Print(err)
 	}
-	settings := store.Default()
-	data, ok, err := sys.ReadSettings()
-	if err != nil {
-		return err
-	}
-	var loadErr error
-	if ok {
-		parsed, err := parseSettings(data)
-		if err == nil {
-			settings = parsed
-		} else {
-			loadErr = err
-			if _, archiveErr := sys.ArchiveSettings(data); archiveErr != nil {
-				log.Print(archiveErr)
-			}
-		}
-	} else {
-		// The first launch probes the machine once and writes what it found;
-		// after that settings.json is the only source of profiles.
-		settings.Profiles = profilesFromFound(discoverFound())
-		data, err = store.Marshal(settings)
-		if err == nil {
-			err = sys.WriteSettings(data)
-		}
-		if err != nil {
-			loadErr = err
-		}
-	}
+	settings, data, badData, loadErr := loadStartupSettings()
 	window, err := OpenAt(settings, args, dir)
 	if err != nil {
 		return err
 	}
 	defer window.Close()
-	window.err = loadErr
-	if loadErr == nil {
+	if data != nil {
 		window.settingsData = data
+	}
+	window.badData = badData
+	startErr := window.err
+	if loadErr != nil {
+		// The settings page opens on a bad file, as the legacy window did, so
+		// the defaults can be saved over it; the reason stays visible.
+		window.preferences()
+		if startErr != nil {
+			window.err = startErr
+		} else {
+			window.err = loadErr
+		}
 	}
 	window.watchSettings()
 	window.appearanceStop = app.WatchSystemAppearance(window.inv.Invalidate)

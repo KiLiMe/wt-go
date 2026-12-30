@@ -119,9 +119,15 @@ func (w *Window) syncEditors() bool {
 						pr.Icon = g
 						changed = true
 					}
-				} else if profile.IconKey(pr.Icon) == "" && pr.Icon != "" {
-					pr.Icon = ""
-					changed = true
+				} else if profile.IconKey(pr.Icon) == "" {
+					// Emptying the character box keeps the shape the profile
+					// held before the character replaced it, as the legacy page
+					// did; a profile that held no shape goes back to its
+					// command's mark.
+					if pr.Icon != p.editingShape {
+						pr.Icon = p.editingShape
+						changed = true
+					}
 				}
 			}
 		}
@@ -174,10 +180,12 @@ func (w *Window) selectFirstProfile() {
 	}
 	if len(w.settings.Profiles) == 0 {
 		p.editingID = ""
+		p.editingShape = ""
 		return
 	}
 	p.editingID = w.settings.Profiles[0].ID
 	p.resetProfileEditors()
+	w.syncEditingShape()
 }
 
 func (w *Window) selectProfile(id string) {
@@ -191,7 +199,21 @@ func (w *Window) selectProfile(id string) {
 	p.editingID = id
 	p.page = pageProfiles
 	p.resetProfileEditors()
+	w.syncEditingShape()
 	w.inv.Invalidate()
+}
+
+// syncEditingShape remembers the preset the profile being edited holds, before
+// a typed character replaces it, so clearing the character box can restore it.
+func (w *Window) syncEditingShape() {
+	p := w.prefs
+	if p == nil {
+		return
+	}
+	p.editingShape = ""
+	if pr := w.currentProfile(); pr != nil {
+		p.editingShape = profile.IconKey(pr.Icon)
+	}
 }
 
 func (w *Window) newProfileID() string {
@@ -214,6 +236,7 @@ func (w *Window) addProfile() {
 	p.resetEditor("profile.search")
 	p.editingID = pr.ID
 	p.resetProfileEditors()
+	p.editingShape = ""
 	p.page = pageProfiles
 	w.apply(w.settings)
 }
@@ -237,6 +260,7 @@ func (w *Window) duplicateProfile(id string) {
 	p.resetEditor("profile.search")
 	p.editingID = copyProfile.ID
 	p.resetProfileEditors()
+	w.syncEditingShape()
 	p.page = pageProfiles
 	w.apply(w.settings)
 }
@@ -332,17 +356,23 @@ func (w *Window) resetProfile(id string) {
 	reset := profile.Reset(*pr, match)
 	*pr = reset
 	p.resetProfileEditors()
+	w.syncEditingShape()
 	p.note = locales.ResetProfileDone(pr.Name)
 	w.apply(w.settings)
 }
 
 func (w *Window) setProfileIcon(id, mark string) {
 	pr := w.profileByID(id)
-	if pr == nil {
+	if pr == nil || w.prefs == nil {
 		return
 	}
 	pr.Icon = mark
 	w.prefs.resetEditor("profile.glyph")
+	if key := profile.IconKey(mark); key != "" {
+		w.prefs.editingShape = key
+	} else {
+		w.prefs.editingShape = ""
+	}
 	w.apply(w.settings)
 }
 
@@ -415,12 +445,28 @@ func keysOf(all []store.Keybinding, id string) []string {
 	return out
 }
 
+// normalizeChord writes a keybinding in the canonical form chord produces,
+// so "alt+shift+right" and "shift+alt+right" are the same key for change and
+// conflict detection.
+func normalizeChord(s string) string {
+	if norm, _, ok := parseChord(s); ok {
+		return norm
+	}
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
 func sameKeySet(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	x := append([]string(nil), a...)
-	y := append([]string(nil), b...)
+	x := make([]string, len(a))
+	y := make([]string, len(b))
+	for i := range a {
+		x[i] = normalizeChord(a[i])
+	}
+	for i := range b {
+		y[i] = normalizeChord(b[i])
+	}
 	sort.Strings(x)
 	sort.Strings(y)
 	for i := range x {
@@ -446,9 +492,10 @@ func (w *Window) keyClashes() map[string]int {
 		if kb.Key == "" {
 			continue
 		}
-		seen[kb.Key]++
-		if seen[kb.Key] > 1 {
-			out[kb.Key] = seen[kb.Key]
+		key := normalizeChord(kb.Key)
+		seen[key]++
+		if seen[key] > 1 {
+			out[key] = seen[key]
 		}
 	}
 	return out

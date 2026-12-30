@@ -52,10 +52,22 @@ func openWindowTest(t *testing.T, cfg store.Settings, args []string) (*Window, *
 	return w, s
 }
 
+// settingNode finds a labeled control of the settings page below the tab
+// strip. The strip is part of the window now, so a tab named like a profile
+// or the settings title itself shares labels with controls below it.
+func settingNode(s *headless.Session, label string) (app.AccessNode, bool) {
+	for _, n := range s.Access() {
+		if n.Label == label && n.Bounds.Width > 0 && n.Bounds.Height > 0 && n.Bounds.Y >= stripHeight-1 {
+			return n, true
+		}
+	}
+	return app.AccessNode{}, false
+}
+
 // scrollTo brings a control of the settings page into view, using the page's
 // own wheel handling, and returns whether it became reachable.
 func scrollTo(s *headless.Session, w *Window, label string) bool {
-	if _, ok := s.Hit(label); ok {
+	if _, ok := settingNode(s, label); ok {
 		return true
 	}
 	if w.prefs == nil {
@@ -63,7 +75,7 @@ func scrollTo(s *headless.Session, w *Window, label string) bool {
 	}
 	w.prefs.offset[w.prefs.page] = 0
 	_ = s.Frame()
-	if _, ok := s.Hit(label); ok {
+	if _, ok := settingNode(s, label); ok {
 		return true
 	}
 	body := w.prefs.bodyRect
@@ -72,7 +84,7 @@ func scrollTo(s *headless.Session, w *Window, label string) bool {
 		before := w.prefs.offset[w.prefs.page]
 		_ = s.Scroll(gfx.ScrollEvent{X: x, Y: y, DeltaY: 120})
 		_ = s.Frame()
-		if _, ok := s.Hit(label); ok {
+		if _, ok := settingNode(s, label); ok {
 			return true
 		}
 		if w.prefs.offset[w.prefs.page] == before {
@@ -87,12 +99,11 @@ func clickSetting(t *testing.T, s *headless.Session, w *Window, label string) {
 	if !scrollTo(s, w, label) {
 		t.Fatalf("settings control %q is not reachable", label)
 	}
-	if err := s.ClickLabel(label); err != nil {
-		t.Fatalf("click %q: %v", label, err)
+	n, ok := settingNode(s, label)
+	if !ok {
+		t.Fatalf("settings control %q has no node", label)
 	}
-	if err := s.Frame(); err != nil {
-		t.Fatal(err)
-	}
+	clickNode(t, s, n)
 }
 
 func findNode(s *headless.Session, label string, role gfx.Role, nth int) (app.AccessNode, bool) {

@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"errors"
 	"log"
 	"net/url"
 	"os"
@@ -8,12 +9,11 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/vivaui/viva/app"
-
 	"wtgo/internal/fault"
 	"wtgo/internal/store"
 	"wtgo/internal/sys"
 	"wtgo/internal/termview"
+	"wtgo/locales"
 )
 
 func linkSettings(l store.Links) termview.LinkSettings {
@@ -21,42 +21,63 @@ func linkSettings(l store.Links) termview.LinkSettings {
 }
 
 // openLink opens a link clicked in a terminal: a URL with the desktop's
-// browser and a path with its associated program. A relative path resolves
+// opener and a path with its associated program. The window's own opener is
+// used rather than the UI toolkit's because it accepts every scheme the
+// desktop does (ftp and mailto as well as http), and because its failure is
+// shown on the window instead of being dropped. A relative path resolves
 // against the shell's reported directory, else where the pane started.
 func (w *Window) openLink(kind, link, dir string) {
 	if link == "" {
 		return
 	}
-	if target := urlOf(link); target != "" && kind != "path" {
-		if err := app.OpenURL(target); err != nil {
-			w.linkNote(err)
+	if strings.HasPrefix(strings.ToLower(link), "file://") {
+		if path := pathOfLink(link); path != "" {
+			w.openLocalPath(path, "")
 		}
+		return
+	}
+	if target := urlOf(link); target != "" {
+		w.openURL(target)
 		return
 	}
 	path := pathOfLink(link)
 	if path == "" {
-		if err := app.OpenURL(link); err != nil {
-			w.linkNote(err)
-		}
+		w.openURL(link)
 		return
 	}
+	w.openLocalPath(path, dir)
+}
+
+func (w *Window) openURL(target string) {
+	if err := sys.OpenURL(target); err != nil {
+		w.linkNote(err)
+	}
+}
+
+func (w *Window) openLocalPath(path, dir string) {
 	path = sys.ExpandPath(path)
 	if !filepath.IsAbs(path) && dir != "" {
-		dir = dirPath(dir)
-		if dir != "" {
-			path = filepath.Join(dir, path)
+		if d := dirPath(dir); d != "" {
+			path = filepath.Join(d, path)
 		}
 	}
 	if _, err := os.Stat(path); err != nil {
 		return
 	}
-	if err := app.OpenPath(path); err != nil {
+	if err := sys.OpenPath(path); err != nil {
 		w.linkNote(err)
 	}
 }
 
 func (w *Window) linkNote(err error) {
-	log.Printf("wt-go: %s", fault.Line(fault.OpenLink, err.Error()))
+	line := fault.Line(fault.OpenLink, err.Error())
+	log.Printf("wt-go: %s", line)
+	note := locales.ErrOpenLink(line)
+	if w.prefs != nil {
+		w.prefs.note = note
+	}
+	w.err = errors.New(note)
+	w.inv.Invalidate()
 }
 
 // urlOf is the URL a link names, or "" for a path. A scheme needs a colon and
@@ -81,19 +102,13 @@ func pathOfLink(link string) string {
 			if runtime.GOOS == "windows" && len(p) > 2 && p[0] == '/' && p[2] == ':' {
 				p = p[1:]
 			}
-			return p
+			return termview.PathWithoutPlace(p)
 		}
 	}
 	if urlOf(link) != "" {
 		return ""
 	}
-	for {
-		i := strings.LastIndexByte(link, ':')
-		if i <= 1 || !digits(link[i+1:]) {
-			return link
-		}
-		link = link[:i]
-	}
+	return termview.PathWithoutPlace(link)
 }
 
 func digits(s string) bool {

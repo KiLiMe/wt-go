@@ -3,6 +3,7 @@ package desktop
 
 import (
 	"errors"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
+	"wtgo/internal/fault"
 	"wtgo/internal/layout"
 	"wtgo/internal/palette"
 	"wtgo/internal/pane"
@@ -34,6 +36,8 @@ type Window struct {
 	native                 *app.Window
 	startDir               string
 	prefs                  *preferences
+	settingsTab            *pane.Tab
+	badData                []byte
 	explicit               bool
 	question               *question
 	prompt                 *prompt
@@ -100,10 +104,21 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 		first = profile.Profile{Name: filepath.Base(args[0]), Command: args[0], Args: args[1:]}
 		w.defaultProfile = first
 	}
-	if err := w.openTab(first); err != nil {
-		return nil, err
-	}
+	// A shell that cannot start leaves the window open with an empty state and
+	// the fault on its error strip, as the legacy window did; exiting would
+	// hide a fixable profile behind a window that never appears.
+	w.err = w.openTab(first)
 	return w, nil
+}
+
+// insertTab puts a tab where the settings say new tabs go, and shows it.
+func (w *Window) insertTab(tab *pane.Tab) {
+	if w.settings.NewTabPosition == "first" {
+		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
+		w.tabs.Active = 0
+		return
+	}
+	w.tabs.Add(tab)
 }
 
 func (w *Window) Config() app.Config {
@@ -127,6 +142,12 @@ func (w *Window) Config() app.Config {
 }
 
 func (w *Window) start(p profile.Profile) (pane.ID, error) {
+	return w.startIn(p, "")
+}
+
+// startIn starts a terminal for p in dir when dir is not "", else in the
+// profile's directory, the command line's, or the setting, in that order.
+func (w *Window) startIn(p profile.Profile, dir string) (pane.ID, error) {
 	args := p.CommandLine()
 	if len(args) == 0 {
 		args = w.device.CommandLine()
@@ -138,7 +159,9 @@ func (w *Window) start(p profile.Profile) (pane.ID, error) {
 	if err != nil {
 		return 0, err
 	}
-	dir := p.Dir
+	if dir == "" {
+		dir = p.Dir
+	}
 	if dir == "" {
 		dir = w.startDir
 	}
@@ -170,51 +193,81 @@ func (w *Window) start(p profile.Profile) (pane.ID, error) {
 }
 
 func (w *Window) openTab(p profile.Profile) error {
-	id, err := w.start(p)
+	return w.openTabIn(p, "")
+}
+
+// openTabIn opens a tab for p in dir when dir is not "", else where p starts.
+func (w *Window) openTabIn(p profile.Profile, dir string) error {
+	id, err := w.startIn(p, dir)
 	if err != nil {
-		return err
+		return w.startFailed(p, err)
 	}
 	tab := pane.New(id)
 	tab.ProfileName, tab.ProfileID, tab.Color, tab.Icon = p.Name, p.ID, p.Color, p.Icon
 	if p.Command == "" && len(p.Args) == 0 {
 		tab.Runs = programName(w.device.Command)
 	}
-	if w.settings.NewTabPosition == "first" {
-		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
-		w.tabs.Active = 0
-	} else {
-		w.tabs.Add(tab)
-	}
+	w.insertTab(tab)
 	w.syncTitle()
 	return nil
 }
 
+// startFailed logs a shell that could not start and answers with the fault
+// line the window shows, naming the profile when it has a name.
+func (w *Window) startFailed(p profile.Profile, err error) error {
+	line := fault.Line(fault.ChildFailed, startFailed(p, err))
+	log.Printf("wt-go: %s", line)
+	return errors.New(line)
+}
+
+func startFailed(p profile.Profile, err error) string {
+	if p.Name == "" {
+		return err.Error()
+	}
+	return p.Name + ": " + err.Error()
+}
+
 func (w *Window) split(dir layout.Dir) error {
 	tab, ok := w.tabs.Front()
-	if !ok || w.settings.MaxPanes > 0 && tab.Count() >= w.settings.MaxPanes {
+	if !ok || w.isSettingsTab(tab) || tab.Focus == nil || w.settings.MaxPanes > 0 && tab.Count() >= w.settings.MaxPanes {
 		return nil
 	}
 	p := w.defaultProfile
 	if tab.ProfileID != "" {
 		p = profile.Default(w.profiles, tab.ProfileID, w.device)
 	}
-	id, err := w.start(p)
+	startDir := ""
+	if v := w.views.Get(tab.Focus.ID); v != nil {
+		startDir = v.Directory()
+	}
+	id, err := w.startIn(p, startDir)
 	if err != nil {
-		return err
+		return w.startFailed(p, err)
 	}
 	if !tab.Split(dir, id) {
-		w.views.Take(id).Session.Close()
+		if v := w.views.Take(id); v != nil {
+			v.Session.Close()
+		}
 	}
 	return nil
 }
 
 func (w *Window) closeTab(i int) {
+	if i < 0 || i >= len(w.tabs.Tabs) {
+		return
+	}
 	w.dismiss()
 	tab := w.tabs.Tabs[i]
 	w.tabs.Remove(i)
-	for _, id := range tab.IDs() {
-		w.views.Take(id).Session.Close()
+	if tab == w.settingsTab {
+		w.closeSettingsState()
 	}
+	for _, id := range tab.IDs() {
+		if v := w.views.Take(id); v != nil {
+			v.Session.Close()
+		}
+	}
+	w.syncTitle()
 }
 
 func (w *Window) Close() {
@@ -233,7 +286,7 @@ func (w *Window) Close() {
 }
 
 func (w *Window) active() *termview.View {
-	if t, ok := w.tabs.Front(); ok {
+	if t, ok := w.tabs.Front(); ok && t.Focus != nil {
 		return w.views.Get(t.Focus.ID)
 	}
 	return nil
@@ -249,7 +302,7 @@ func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
 	if w.pal != nil {
 		return w.paletteText()
 	}
-	if w.prefs != nil {
+	if w.showingSettings() {
 		return w.preferencesText(ctx)
 	}
 	if w.menu {
@@ -282,7 +335,7 @@ func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
 	if w.pal != nil {
 		return w.paletteScroll(e)
 	}
-	if w.prefs != nil {
+	if w.showingSettings() {
 		return w.preferencesScroll(e)
 	}
 	if w.menu {

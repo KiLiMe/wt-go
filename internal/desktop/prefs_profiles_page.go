@@ -70,7 +70,7 @@ func (pg *pageCtx) profilesPage() {
 			pg.c.Rounded(row, 6, pg.t.surface)
 		}
 		mark := gfx.Rect{X: row.X + 8, Y: row.Y + 8, Width: 18, Height: 18}
-		drawMark(pg.c, mark, pr.Icon, pr.Color, pg.t.text, pr.Command)
+		drawMark(pg.c, mark, pr.Icon, pr.Color, pg.t, pr.Command)
 		ink := pg.t.text
 		if pr.Hidden {
 			ink = pg.t.muted
@@ -189,7 +189,7 @@ func (pg *pageCtx) profileArgs(pr *store.Profile) {
 	p := pg.p
 	rowStart := pg.y
 	titleY := pg.y + 12
-	pg.reveal("args", gfx.Rect{X: pg.x, Y: rowStart, Width: pg.width, Height: 40})
+	pg.reveal("profile.args", gfx.Rect{X: pg.x, Y: rowStart, Width: pg.width, Height: 40})
 	pg.c.Label(locales.Arguments(), gfx.Rect{X: pg.x + 16, Y: titleY, Width: pg.width - 32, Height: 20}, gfx.TextStyle{Size: 13, Weight: 500, Color: pg.t.text})
 	pg.c.LabelOrEllipsis(locales.ArgumentsNote(), gfx.Rect{X: pg.x + 16, Y: titleY + 20, Width: pg.width - 32, Height: 18}, gfx.TextStyle{Size: 12, Color: pg.t.muted})
 	pg.y += 56
@@ -229,7 +229,7 @@ func (pg *pageCtx) profileArgs(pr *store.Profile) {
 func (pg *pageCtx) profileIcon(pr *store.Profile) {
 	w := pg.w
 	start := pg.y
-	pg.reveal("icon", gfx.Rect{X: pg.x, Y: start, Width: pg.width, Height: 40})
+	pg.reveal("profile.icon", gfx.Rect{X: pg.x, Y: start, Width: pg.width, Height: 40})
 	pg.c.Label(locales.Icon(), gfx.Rect{X: pg.x + 16, Y: start + 12, Width: pg.width - 32, Height: 20}, gfx.TextStyle{Size: 13, Weight: 500, Color: pg.t.text})
 	pg.c.LabelOrEllipsis(locales.IconNote(), gfx.Rect{X: pg.x + 16, Y: start + 32, Width: pg.width - 32, Height: 18}, gfx.TextStyle{Size: 12, Color: pg.t.muted})
 	y := start + 56
@@ -257,7 +257,7 @@ func (pg *pageCtx) profileIcon(pr *store.Profile) {
 			bw = 2
 		}
 		pg.c.RoundedBorder(r, 6, bw, border, pg.t.background)
-		drawMark(pg.c, gfx.Rect{X: r.X + 6, Y: r.Y + 6, Width: 18, Height: 18}, key, pr.Color, pg.t.text, command)
+		drawMark(pg.c, gfx.Rect{X: r.X + 6, Y: r.Y + 6, Width: 18, Height: 18}, key, pr.Color, pg.t, command)
 		if pg.c.Clicked(id) {
 			w.setProfileIcon(pr.ID, key)
 			pg.c.RequestFrame()

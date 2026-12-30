@@ -5,8 +5,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 
 	"wtgo/internal/icons"
-	"wtgo/internal/palette"
-	"wtgo/internal/profile"
+	"wtgo/internal/pane"
 	"wtgo/locales"
 )
 
@@ -30,6 +29,19 @@ func (t chrome) icon(c *gfx.Canvas, id gfx.ID, x, y, width float32, label string
 	return c.Clicked(id)
 }
 
+// tabControlIDs are the hit targets of a tab's label and close button. A
+// settings tab has no pane to number its controls after, so it uses the fixed
+// ids within the controls feature.
+func (w *Window) tabControlIDs(tab *pane.Tab) (item, close gfx.ID) {
+	if !w.isSettingsTab(tab) {
+		if n := tab.First(); n != nil && n.Pane() {
+			base := int(n.ID) * 4
+			return gfx.Item(base + 1), gfx.Item(base + 2)
+		}
+	}
+	return controlID(500), controlID(501)
+}
+
 func (w *Window) strip(c *gfx.Canvas, width float32) {
 	t := w.chrome()
 	bar := gfx.Rect{Width: width, Height: stripHeight}
@@ -38,11 +50,6 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 	left, right := c.TitlebarInsets()
 	x := left + 8
 	end := width - right - 6
-	if w.prefs != nil {
-		c.DrawIcon(icons.Settings3Line, gfx.Rect{X: x + 10, Y: 12, Width: 16, Height: 16}, t.text)
-		c.Label(locales.Settings(), gfx.Rect{X: x + 35, Width: end - x - 35, Height: stripHeight}, gfx.TextStyle{Size: 14, Weight: 600, Color: t.text})
-		return
-	}
 	room := max(float32(0), end-x-102)
 	n := len(w.tabs.Tabs)
 	count := max(1, min(n, int(room/116)))
@@ -65,8 +72,7 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 	share := min(float32(240), room/float32(count))
 	for i := start; i < min(n, start+count); i++ {
 		tab := w.tabs.Tabs[i]
-		first := tab.First().ID
-		id := gfx.Item(int(first)*4 + 1)
+		id, closeID := w.tabControlIDs(tab)
 		name := w.tabName(tab)
 		tw := share
 		if w.settings.TabWidth == "compact" {
@@ -107,20 +113,24 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 				return
 			}
 		}
-		mark := profile.Color(tab.ProfileID)
-		for _, p := range w.profiles {
-			if p.ID == tab.ProfileID && p.Color != "" {
-				mark = p.Color
-				break
-			}
-		}
 		if tw >= 20 {
-			drawMark(c, gfx.Rect{X: x + 9, Y: 15, Width: 16, Height: 16}, tab.Icon, mark, gfx.RGB24(palette.Mark(mark, w.colors.Foreground)), w.commandFor(tab.ProfileID))
+			markRect := gfx.Rect{X: x + 9, Y: 15, Width: 16, Height: 16}
+			if w.isSettingsTab(tab) {
+				bg := t.accent
+				if !active {
+					bg = bg.WithAlpha(.85)
+				}
+				c.Rounded(markRect, 5, bg)
+				c.DrawIcon(icons.Settings3Line, gfx.Rect{X: markRect.X + 3, Y: markRect.Y + 3, Width: 10, Height: 10}, t.accentText)
+			} else {
+				mark := tab.Color
+				drawMark(c, markRect, tab.Icon, mark, t, w.commandFor(tab.ProfileID))
+			}
 		}
 		if tw > 68 {
 			c.LabelOrEllipsis(name, gfx.Rect{X: x + 32, Y: 8, Width: tw - 68, Height: 30}, gfx.TextStyle{Size: 13, Weight: weight, Color: ink})
 		}
-		if tw >= 54 && t.icon(c, gfx.Item(int(first)*4+2), x+tw-32, 10, 26, locales.CloseTab(), icons.CloseLine) {
+		if tw >= 54 && t.icon(c, closeID, x+tw-32, 10, 26, locales.CloseTab(), icons.CloseLine) {
 			w.requestTab(i)
 			c.RequestFrame()
 			return

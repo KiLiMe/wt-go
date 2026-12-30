@@ -183,6 +183,7 @@
   "aboutTerminalApp": "随程序带的 ConPTY",
   "aboutTerminalEnv": "MYGO_CONPTY 指定的",
   "aboutTerminalInherent": "系统自带的控制台",
+  "aboutViva": "Viva",
   "aboutMygo": "mygo",
   "aboutSettings": "设置文件",
   "aboutLog": "日志",

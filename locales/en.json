@@ -183,6 +183,7 @@
   "aboutTerminalApp": "The ConPTY beside the program",
   "aboutTerminalEnv": "The one MYGO_CONPTY names",
   "aboutTerminalInherent": "The system's own console",
+  "aboutViva": "Viva",
   "aboutMygo": "mygo",
   "aboutSettings": "Settings file",
   "aboutLog": "Log",

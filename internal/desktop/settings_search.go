@@ -30,24 +30,26 @@ func settingsIndex() []settingHit {
 
 	add(pageAppearance, "theme", locales.Theme(), "theme dark light system 主题 界面")
 	add(pageAppearance, "backgroundOpacity", locales.BackgroundOpacity(), "opacity translucent transparency background 透明度 背景")
-	add(pageAppearance, "font", locales.Font(), "font family typeface 字体")
-	add(pageAppearance, "font.size", locales.FontSize(), "font size 字号 字体")
-	add(pageAppearance, "font.lineHeight", locales.LineHeight(), "line height spacing 行高")
-	add(pageAppearance, "padding", locales.Padding(), "padding space 内边距")
+	add(pageAppearance, "font", locales.Font(), "font.family family typeface 字体")
+	add(pageAppearance, "font.weight", locales.FontWeight(), "font.weight font weight bold 字重 粗细 字体")
+	add(pageAppearance, "font.size", locales.FontSize(), "font.size font size 字号 字体")
+	add(pageAppearance, "font.lineHeight", locales.LineHeight(), "font.lineHeight line height spacing 行高")
+	add(pageAppearance, "padding", locales.Padding(), "padding.x padding.y padding space 内边距")
 	add(pageAppearance, "paddingColor", locales.PaddingColor(), "padding color 内边距 颜色")
-	add(pageAppearance, "cursorShape", locales.Cursor(), "cursor shape blink 光标")
-	add(pageAppearance, "pointerText", locales.Pointer(), "pointer cursor arrow ibeam text 指针 箭头 光标")
-	add(pageAppearance, "minimumContrast", locales.MinimumContrast(), "contrast 对比度")
-	add(pageAppearance, "colorScheme", locales.Scheme(), "scheme color colours palette theme 配色 方案 颜色")
+	add(pageAppearance, "cursorShape", locales.Cursor(), "cursor shape 光标 形状")
+	add(pageAppearance, "cursorBlink", locales.Blink(), "cursorBlink cursor blink 光标 闪烁")
+	add(pageAppearance, "pointerText", locales.Pointer(), "pointerText pointer cursor arrow ibeam text 指针 箭头 光标")
+	add(pageAppearance, "minimumContrast", locales.MinimumContrast(), "minimumContrast contrast 对比度")
+	add(pageAppearance, "colorScheme", locales.Scheme(), "colorScheme scheme color colours palette theme 配色 方案 颜色")
 
 	add(pageInteraction, "copyOnSelect", locales.CopyOnSelect(), "copy select mouse clipboard 复制 选中 鼠标")
 	add(pageInteraction, "rightClick", locales.RightClick(), "right click mouse menu paste 右键 鼠标")
 	add(pageInteraction, "rightClickCopyPastePriority", locales.RightClickCopyPastePriority(), "right click mouse tracking copy paste 右键 鼠标 上报 复制 粘贴")
-	add(pageInteraction, "links", locales.Links(), "link click mouse open path url hyperlink 链接 打开 路径 网址 超链接")
-	add(pageInteraction, "linksProgram", locales.LinksProgram(), "link hyperlink osc8 program set 链接 超链接 程序 设置")
-	add(pageInteraction, "linksURL", locales.LinksURL(), "link url http mailto printed text 链接 网址 打印 文本")
-	add(pageInteraction, "linksPath", locales.LinksPath(), "link path file guess line number 链接 路径 文件 行号")
-	add(pageInteraction, "linksHover", locales.LinksHover(), "link ctrl hover underline pointer hand 链接 悬停 下划线 手型 指针")
+	add(pageInteraction, "links", locales.Links(), "links.open link click mouse open path url hyperlink 链接 打开 路径 网址 超链接")
+	add(pageInteraction, "linksProgram", locales.LinksProgram(), "links.program link hyperlink osc8 program set 链接 超链接 程序 设置")
+	add(pageInteraction, "linksURL", locales.LinksURL(), "links.url link url http mailto printed text 链接 网址 打印 文本")
+	add(pageInteraction, "linksPath", locales.LinksPath(), "links.path link path file guess line number 链接 路径 文件 行号")
+	add(pageInteraction, "linksHover", locales.LinksHover(), "links.hover link ctrl hover underline pointer hand 链接 悬停 下划线 手型 指针")
 	add(pageInteraction, "scrollMultiplier", locales.ScrollMultiplier(), "scroll wheel mouse speed 滚轮 滚动")
 	add(pageInteraction, "clipboardRead", locales.ClipboardRead(), "clipboard read paste osc52 剪贴板 读取 粘贴")
 	add(pageInteraction, "clipboardWrite", locales.ClipboardWrite(), "clipboard write copy osc52 剪贴板 写入 复制")
@@ -74,6 +76,27 @@ func settingsIndex() []settingHit {
 	return out
 }
 
+// pageSearchWords are the page's names and topics in both languages, so a
+// search for a page finds the settings it holds whichever language the window
+// speaks.
+func pageSearchWords(page string) string {
+	switch page {
+	case pageGeneral:
+		return "general 常规 启动 通用 窗口"
+	case pageInteraction:
+		return "interaction 交互 终端 鼠标 剪贴板 滚动"
+	case pageAppearance:
+		return "appearance 外观 排版 字体 配色 主题"
+	case pageProfiles:
+		return "profiles profile 配置文件 配置 默认值"
+	case pageActions:
+		return "actions action 快捷键 键位 动作"
+	case pageAdvanced:
+		return "advanced 高级 系统 目录 重置"
+	}
+	return ""
+}
+
 func searchSettingsIndex(query string) []settingHit {
 	parts := strings.Fields(strings.ToLower(query))
 	if len(parts) == 0 {
@@ -87,17 +110,37 @@ func searchSettingsIndex(query string) []settingHit {
 	var hits []scored
 	for _, h := range settingsIndex() {
 		name := strings.ToLower(h.name)
+		key := strings.ToLower(h.key)
+		page := strings.ToLower(h.page)
+		pageName := strings.ToLower(h.pageName)
+		pageWords := strings.ToLower(pageSearchWords(h.page))
+		words := strings.ToLower(h.words)
+		combined := strings.Join([]string{name, key, page, pageName, pageWords, words}, " ")
 		score := -1
 		switch {
 		case name == phrase:
 			score = 0
+		case key != "" && key == phrase:
+			score = 5
 		case strings.HasPrefix(name, phrase):
 			score = 10
+		case key != "" && strings.HasPrefix(key, phrase):
+			score = 15
 		case strings.Contains(name, phrase):
 			score = 20
-		case strings.Contains(" "+h.words+" ", phrase):
+		case key != "" && strings.Contains(key, phrase):
+			score = 25
+		case strings.Contains(words, phrase):
 			score = 30
-		case len(parts) > 1 && holdsAll(name+" "+h.words, parts):
+		case strings.Contains(pageName, phrase):
+			score = 31
+		case page == phrase:
+			score = 32
+		case strings.Contains(pageWords, phrase):
+			score = 33
+		case strings.Contains(combined, phrase):
+			score = 35
+		case len(parts) > 1 && holdsAll(combined, parts):
 			score = 40
 		}
 		if score < 0 {

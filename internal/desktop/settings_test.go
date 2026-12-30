@@ -82,6 +82,7 @@ func TestSettingsAppearance(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cfg := store.Default()
 	w, s := openTest(t, cfg)
+	view := w.active()
 	if err := s.ClickLabel(locales.Settings()); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,6 @@ func TestSettingsAppearance(t *testing.T) {
 	if w.settings.Font.Size != cfg.Font.Size+1 {
 		t.Fatalf("font size = %v", w.settings.Font.Size)
 	}
-	view := w.active()
 	if view.FontSize != w.settings.Font.Size || view.Weight != 700 {
 		t.Fatalf("view font = %v/%v", view.FontSize, view.Weight)
 	}
@@ -192,6 +192,9 @@ func TestSettingsAppearance(t *testing.T) {
 	if next := w.active(); next == view || next.PaddingX != cfg.Padding.X+1 || next.PaddingY != cfg.Padding.Y+1 {
 		t.Fatalf("new view padding = %v/%v", next.PaddingX, next.PaddingY)
 	}
+	// Switch back to the settings tab to keep editing its draft.
+	w.tabs.Active = w.tabs.Index(w.settingsTab)
+	s.Frame()
 	// Opacity shows on the window palette and the view.
 	clickSetting(t, s, w, locales.BackgroundOpacity()+" -")
 	if math.Abs(w.settings.BackgroundOpacity-.95) > .001 {
@@ -254,13 +257,17 @@ func TestSettingsGeneralInteraction(t *testing.T) {
 	// New tabs go first.
 	w.dispatch(action.TabNew, false)
 	s.Frame()
-	if len(w.tabs.Tabs) != 2 || w.tabs.Active != 0 {
+	if len(w.tabs.Tabs) != 3 || w.tabs.Active != 0 || w.isSettingsTab(w.tabs.Tabs[0]) {
 		t.Fatalf("tabs=%d active=%d", len(w.tabs.Tabs), w.tabs.Active)
 	}
+	newView := w.active()
+	// Switch back to the settings tab to keep editing its draft.
+	w.tabs.Active = w.tabs.Index(w.settingsTab)
+	s.Frame()
 	// Interaction page.
 	clickSetting(t, s, w, locales.Interaction())
 	clickSetting(t, s, w, locales.CopyOnSelect())
-	if !w.settings.CopyOnSelect || !w.active().CopyOnSelect {
+	if !w.settings.CopyOnSelect || !newView.CopyOnSelect {
 		t.Fatal("copy on select")
 	}
 	clickOption(t, s, w, locales.RightClick(), locales.Paste())
@@ -272,7 +279,7 @@ func TestSettingsGeneralInteraction(t *testing.T) {
 		t.Fatal("priority switch")
 	}
 	clickSetting(t, s, w, locales.Links())
-	if !w.settings.Links.Open || !w.active().Links.Open {
+	if !w.settings.Links.Open || !newView.Links.Open {
 		t.Fatal("links open")
 	}
 	for _, row := range []struct {
@@ -290,8 +297,8 @@ func TestSettingsGeneralInteraction(t *testing.T) {
 			t.Fatalf("%q did not toggle", row.label)
 		}
 	}
-	if !w.active().Links.URL || w.active().Links.Program {
-		t.Fatalf("view links = %+v", w.active().Links)
+	if !newView.Links.URL || newView.Links.Program {
+		t.Fatalf("view links = %+v", newView.Links)
 	}
 	clickSetting(t, s, w, locales.ScrollMultiplier()+" +")
 	if math.Abs(float64(w.settings.ScrollMultiplier-1.5)) > .001 {

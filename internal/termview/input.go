@@ -113,18 +113,13 @@ func (v *View) Pointer(e gfx.PointerEvent) {
 			v.moved = true
 		}
 	case gfx.PointerUp:
-		open := false
 		if e.Button == gfx.PointerButtonPrimary && v.pressed && !v.moved && v.Links.Open {
 			if hit := v.mouseLink(e.X, e.Y, e.Modifiers); hit.ok && v.OnOpenLink != nil {
 				v.OnOpenLink(hit.kind, hit.text, v.directory())
-				open = true
 			}
 		}
 		if e.Button == gfx.PointerButtonPrimary {
 			v.pressed = false
-		}
-		if open {
-			return
 		}
 	}
 	var action vt.MouseAction

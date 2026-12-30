@@ -1156,6 +1156,14 @@ func (msgs Messages) AboutTerminalInherent() string {
 	return Catalog.Format(msgs.locale, "aboutTerminalInherent", nil)
 }
 
+// AboutViva says "Viva"
+// in the language the app shows.
+func AboutViva() string { return In(Locale()).AboutViva() }
+
+// AboutViva says "Viva"
+// in the language of msgs.
+func (msgs Messages) AboutViva() string { return Catalog.Format(msgs.locale, "aboutViva", nil) }
+
 // AboutMygo says "mygo"
 // in the language the app shows.
 func AboutMygo() string { return In(Locale()).AboutMygo() }
