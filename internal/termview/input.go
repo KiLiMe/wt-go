@@ -94,6 +94,39 @@ func modifiers(m gfx.Modifiers) (mods vt.Mods) {
 }
 
 func (v *View) Pointer(e gfx.PointerEvent) {
+	v.pointerX, v.pointerY = e.X, e.Y
+	v.pointerMods = e.Modifiers
+	if e.Kind == gfx.PointerExit {
+		v.pointerIn = false
+		v.hoverActive = false
+		return
+	}
+	v.pointerIn = true
+	switch e.Kind {
+	case gfx.PointerDown:
+		if e.Button == gfx.PointerButtonPrimary {
+			v.pressed, v.moved = true, false
+			v.pressX, v.pressY = e.X, e.Y
+		}
+	case gfx.PointerMove:
+		if v.pressed && abs32(e.X-v.pressX)+abs32(e.Y-v.pressY) > 4 {
+			v.moved = true
+		}
+	case gfx.PointerUp:
+		open := false
+		if e.Button == gfx.PointerButtonPrimary && v.pressed && !v.moved && v.Links.Open {
+			if hit := v.mouseLink(e.X, e.Y, e.Modifiers); hit.ok && v.OnOpenLink != nil {
+				v.OnOpenLink(hit.kind, hit.text, v.directory())
+				open = true
+			}
+		}
+		if e.Button == gfx.PointerButtonPrimary {
+			v.pressed = false
+		}
+		if open {
+			return
+		}
+	}
 	var action vt.MouseAction
 	switch e.Kind {
 	case gfx.PointerDown:
@@ -116,3 +149,13 @@ func (v *View) Pointer(e gfx.PointerEvent) {
 	}
 	v.err = v.Session.Pointer(action, button, modifiers(e.Modifiers), e.X-v.bounds.X, e.Y-v.bounds.Y)
 }
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// SelectionText is the text currently selected in this pane.
+func (v *View) SelectionText() string { return v.Session.Selection() }

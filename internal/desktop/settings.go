@@ -1,9 +1,11 @@
 package desktop
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
-
-	"slices"
+	"strings"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -16,18 +18,83 @@ import (
 	"wtgo/locales"
 )
 
+// preferences is the state of the settings page: the file's last copy, the
+// live draft held on the window, and the page's own transient state (search,
+// edited profile, recording action, scroll and text editors).
+const (
+	scrollProfiles = "profile-list"
+	scrollSchemes  = "scheme-list"
+)
+
 type preferences struct {
 	base     store.Settings
-	draft    store.Settings
-	schemes  []string
+	baseData []byte
+
+	page           string
+	search         string
+	schemeFilter   string
+	keyFilter      string
+	profileFilter  string
+	onlyChanged    bool
+	numbered       bool
+	recording      string
+	editingID      string
+	revealKey      string
+	revealAt       time.Time
+	revealPending  bool
+	note           string
+	validation     string
+	offset         map[string]float32
+	contentH       map[string]float32
+	bodyRect       gfx.Rect
+	schemeRect     gfx.Rect
+	profileRect    gfx.Rect
+	schemeMax      float32
+	profileMax     float32
+	popup          *prefsPopup
+	editors        map[string]*textEditor
+	fieldByID      map[gfx.ID]string
+	fonts          []string
+	fontsLoaded    bool
+	schemeNames    []string
+	schemeSwatches map[string]schemeSwatch
+}
+
+type schemeSwatch struct {
+	bg, fg gfx.Color
+}
+
+type prefsPopup struct {
+	kind     string
+	options  []popupOption
 	selected int
+	scroll   int
+	anchor   gfx.Rect
+}
+
+type popupOption struct {
+	value string
+	label string
+	note  string
 }
 
 func (w *Window) preferences() {
 	w.dismiss()
-	w.prefs = &preferences{base: w.settings, draft: w.settings.Clone(), schemes: palette.Names(w.settings)}
+	base := w.settings.Clone()
+	p := &preferences{
+		base:     base,
+		baseData: w.settingsData,
+		page:     pageGeneral,
+		offset:   map[string]float32{},
+		contentH: map[string]float32{},
+		editors:  map[string]*textEditor{},
+	}
+	w.prefs = p
+	w.err = nil
+	w.inv.Invalidate()
 }
 
+// language applies the message catalog the settings name.
 func language(tag string) {
 	if tag == "" {
 		if preferred := app.PreferredLanguages(); len(preferred) > 0 {
@@ -37,131 +104,77 @@ func language(tag string) {
 	locales.SetLocale(tag)
 }
 
+// opacity clamps the window's opacity to the range the window can show. A
+// zero or out-of-range value is opaque.
+func (w *Window) opacity(v float64) float64 {
+	switch {
+	case v <= 0, v > 1:
+		return 1
+	case v < .3:
+		return .3
+	}
+	return v
+}
+
+// fade applies the window's opacity to a color painted directly on the canvas.
+func (w *Window) fade(c gfx.Color) gfx.Color {
+	o := w.opacity(w.settings.BackgroundOpacity)
+	if o >= 1 {
+		return c
+	}
+	c.Alpha *= float32(o)
+	return c
+}
+
+// apply makes s the window's settings and gives every part of the window what
+// it asks for. It is called for a save, a reload and every live preview.
 func (w *Window) apply(s store.Settings) {
 	w.settings = s
 	w.profiles = profile.Resolve(s.Profiles, w.found)
+	w.syncTabMarks()
 	language(s.Language)
 	w.colors = palette.Resolve(s)
-	for _, tab := range w.tabs.Tabs {
-		for _, view := range w.views.All(tab) {
-			configureView(view, s, w.colors)
-		}
+	w.ui = resolveChrome(s, w.colors).withOpacity(w.opacity(s.BackgroundOpacity))
+	if w.ui.dark {
+		app.SetNativeAppearance(app.AppearanceDark)
+	} else {
+		app.SetNativeAppearance(app.AppearanceLight)
 	}
 	if !w.explicit {
 		w.defaultProfile = profile.Default(w.profiles, s.DefaultProfile, w.device)
 	}
-}
-
-func (w *Window) save() error {
-	draft := w.prefs.draft
-	if err := draft.Validate(); err != nil {
-		return err
-	}
-	// Preserve unknown fields and never overwrite edits made in another window.
-	data, exists, err := sys.ReadSettings()
-	if err != nil {
-		return err
-	}
-	if exists {
-		current, err := store.Parse(data)
-		if err != nil {
-			return err
+	for _, tab := range w.tabs.Tabs {
+		for _, view := range w.views.All(tab) {
+			w.syncView(view, s)
 		}
-		if !store.Equal(current, w.prefs.base) {
-			return errors.New("settings.json changed externally; reopen settings before saving")
+	}
+	if w.native != nil {
+		_ = w.native.SetAlwaysOnTop(s.AlwaysOnTop)
+	}
+	w.syncTitle()
+	w.inv.Invalidate()
+}
+
+// syncTabMarks updates already-open tabs with the name, color and mark their
+// profiles now hold. A profile no longer offered leaves its tab as it was.
+func (w *Window) syncTabMarks() {
+	for _, tab := range w.tabs.Tabs {
+		if tab.ProfileID == "" {
+			continue
 		}
-		draft.Extra = current.Extra
-	}
-	data, err = store.Marshal(draft)
-	if err != nil {
-		return err
-	}
-	if err = sys.WriteSettings(data); err != nil {
-		return err
-	}
-	w.apply(draft)
-	w.prefs = nil
-	return nil
-}
-
-func cycle[T comparable](options []T, value T, delta int) T {
-	if len(options) == 0 {
-		return value
-	}
-	i := slices.Index(options, value)
-	if i < 0 {
-		return options[0]
-	}
-	return options[(i+len(options)+delta)%len(options)]
-}
-
-const (
-	prefLanguage = iota
-	prefDefault
-	prefWindowConfirm
-	prefClose
-	prefScheme
-	prefFont
-	prefWidth
-	prefScrollback
-	prefPaste
-	settingCount
-)
-
-func (w *Window) adjust(i, d int) {
-	p := w.prefs
-	s := &p.draft
-	switch i {
-	case prefLanguage:
-		s.Language = cycle([]string{"", "en", "zh-Hans"}, s.Language, d)
-	case prefDefault:
-		ids := []string{""}
-		for _, profile := range w.profiles {
-			if !profile.Hidden {
-				ids = append(ids, profile.ID)
+		for _, p := range w.profiles {
+			if p.ID != tab.ProfileID {
+				continue
 			}
+			tab.ProfileName, tab.Color, tab.Icon = p.Name, p.Color, p.Icon
+			break
 		}
-		s.DefaultProfile = cycle(ids, s.DefaultProfile, d)
-	case prefScheme:
-		s.ColorScheme = cycle(p.schemes, s.ColorScheme, d)
-	case prefFont:
-		s.Font.Size = max(4, min(200, s.Font.Size+float32(d)))
-	case prefScrollback:
-		s.ScrollbackMB = max(0, min(1024, s.ScrollbackMB+d))
-	case prefPaste:
-		s.PasteMultilineConfirm = !s.PasteMultilineConfirm
-	case prefWindowConfirm:
-		s.ConfirmCloseWindow = !s.ConfirmCloseWindow
-	case prefWidth:
-		s.TabWidth = cycle([]string{"equal", "compact"}, s.TabWidth, d)
-	case prefClose:
-		s.ConfirmClose = cycle([]store.Confirm{store.ConfirmAlways, store.ConfirmNever, store.ConfirmRunning}, s.ConfirmClose, d)
 	}
 }
 
-func (w *Window) preferencesKey(e gfx.KeyEvent) {
-	p := w.prefs
-	switch e.Key {
-	case gfx.KeyEscape:
-		w.prefs = nil
-		w.err = nil
-	case gfx.KeyDown, gfx.KeyTab:
-		p.selected = (p.selected + 1) % settingCount
-	case gfx.KeyUp:
-		p.selected = (p.selected + settingCount - 1) % settingCount
-	case gfx.KeyLeft:
-		w.adjust(p.selected, -1)
-	case gfx.KeyRight, gfx.KeySpace:
-		w.adjust(p.selected, 1)
-	case gfx.KeyEnter:
-		w.err = w.save()
-	}
-}
-
-func configureView(view *termview.View, s store.Settings, colors palette.Colors) {
+func (w *Window) syncView(view *termview.View, s store.Settings) {
+	colors := w.colors
 	view.Session.SetColors(colors)
-	view.Session.SetScrollback(s.ScrollbackMB << 20)
-	view.Session.SetCursor(s.CursorShape, s.CursorBlink)
 	view.FontSize = s.Font.Size
 	view.LineHeight = s.Font.LineHeight
 	view.Weight = float32(s.Font.Weight)
@@ -171,4 +184,173 @@ func configureView(view *termview.View, s store.Settings, colors palette.Colors)
 	}
 	view.Selection = colors.Selection
 	view.Background = colors.Background
+	view.Opacity = float32(w.opacity(s.BackgroundOpacity))
+	view.MinimumContrast = s.MinimumContrast
+	view.CopyOnSelect = s.CopyOnSelect
+	view.Links = linkSettings(s.Links)
+	view.OnOpenLink = w.openLink
+}
+
+// parseSettings reads settings.json and keeps a theme that names a built-in or
+// Ghostty scheme: store is pure and cannot see those catalogs, so the desktop
+// restores the name once the palette has resolved it.
+func parseSettings(data []byte) (store.Settings, error) {
+	s, err := store.Parse(data)
+	if err != nil {
+		return s, err
+	}
+	var raw struct {
+		Theme string `json:"theme"`
+	}
+	if json.Unmarshal(data, &raw) == nil && raw.Theme != "" {
+		if _, ok := palette.ResolveNamed(s, raw.Theme); ok {
+			s.Theme = raw.Theme
+		}
+	}
+	return s, nil
+}
+
+// newView gives a freshly started terminal every setting that is fixed for
+// the life of the terminal, as well as the live ones.
+func (w *Window) newView(view *termview.View) {
+	s := w.settings
+	view.Session.SetScrollback(s.ScrollbackMB << 20)
+	view.Session.SetCursor(s.CursorShape, s.CursorBlink)
+	view.PaddingX, view.PaddingY = s.Padding.X, s.Padding.Y
+	view.PaddingColor = s.PaddingColor
+	view.PointerText = s.PointerText
+	w.syncView(view, s)
+}
+
+func (w *Window) settingsFileUnchanged() (bool, error) {
+	data, ok, err := sys.ReadSettings()
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return true, nil
+	}
+	if w.prefs != nil && w.prefs.baseData != nil {
+		return bytes.Equal(data, w.prefs.baseData), nil
+	}
+	current, err := store.Parse(data)
+	if err != nil {
+		return false, err
+	}
+	if w.prefs != nil {
+		return store.Equal(current, w.prefs.base), nil
+	}
+	return store.Equal(current, w.settings), nil
+}
+
+// save writes the live draft to settings.json after validation, refusing to
+// overwrite an external edit and preserving unknown fields.
+func (w *Window) save() error {
+	if w.prefs == nil {
+		return errors.New("settings are not open")
+	}
+	w.syncEditors()
+	// Arguments are one per field: trim and drop the empty ones on save, as
+	// the legacy page did when it split its text box.
+	for i := range w.settings.Profiles {
+		args := w.settings.Profiles[i].Args[:0]
+		for _, arg := range w.settings.Profiles[i].Args {
+			if arg = strings.TrimSpace(arg); arg != "" {
+				args = append(args, arg)
+			}
+		}
+		w.settings.Profiles[i].Args = args
+	}
+	w.prefs.resetProfileEditors()
+	draft := w.settings.Clone()
+	draft.FillEmptyFont()
+	if err := draft.Validate(); err != nil {
+		w.prefs.validation = err.Error()
+		w.prefs.note = ""
+		return err
+	}
+	w.prefs.validation = ""
+	unchanged, err := w.settingsFileUnchanged()
+	if err != nil {
+		w.prefs.note = locales.ErrSettings(err.Error())
+		return err
+	}
+	if !unchanged {
+		w.prefs.note = locales.SettingsChangedNote()
+		return errors.New(w.prefs.note)
+	}
+	// Keep unknown keys from the file as it is now, including keys written
+	// alongside our own since the page opened.
+	data, ok, err := sys.ReadSettings()
+	if err != nil {
+		w.prefs.note = locales.ErrSettings(err.Error())
+		return err
+	}
+	if ok {
+		if current, err := parseSettings(data); err == nil {
+			draft.Extra = current.Extra
+		}
+	}
+	data, err = store.Marshal(draft)
+	if err != nil {
+		w.prefs.note = err.Error()
+		return err
+	}
+	if err := sys.WriteSettings(data); err != nil {
+		w.prefs.note = locales.ErrSettings(err.Error())
+		return err
+	}
+	w.settingsData = data
+	w.prefs.base = draft.Clone()
+	w.prefs.baseData = data
+	w.apply(draft)
+	w.prefs.note = locales.Saved()
+	return nil
+}
+
+// discard resets the draft to the file's last settings and stays on the page.
+func (w *Window) discard() {
+	if w.prefs == nil {
+		return
+	}
+	saved := w.prefs.base.Clone()
+	// Pick up an external change the watcher held back while the draft was
+	// dirty, as closing the page does.
+	if data, ok, err := sys.ReadSettings(); err == nil && ok {
+		if parsed, err := parseSettings(data); err == nil {
+			saved, w.prefs.base, w.prefs.baseData = parsed, parsed.Clone(), data
+		}
+	}
+	w.apply(saved)
+	w.prefs.validation = ""
+	w.prefs.note = ""
+	w.resetEditors()
+	w.syncEditors()
+}
+
+// closePreferences leaves the settings page, restoring the file's settings
+// and re-reading a change the watcher held back.
+func (w *Window) closePreferences() {
+	if w.prefs == nil {
+		return
+	}
+	w.discard()
+	w.prefs = nil
+	w.err = nil
+}
+
+func (w *Window) setNote(note string) {
+	if w.prefs != nil {
+		w.prefs.note = note
+	}
+	w.inv.Invalidate()
+}
+
+// prefsDirty reports whether the live draft differs from the file's copy.
+func (w *Window) prefsDirty() bool {
+	if w.prefs == nil {
+		return false
+	}
+	w.syncEditors()
+	return !store.Equal(w.settings, w.prefs.base)
 }

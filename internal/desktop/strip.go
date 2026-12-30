@@ -10,12 +10,10 @@ import (
 	"wtgo/locales"
 )
 
-type chrome struct{ background, text, surface, hover, muted, line gfx.Color }
-
-func (w *Window) chrome() chrome {
-	bg, fg := gfx.RGB24(w.colors.Background), gfx.RGB24(w.colors.Foreground)
-	return chrome{bg, fg, bg.Mix(fg, .15), bg.Mix(fg, .24), bg.Mix(fg, .78), bg.Mix(fg, .33)}
-}
+// chrome is the window palette the strip and the pages draw with. It is
+// resolved in theme.go and kept on the window so that a frame does not parse a
+// scheme for every control.
+func (w *Window) chrome() chrome { return w.ui }
 
 func (w *Window) captionStyle() app.WindowControlsStyle {
 	t := w.chrome()
@@ -69,20 +67,7 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 		tab := w.tabs.Tabs[i]
 		first := tab.First().ID
 		id := gfx.Item(int(first)*4 + 1)
-		v := w.views.Get(first)
-		if w.settings.TitleFromActiveTerminal {
-			v = w.views.Get(tab.Focus.ID)
-		}
-		name := tab.ProfileName
-		if title := v.Session.Title(); title != "" {
-			name = title
-		}
-		if name == "" {
-			name = "Terminal"
-		}
-		if v.Session.Ended() {
-			name += " · " + locales.TabExited()
-		}
+		name := w.tabName(tab)
 		tw := share
 		if w.settings.TabWidth == "compact" {
 			tw = min(tw, max(116, c.TextWidthWeight(name, 13, 700)+68))
@@ -94,8 +79,9 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 		if active {
 			ink = t.text
 			weight = 700
-			c.Rounded(r, 8, t.background)
-			c.Fill(gfx.Rect{X: x, Y: 25, Width: tw, Height: 13}, t.background)
+			activeBg := w.fade(gfx.RGB24(w.colors.Background))
+			c.Rounded(r, 8, activeBg)
+			c.Fill(gfx.Rect{X: x, Y: 25, Width: tw, Height: 13}, activeBg)
 		} else if c.Hovered() == id {
 			c.Rounded(r, 6, t.hover)
 		} else if i > start && i-1 != w.tabs.Active {
@@ -109,10 +95,17 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 			w.tabs.Active = i
 			c.RequestFrame()
 		}
-		if ev, ok := c.PointerOn(id); ok && ev.Kind == gfx.PointerDown && ev.Button == gfx.PointerButtonMiddle {
-			w.requestTab(i)
-			c.RequestFrame()
-			return
+		if ev, ok := c.PointerOn(id); ok && ev.Kind == gfx.PointerDown {
+			if ev.Button == gfx.PointerButtonMiddle {
+				w.requestTab(i)
+				c.RequestFrame()
+				return
+			}
+			if ev.Button == gfx.PointerButtonSecondary {
+				w.openTabMenu(i, ev.X, ev.Y)
+				c.RequestFrame()
+				return
+			}
 		}
 		mark := profile.Color(tab.ProfileID)
 		for _, p := range w.profiles {
@@ -122,7 +115,7 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 			}
 		}
 		if tw >= 20 {
-			c.DrawIcon(icons.TerminalLine, gfx.Rect{X: x + 9, Y: 15, Width: 16, Height: 16}, gfx.RGB24(palette.Mark(mark, w.colors.Foreground)))
+			drawMark(c, gfx.Rect{X: x + 9, Y: 15, Width: 16, Height: 16}, tab.Icon, mark, gfx.RGB24(palette.Mark(mark, w.colors.Foreground)), w.commandFor(tab.ProfileID))
 		}
 		if tw > 68 {
 			c.LabelOrEllipsis(name, gfx.Rect{X: x + 32, Y: 8, Width: tw - 68, Height: 30}, gfx.TextStyle{Size: 13, Weight: weight, Color: ink})

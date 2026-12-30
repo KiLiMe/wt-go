@@ -94,12 +94,12 @@ func TestWindow(t *testing.T) {
 	}
 	check(s.ClickLabel(locales.Appearance()))
 	check(s.Frame())
-	check(s.Keys("down"))
-	check(s.Keys("right"))
-	if w.prefs.draft.Font.Size != settings.Font.Size+1 {
-		t.Fatal("font size")
+	clickSetting(t, s, w, locales.FontSize()+" +")
+	if w.settings.Font.Size != settings.Font.Size+1 {
+		t.Fatalf("font size = %v", w.settings.Font.Size)
 	}
 	check(s.Keys("esc"))
+	check(s.Frame())
 	if w.prefs != nil || w.settings.Font.Size != settings.Font.Size {
 		t.Fatal("settings cancel")
 	}
@@ -113,7 +113,10 @@ func TestWindow(t *testing.T) {
 	}
 	check(s.ClickLabel(locales.Settings()))
 	check(s.Frame())
-	check(s.Keys("right"))
+	check(s.ClickLabel(locales.Language()))
+	check(s.Frame())
+	check(s.ClickLabel("English"))
+	check(s.Frame())
 	check(s.ClickLabel(locales.Save()))
 	check(s.Frame())
 	data, ok, err := sys.ReadSettings()
@@ -123,8 +126,13 @@ func TestWindow(t *testing.T) {
 	}
 	saved, err := store.Parse(data)
 	check(err)
-	if saved.Language != "en" || w.prefs != nil {
-		t.Fatal("save settings")
+	if saved.Language != "en" || w.prefs == nil {
+		t.Fatalf("save settings: language=%q prefs=%v", saved.Language, w.prefs != nil)
+	}
+	check(s.Keys("esc"))
+	check(s.Frame())
+	if w.prefs != nil {
+		t.Fatal("settings did not close")
 	}
 	check(s.Click(720, 150))
 	if w.active() != right {
@@ -146,8 +154,11 @@ func TestWindow(t *testing.T) {
 		t.Fatal("close pane")
 	}
 	check(s.Keys("ctrl+shift+p"))
+	check(s.Frame())
 	check(s.Type("tab.new"))
+	check(s.Frame())
 	check(s.Keys("enter"))
+	check(s.Frame())
 	if len(w.tabs.Tabs) != 2 {
 		t.Fatal("palette new tab")
 	}
@@ -194,6 +205,17 @@ func TestReloadKeepsLastValidSettings(t *testing.T) {
 	if w.settings.Font.Size != next.Font.Size {
 		t.Fatal("external update not loaded")
 	}
+	// A dirty draft must not overwrite an external change.
+	w.settings.Font.Size++
+	other := next.Clone()
+	other.Font.Size++
+	data, err = store.Marshal(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = sys.WriteSettings(data); err != nil {
+		t.Fatal(err)
+	}
 	if err = w.save(); err == nil {
 		t.Fatal("stale draft overwrote external changes")
 	}
@@ -201,7 +223,7 @@ func TestReloadKeepsLastValidSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.reload()
-	if w.err == nil || w.settings.Font.Size != next.Font.Size {
+	if w.err == nil || w.settings.Font.Size != next.Font.Size+1 {
 		t.Fatal("invalid settings replaced good settings")
 	}
 }

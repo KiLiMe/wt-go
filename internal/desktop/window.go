@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
@@ -26,17 +27,29 @@ type Window struct {
 	menuIndex              int
 	menuX                  float32
 	colors                 palette.Colors
+	ui                     chrome
 	watch                  *app.DirectoryWatch
 	found                  []profile.Found
 	CloseWindow            func()
+	native                 *app.Window
 	startDir               string
 	prefs                  *preferences
 	explicit               bool
 	question               *question
 	prompt                 *prompt
+	pal                    *paletteState
+	about                  *aboutState
+	renaming               *renameState
+	tabMenu                *tabMenuState
+	showFrames             bool
+	shownTitle             string
+	meter                  frameMeter
 	tabs                   pane.Set
 	views                  pane.Sessions[*termview.View]
 	settings               store.Settings
+	settingsData           []byte
+	state                  windowState
+	stateWritten           time.Time
 	profiles               []profile.Profile
 	device, defaultProfile profile.Profile
 	inv                    app.Invalidator
@@ -44,19 +57,37 @@ type Window struct {
 	focus                  pane.ID
 	err                    error
 	drag                   float32
+	relaunch               func() error
+	appearanceStop         func()
 }
 
+// Open opens a window at its default geometry, which is what tests and an
+// embedding caller want; the application's window restores its saved state
+// through OpenAt.
 func Open(settings store.Settings, args []string) (*Window, error) {
-	return OpenAt(settings, args, "")
+	return openWindow(settings, args, "", false)
 }
 
 func OpenAt(settings store.Settings, args []string, dir string) (*Window, error) {
-	w := &Window{colors: palette.Resolve(settings), startDir: dir, settings: settings, explicit: len(args) > 0}
-	language(settings.Language)
-	var found []profile.Found
-	for _, sh := range sys.Discover() {
-		found = append(found, profile.Found{ID: sh.ID, Command: sh.Command, Args: sh.Args})
+	return openWindow(settings, args, dir, true)
+}
+
+func openWindow(settings store.Settings, args []string, dir string, restore bool) (*Window, error) {
+	colors := palette.Resolve(settings)
+	var state windowState
+	if restore {
+		state = loadWindowState()
 	}
+	w := &Window{
+		colors:   colors,
+		ui:       resolveChrome(settings, colors).withOpacity(opacityOf(settings.BackgroundOpacity)),
+		startDir: dir,
+		settings: settings,
+		explicit: len(args) > 0,
+		state:    state,
+	}
+	language(settings.Language)
+	found := discoverFound()
 	w.found = found
 	w.device = profile.Device(found)
 	w.profiles = profile.Resolve(settings.Profiles, found)
@@ -76,13 +107,23 @@ func OpenAt(settings store.Settings, args []string, dir string) (*Window, error)
 }
 
 func (w *Window) Config() app.Config {
-	return app.Config{Title: "wt-go",
-		WindowMode: app.WindowCustomTitlebar, TitlebarHeight: stripHeight, ClearColor: app.Color{Alpha: 1}, WindowControls: w.captionStyle,
-		Width: 960, Height: 600, MinWidth: 320, MinHeight: 180,
+	config := app.Config{
+		Title:          "wt-go",
+		WindowMode:     app.WindowCustomTitlebar,
+		TitlebarHeight: stripHeight,
+		ClearColor:     app.Color{},
+		Transparent:    true,
+		WindowControls: w.captionStyle,
+		MinWidth:       320, MinHeight: 180,
 		Invalidator:    &w.inv,
 		OnCloseRequest: w.requestClose, OnWake: w.wake,
-		Paint: w.paint, OnKey: w.key, TextInput: w.text, OnScroll: w.scroll,
+		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged,
+		WindowTransparency: func() bool {
+			return w.opacity(w.settings.BackgroundOpacity) < 1
+		},
+		Paint: w.paint, OnKey: w.key, OnShortcut: w.shortcutKey, TextInput: w.text, OnScroll: w.scroll,
 	}
+	return w.windowConfig(config)
 }
 
 func (w *Window) start(p profile.Profile) (pane.ID, error) {
@@ -104,12 +145,27 @@ func (w *Window) start(p profile.Profile) (pane.ID, error) {
 	if dir == "" {
 		dir = w.settings.StartDirectory
 	}
-	s, err := terminal.Start(pty.Options{Path: path, Args: args, Dir: sys.ExpandPath(sys.StartDir(dir)), Env: append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")}, w.inv.Invalidate)
+	resolvedDir := sys.ExpandPath(sys.StartDir(dir))
+	readClipboard := w.settings.ClipboardRead == "allow"
+	writeClipboard := w.settings.ClipboardWrite != "deny"
+	hooks := terminal.Hooks{
+		OnTitle: func() { w.inv.Invalidate() },
+		ClipboardRead: func() (string, error) {
+			if !readClipboard {
+				return "", errors.New("clipboard read denied")
+			}
+			return app.ClipboardText()
+		},
+		ClipboardWrite: func(text string) bool {
+			return writeClipboard && app.SetClipboardText(text) == nil
+		},
+	}
+	s, err := terminal.StartWith(pty.Options{Path: path, Args: args, Dir: resolvedDir, Env: append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")}, hooks, w.inv.Invalidate)
 	if err != nil {
 		return 0, err
 	}
-	view := &termview.View{Session: s}
-	configureView(view, w.settings, w.colors)
+	view := &termview.View{Session: s, StartDir: resolvedDir}
+	w.newView(view)
 	return w.views.Add(view), nil
 }
 
@@ -119,9 +175,17 @@ func (w *Window) openTab(p profile.Profile) error {
 		return err
 	}
 	tab := pane.New(id)
-	tab.ProfileName = p.Name
-	tab.ProfileID = p.ID
-	w.tabs.Add(tab)
+	tab.ProfileName, tab.ProfileID, tab.Color, tab.Icon = p.Name, p.ID, p.Color, p.Icon
+	if p.Command == "" && len(p.Args) == 0 {
+		tab.Runs = programName(w.device.Command)
+	}
+	if w.settings.NewTabPosition == "first" {
+		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
+		w.tabs.Active = 0
+	} else {
+		w.tabs.Add(tab)
+	}
+	w.syncTitle()
 	return nil
 }
 
@@ -154,10 +218,15 @@ func (w *Window) closeTab(i int) {
 }
 
 func (w *Window) Close() {
+	if w.appearanceStop != nil {
+		w.appearanceStop()
+		w.appearanceStop = nil
+	}
 	if w.watch != nil {
 		w.watch.Close()
 		w.watch = nil
 	}
+	w.flushState()
 	for len(w.tabs.Tabs) > 0 {
 		w.closeTab(w.tabs.Active)
 	}
@@ -171,7 +240,19 @@ func (w *Window) active() *termview.View {
 }
 
 func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
-	if w.menu || w.question != nil || w.prefs != nil {
+	if w.about != nil || w.renaming != nil || w.question != nil {
+		if w.renaming != nil {
+			return w.renameText()
+		}
+		return nil
+	}
+	if w.pal != nil {
+		return w.paletteText()
+	}
+	if w.prefs != nil {
+		return w.preferencesText(ctx)
+	}
+	if w.menu {
 		return nil
 	}
 	if w.prompt != nil {
@@ -195,10 +276,16 @@ func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
 }
 
 func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
-	if w.question != nil {
+	if w.about != nil || w.renaming != nil || w.question != nil {
 		return gfx.EventResult{Handled: true}
 	}
-	if w.menu || w.prefs != nil {
+	if w.pal != nil {
+		return w.paletteScroll(e)
+	}
+	if w.prefs != nil {
+		return w.preferencesScroll(e)
+	}
+	if w.menu {
 		if e.DeltaY == 0 {
 			return gfx.EventResult{Handled: true}
 		}
@@ -206,11 +293,7 @@ func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
 		if e.DeltaY < 0 {
 			d = -1
 		}
-		if w.menu {
-			w.menuIndex = max(0, min(len(w.choices())-1, w.menuIndex+d))
-		} else {
-			w.prefs.selected = max(0, min(settingCount-1, w.prefs.selected+d))
-		}
+		w.menuIndex = max(0, min(len(w.choices())-1, w.menuIndex+d))
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	e.DeltaY *= w.settings.ScrollMultiplier
@@ -222,4 +305,14 @@ func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
 		}
 	}
 	return gfx.EventResult{}
+}
+
+func opacityOf(v float64) float64 {
+	switch {
+	case v <= 0, v > 1:
+		return 1
+	case v < .3:
+		return .3
+	}
+	return v
 }

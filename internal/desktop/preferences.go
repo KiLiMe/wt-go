@@ -1,221 +1,520 @@
 package desktop
 
 import (
-	"fmt"
-	"slices"
+	"strings"
+	"time"
 
+	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/palette"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
+	"wtgo/internal/action"
 	"wtgo/locales"
 )
 
-type section struct {
-	name string
-	rows []int
+const (
+	pageGeneral     = "general"
+	pageInteraction = "interaction"
+	pageAppearance  = "appearance"
+	pageProfiles    = "profiles"
+	pageActions     = "actions"
+	pageAdvanced    = "advanced"
+)
+
+// Layer bands: the settings page paints its cards below its content so that a
+// card background can be painted after the rows it holds are laid out, and
+// overlays sit above everything.
+const (
+	laySettingsBack  = 1
+	laySettingsCard  = 2
+	laySettings      = 3
+	laySettingsPopup = 4
+	layOverlay       = 5
+	layOverlayCard   = 6
+	layError         = 7
+)
+
+type pageDef struct {
+	id    string
+	label func() string
+	note  func() string
 }
 
-func sections() []section {
-	return []section{
-		{locales.General(), []int{prefLanguage, prefDefault, prefWindowConfirm, prefClose}},
-		{locales.Appearance(), []int{prefScheme, prefFont, prefWidth}},
-		{locales.Interaction(), []int{prefScrollback, prefPaste}},
+func pages() []pageDef {
+	return []pageDef{
+		{pageGeneral, locales.General, locales.GeneralNote},
+		{pageInteraction, locales.Interaction, locales.InteractionNote},
+		{pageAppearance, locales.Appearance, locales.AppearanceNote},
+		{pageProfiles, locales.Profiles, locales.DefaultsNote},
+		{pageActions, locales.Actions, locales.ActionsNote},
+		{pageAdvanced, locales.Advanced, locales.AdvancedNote},
 	}
+}
+
+func pageTitle(page string) string {
+	for _, p := range pages() {
+		if p.id == page {
+			return p.label()
+		}
+	}
+	return locales.Profiles()
+}
+
+func pageNote(page string) string {
+	for _, p := range pages() {
+		if p.id == page {
+			return p.note()
+		}
+	}
+	return locales.DefaultsNote()
+}
+
+func (w *Window) selectPage(page string) {
+	p := w.prefs
+	if p == nil {
+		return
+	}
+	p.page = page
+	p.search = ""
+	p.recording = ""
+	if page == pageProfiles {
+		if p.editingID == "" {
+			w.selectFirstProfile()
+		}
+	}
+	w.resetEditor("search")
+	w.inv.Invalidate()
+}
+
+// preferencesText resolves the native editor for the text field that has focus.
+func (w *Window) preferencesText(ctx app.TextInputContext) *app.TextInput {
+	p := w.prefs
+	if p == nil {
+		return nil
+	}
+	key, ok := p.fieldByID[ctx.ID]
+	if !ok {
+		return nil
+	}
+	ed := p.editorFor(key, "")
+	if ed == nil {
+		return nil
+	}
+	return &app.TextInput{
+		State: app.TextStateOf(ed),
+		OnEvent: func(e app.TextEvent) (app.TextState, error) {
+			e.Apply(ed)
+			if w.syncEditors() {
+				w.apply(w.settings)
+			} else {
+				w.inv.Invalidate()
+			}
+			return app.TextStateOf(ed), nil
+		},
+	}
+}
+
+func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
+	p := w.prefs
+	if p == nil {
+		return gfx.EventResult{}
+	}
+	if e.Release {
+		return gfx.EventResult{}
+	}
+	if p.popup != nil {
+		switch e.Key {
+		case gfx.KeyEscape:
+			p.popup = nil
+		case gfx.KeyUp:
+			if p.popup.selected > 0 {
+				p.popup.selected--
+			}
+			w.scrollPopup()
+		case gfx.KeyDown:
+			if p.popup.selected < len(p.popup.options)-1 {
+				p.popup.selected++
+			}
+			w.scrollPopup()
+		case gfx.KeyEnter:
+			w.pickPopup(p.popup.options[min(p.popup.selected, len(p.popup.options)-1)].value)
+			p.popup = nil
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	if p.recording != "" {
+		switch e.Key {
+		case gfx.KeyEscape:
+			p.recording = ""
+		default:
+			if key, ok := chord(e); ok {
+				w.setKeybinding(p.recording, key)
+				p.recording = ""
+			}
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	if e.Key == gfx.KeyEscape {
+		w.closePreferences()
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	// While a text field is focused only Escape and Enter arrive here; other
+	// keys were consumed by the native editor. Keep Enter from doing anything
+	// else on the page.
+	if e.Key == gfx.KeyEnter {
+		return gfx.EventResult{Handled: true}
+	}
+	// Allow the command palette while settings is open; every other key is the
+	// settings page's.
+	if keyboard, ok := chord(e); ok {
+		for _, kb := range w.settings.Keybindings {
+			if sameChord(kb.Key, keyboard) && kb.Action == action.Palette {
+				w.openPalette()
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
+		}
+	}
+	return gfx.EventResult{Handled: true}
+}
+
+func (w *Window) preferencesScroll(e gfx.ScrollEvent) gfx.EventResult {
+	p := w.prefs
+	if p == nil || e.DeltaY == 0 {
+		return gfx.EventResult{Handled: true}
+	}
+	if p.popup != nil {
+		if e.DeltaY < 0 && p.popup.selected > 0 {
+			p.popup.selected--
+		} else if e.DeltaY > 0 && p.popup.selected < len(p.popup.options)-1 {
+			p.popup.selected++
+		}
+		w.scrollPopup()
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	delta := e.DeltaY
+	if p.contains(p.schemeRect, e.X, e.Y) {
+		p.offset[scrollSchemes] = clampScroll(p.offset[scrollSchemes]+delta, p.schemeMax)
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	if p.contains(p.profileRect, e.X, e.Y) {
+		p.offset[scrollProfiles] = clampScroll(p.offset[scrollProfiles]+delta, p.profileMax)
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	if p.contains(p.bodyRect, e.X, e.Y) {
+		maxScroll := max(0, p.contentH[p.page]-p.bodyRect.Height)
+		p.offset[p.page] = clampScroll(p.offset[p.page]+delta, maxScroll)
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
+	return gfx.EventResult{Handled: true}
+}
+
+func clampScroll(v, maxScroll float32) float32 {
+	if maxScroll < 0 {
+		maxScroll = 0
+	}
+	return max(0, min(v, maxScroll))
+}
+
+func (p *preferences) contains(r gfx.Rect, x, y float32) bool {
+	return r.Width > 0 && r.Height > 0 && x >= r.X && y >= r.Y && x < r.X+r.Width && y < r.Y+r.Height
 }
 
 func (w *Window) drawPreferences(c *gfx.Canvas, size gfx.Size) {
 	p := w.prefs
-	s := p.draft
+	if p == nil {
+		return
+	}
+	if w.syncEditors() {
+		w.apply(w.settings)
+	}
 	t := w.chrome()
-	accent := t.background.Mix(t.text, .9)
-	groups := sections()
-	index := slices.IndexFunc(groups, func(g section) bool { return slices.Contains(g.rows, p.selected) })
-	c.PushLayer(1)
-	defer c.PopLayer()
-	screen := gfx.Rect{Y: stripHeight, Width: size.Width, Height: size.Height - stripHeight}
+	accent := t.accent
+	screen := gfx.Rect{Y: stripHeight, Width: size.Width, Height: max(0, size.Height-stripHeight)}
+	c.PushLayer(laySettingsBack)
 	c.Fill(screen, t.background)
-	c.HitWithOptions(controlID(200), screen, locales.Settings(), gfx.HitOptions{SkipFocus: true})
-	narrow := size.Width < 680 || size.Height < 240
-	side := min(220, size.Width*.25)
-	top := float32(stripHeight + 20)
-	gap := float32(24)
-	footer := float32(60)
+	c.PopLayer()
+	c.PushLayer(laySettings)
+	c.HitWithOptions(prefsID("page"), screen, locales.Settings(), gfx.HitOptions{SkipFocus: true})
+	p.fieldByID = map[gfx.ID]string{}
+	narrow := size.Width < 680 || size.Height < 280
+	side := min(float32(220), size.Width*.28)
+	top := float32(stripHeight + 14)
+	footer := float32(50)
+	if size.Height < 340 {
+		footer = 42
+		top = stripHeight + 6
+	}
+	gap := float32(20)
+	navH := float32(0)
 	if narrow {
 		side = 0
-		gap = 10
-		top = stripHeight + 48
+		gap = 8
+		navH = 66
+		top = stripHeight + navH + 4
 	}
-	if size.Height < 320 {
-		footer = 44
-		top -= 12
+	// The footer first, because it sits above the page body and is always
+	// reachable however small the window is.
+	footerRect := gfx.Rect{Y: size.Height - footer, Width: size.Width, Height: footer}
+	c.Fill(footerRect, t.surface)
+	c.Fill(gfx.Rect{X: 0, Y: footerRect.Y, Width: size.Width, Height: 1}, t.line)
+	w.drawPrefsFooter(c, footerRect, t)
+	if w.prefs == nil {
+		c.PopLayer()
+		return
 	}
-	if side > 0 {
-		c.Fill(gfx.Rect{Y: stripHeight, Width: side, Height: screen.Height - footer}, t.surface)
+	// Left navigation.
+	if !narrow {
+		nav := gfx.Rect{Y: stripHeight, Width: side, Height: size.Height - stripHeight - footer}
+		c.Fill(nav, t.surface)
+		c.Fill(gfx.Rect{X: side - 1, Y: stripHeight, Width: 1, Height: nav.Height}, t.line)
+		navTop := top
+		searchRect := gfx.Rect{X: 12, Y: navTop, Width: side - 24, Height: 32}
+		navTop = w.drawSearchBox(c, t, searchRect) + 8
+		w.drawNav(c, t, p, gfx.Rect{X: 8, Y: navTop, Width: side - 16, Height: size.Height - footer - navTop - 8}, accent)
+		top = stripHeight + 18
+	} else {
+		w.drawCompactNav(c, t, p, gfx.Rect{X: 0, Y: stripHeight, Width: size.Width, Height: navH}, accent)
 	}
-	for i, g := range groups {
-		id := controlID(400 + i)
-		r := gfx.Rect{X: 10, Y: top + float32(i)*42, Width: side - 20, Height: 38}
-		if narrow {
-			r = gfx.Rect{X: float32(i)*size.Width/3 + 4, Y: stripHeight + 3, Width: size.Width/3 - 8, Height: 32}
-		}
-		c.HitWithOptions(id, r, g.name, gfx.HitOptions{Role: gfx.RoleTab, SkipFocus: true})
-		style := gfx.TextStyle{Size: 14, Color: t.text}
-		if index == i || c.Hovered() == id {
-			c.Rounded(r, 6, t.hover)
-		}
-		if index == i {
-			style.Weight = 600
-			c.Rounded(gfx.Rect{X: r.X, Y: r.Y + 8, Width: 3, Height: r.Height - 16}, 1.5, accent)
-		}
-		if narrow {
-			if c.TextWidthWeight(g.name, style.Size, style.Weight) > r.Width-6 {
-				style.Size = 11
+	// The body.
+	x := side + gap
+	width := min(float32(880), size.Width-x-gap)
+	if narrow {
+		x = 10
+		width = max(200, size.Width-20)
+	}
+	headerH := float32(0)
+	if !narrow && size.Height >= 380 {
+		title, note := pageTitle(p.page), pageNote(p.page)
+		if p.page == pageProfiles {
+			if pr := w.currentProfile(); pr != nil {
+				title = pr.Name
 			}
-			c.LabelCenter(g.name, r, style)
-		} else {
-			r.X += 16
-			c.Label(g.name, r, style)
 		}
-		if c.Clicked(id) {
-			p.selected = g.rows[0]
+		c.LabelOrEllipsis(title, gfx.Rect{X: x, Y: top, Width: width, Height: 34}, gfx.TextStyle{Size: 22, Weight: 650, Color: t.text})
+		c.LabelOrEllipsis(note, gfx.Rect{X: x, Y: top + 32, Width: width, Height: 18}, gfx.TextStyle{Size: 12, Color: t.muted})
+		headerH = 56
+		top += headerH
+	}
+	if p.validation != "" {
+		// A validation error stays above the page, red and readable, while the
+		// draft itself stays untouched for the person to correct.
+		ban := gfx.Rect{X: x, Y: top, Width: width, Height: 34}
+		c.Rounded(ban, 6, t.danger.WithAlpha(.14))
+		c.RoundedBorder(ban, 6, 1, t.danger.WithAlpha(.5), t.danger.WithAlpha(.14))
+		c.LabelOrEllipsis(p.validation, gfx.Rect{X: ban.X + 10, Y: ban.Y, Width: ban.Width - 20, Height: ban.Height}, gfx.TextStyle{Size: 12, Color: t.danger})
+		top += 40
+	}
+	body := gfx.Rect{X: x, Y: top, Width: width, Height: max(20, size.Height-footer-top-4)}
+	p.bodyRect = body
+	scroll := p.offset[p.page]
+	ctx := &pageCtx{
+		w: w, c: c, t: t, p: p, x: x, y: body.Y - scroll, width: width,
+		scroll: scroll, body: body,
+	}
+	c.Clip(body)
+	ctx.drawPage()
+	c.Unclip()
+	p.contentH[p.page] = ctx.maxY + 16
+	if p.revealKey != "" && p.revealPending {
+		if y, ok := ctx.rows[p.revealKey]; ok {
+			maxScroll := max(0, p.contentH[p.page]-body.Height)
+			p.offset[p.page] = clampScroll(y-body.Y-70, maxScroll)
+		}
+		p.revealPending = false
+		c.RequestFrame()
+	}
+	// Paint card backgrounds under the content layer, clipped to the body.
+	if len(ctx.cards) > 0 {
+		c.PushLayer(laySettingsCard)
+		c.Clip(body)
+		for _, card := range ctx.cards {
+			c.Rounded(card, 10, t.card)
+			c.RoundedBorder(card, 10, 1, t.cardLine, t.card)
+		}
+		c.Unclip()
+		c.PopLayer()
+	}
+	c.PopLayer() // laySettings
+	if p.popup != nil {
+		w.drawPopup(c, size, t)
+	}
+	if p.revealKey != "" {
+		if time.Since(p.revealAt) > 700*time.Millisecond {
+			p.revealKey = ""
+		} else {
 			c.RequestFrame()
 		}
 	}
-	x := side + gap
-	width := min(880, size.Width-x-gap)
-	if !narrow && size.Height >= 380 {
-		c.Label(groups[index].name, gfx.Rect{X: x, Y: top, Width: width, Height: 38}, gfx.TextStyle{Size: 24, Weight: 650, Color: t.text})
-		top += 56
-	}
-	fields := w.fields()
-	rows := groups[index].rows
-	available := size.Height - footer - top - 6
-	count := min(len(rows), max(1, int(available/44)))
-	start := max(0, slices.Index(rows, p.selected)-count+1)
-	height := min(82, available/float32(count))
-	for j, i := range rows[start : start+count] {
-		r := gfx.Rect{X: x, Y: top + float32(j)*height, Width: width, Height: height - 4}
-		w.preferenceRow(c, t, r, i, fields[i])
-	}
-	if index == 1 && available-height*float32(count) > 88 {
-		colors := palette.Resolve(s)
-		r := gfx.Rect{X: x, Y: top + height*float32(count) + 10, Width: width, Height: 68}
-		c.Rounded(r, 6, gfx.RGB24(colors.Background))
-		for i, v := range colors.Palette {
-			c.Rounded(gfx.Rect{X: x + 14 + float32(i)*(width-28)/16, Y: r.Y + 18, Width: (width-28)/16 - 3, Height: 32}, 3, gfx.RGB24(v))
+}
+
+func (w *Window) drawPrefsFooter(c *gfx.Canvas, r gfx.Rect, t chrome) {
+	p := w.prefs
+	y := r.Y + (r.Height-32)/2
+	compact := r.Width < 620
+	labelLeft := float32(14)
+	if !compact {
+		if overlayButton(c, t, prefsID("open-settings-file"), gfx.Rect{X: 14, Y: y, Width: 150, Height: 32}, locales.OpenSettingsFile(), false, false) {
+			w.openSettingsFile()
 		}
+		labelLeft = 174
 	}
-	c.Fill(gfx.Rect{Y: size.Height - footer, Width: size.Width, Height: footer}, t.surface)
-	for i, title := range []string{locales.Cancel(), locales.Save()} {
-		id := controlID(240 + i)
-		r := gfx.Rect{X: size.Width - gap - 200 + float32(i)*104, Y: size.Height - footer/2 - 16, Width: 96, Height: 32}
-		c.HitWithOptions(id, r, title, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
-		fill, ink := t.hover, t.text
-		if i == 1 {
-			fill, ink = accent, t.background
+	btnW := float32(92)
+	if compact {
+		btnW = 72
+	}
+	right := r.X + r.Width - 12
+	save := gfx.Rect{X: right - btnW, Y: y, Width: btnW, Height: 32}
+	right = save.X - 6
+	discard := gfx.Rect{X: right - btnW, Y: y, Width: btnW, Height: 32}
+	right = discard.X - 6
+	cancel := gfx.Rect{X: right - btnW, Y: y, Width: btnW, Height: 32}
+	note := p.note
+	if note == "" && p.validation != "" {
+		note = locales.SaveRefusedNote()
+	}
+	if note == "" && w.prefsDirty() {
+		note = locales.UnsavedChanges()
+	}
+	if note != "" && cancel.X-labelLeft > 60 {
+		color := t.muted
+		if p.validation != "" && p.note == "" {
+			color = t.danger
 		}
-		if c.Hovered() == id {
-			fill = fill.Mix(ink, .14)
+		c.LabelOrEllipsis(note, gfx.Rect{X: labelLeft, Y: r.Y, Width: max(40, cancel.X-labelLeft-10), Height: r.Height}, gfx.TextStyle{Size: 11, Color: color})
+	}
+	if overlayButton(c, t, prefsID("cancel"), cancel, locales.Cancel(), false, false) {
+		w.closePreferences()
+		c.RequestFrame()
+		return
+	}
+	if overlayButton(c, t, prefsID("discard"), discard, locales.Discard(), false, !w.prefsDirty()) {
+		w.discard()
+		c.RequestFrame()
+		return
+	}
+	if overlayButton(c, t, prefsID("save"), save, locales.Save(), true, false) {
+		if err := w.save(); err != nil {
+			// The note or banner says why; stay on the page.
 		}
-		c.Rounded(r, 5, fill)
-		c.LabelCenter(title, r, gfx.TextStyle{Size: 14, Weight: 500, Color: ink})
-		if c.Clicked(id) {
-			if i == 1 {
-				w.err = w.save()
-			} else {
-				w.prefs = nil
-				w.err = nil
+		c.RequestFrame()
+	}
+}
+
+func (w *Window) drawSearchBox(c *gfx.Canvas, t chrome, r gfx.Rect) float32 {
+	p := w.prefs
+	id := prefsID("search")
+	p.fieldByID[id] = "search"
+	ed := p.editorFor("search", p.search)
+	c.Rounded(r, 5, t.background)
+	focus := c.Focused() == id
+	border := t.border
+	if focus {
+		border = t.accent
+	}
+	c.RoundedBorder(r, 5, 1, border, t.background)
+	textRect := gfx.Rect{X: r.X + 9, Y: r.Y + 6, Width: r.Width - 18, Height: 20}
+	c.HitWithOptions(id, r, locales.SearchSettings(), gfx.HitOptions{
+		Role: gfx.RoleTextField, Cursor: gfx.PointerCursorText, Value: ed.String(),
+		TextBounds: textRect, TextSize: 13, TextWeight: 400, TextColor: t.text,
+	})
+	if ed.RuneCount() == 0 {
+		c.LabelOrEllipsis(locales.SearchSettings(), gfx.Rect{X: textRect.X, Y: r.Y, Width: textRect.Width, Height: r.Height}, gfx.TextStyle{Size: 13, Color: t.muted})
+	}
+	return r.Y + r.Height
+}
+
+func (w *Window) drawNav(c *gfx.Canvas, t chrome, p *preferences, r gfx.Rect, accent gfx.Color) {
+	c.Clip(r)
+	defer c.Unclip()
+	words := strings.ToLower(strings.TrimSpace(p.search))
+	if words != "" {
+		hits := searchSettingsIndex(words)
+		if len(hits) == 0 {
+			c.Label(locales.NoMatchingSettings(), gfx.Rect{X: r.X + 6, Y: r.Y + 4, Width: r.Width - 12, Height: 40}, gfx.TextStyle{Size: 12, Color: t.muted})
+		}
+		for i, h := range hits {
+			row := gfx.Rect{X: r.X, Y: r.Y + float32(i)*42, Width: r.Width, Height: 40}
+			if row.Y > r.Y+r.Height {
+				break
 			}
+			id := navID("hit." + h.key + "." + h.page)
+			c.HitWithOptions(id, row, h.name, gfx.HitOptions{Role: gfx.RoleButton})
+			if c.Hovered() == id {
+				c.Rounded(row, 6, t.hover)
+			}
+			c.LabelOrEllipsis(h.name, gfx.Rect{X: row.X + 10, Y: row.Y + 1, Width: row.Width - 20, Height: 20}, gfx.TextStyle{Size: 13, Color: t.text})
+			c.LabelOrEllipsis(h.pageName, gfx.Rect{X: row.X + 10, Y: row.Y + 19, Width: row.Width - 20, Height: 16}, gfx.TextStyle{Size: 11, Color: t.muted})
+			if c.Clicked(id) {
+				w.revealSetting(h.page, h.key)
+				c.RequestFrame()
+				return
+			}
+		}
+		return
+	}
+	for i, pg := range pages() {
+		row := gfx.Rect{X: r.X, Y: r.Y + float32(i)*36, Width: r.Width, Height: 32}
+		id := navID("page." + pg.id)
+		active := p.page == pg.id
+		c.HitWithOptions(id, row, pg.label(), gfx.HitOptions{Role: gfx.RoleTab, Selected: active})
+		if active {
+			c.Rounded(row, 6, t.hover)
+			c.Rounded(gfx.Rect{X: row.X, Y: row.Y + 8, Width: 3, Height: row.Height - 16}, 1.5, accent)
+		} else if c.Hovered() == id {
+			c.Rounded(row, 6, t.surface)
+		}
+		style := gfx.TextStyle{Size: 13, Color: t.text}
+		if active {
+			style.Weight = 600
+		}
+		c.Label(pg.label(), gfx.Rect{X: row.X + 14, Y: row.Y, Width: row.Width - 18, Height: row.Height}, style)
+		if c.Clicked(id) {
+			w.selectPage(pg.id)
 			c.RequestFrame()
 			return
 		}
 	}
 }
 
-type preferenceField struct{ label, note, value string }
-
-func (w *Window) fields() [settingCount]preferenceField {
-	s := w.prefs.draft
-	lang := map[string]string{"": locales.SystemLanguage(), "en": "English", "zh-Hans": "简体中文"}[s.Language]
-	if lang == "" {
-		lang = s.Language
-	}
-	closePolicy := map[store.Confirm]string{store.ConfirmNever: locales.Never(), store.ConfirmAlways: locales.Always(), store.ConfirmRunning: locales.Ask()}
-	width := map[string]string{"compact": locales.AsWideAsName(), "equal": locales.AllTheSame()}
-	return [settingCount]preferenceField{
-		prefLanguage:      {locales.Language(), locales.LanguageNote(), lang},
-		prefDefault:       {locales.DefaultProfile(), locales.DefaultProfileNote(), profile.Default(w.profiles, s.DefaultProfile, w.device).Name},
-		prefWindowConfirm: {locales.ConfirmCloseWindow(), locales.ConfirmCloseWindowNote(), ""},
-		prefClose:         {locales.ConfirmClose(), locales.ConfirmCloseNote(), closePolicy[s.ConfirmClose]},
-		prefScheme:        {locales.ColorScheme(), locales.ColorSchemeNote(), s.ColorScheme},
-		prefFont:          {locales.FontSize(), locales.FontSizeNote(), fmt.Sprint(s.Font.Size)},
-		prefWidth:         {locales.TabWidth(), locales.TabWidthNote(), width[s.TabWidth]},
-		prefScrollback:    {locales.Scrollback(), locales.ScrollbackNote(), fmt.Sprintf("%d MB", s.ScrollbackMB)},
-		prefPaste:         {locales.PasteMultiline(), locales.PasteMultilineNote(), ""},
+func (w *Window) drawCompactNav(c *gfx.Canvas, t chrome, p *preferences, r gfx.Rect, accent gfx.Color) {
+	// A narrow window keeps both the cross-page search box and every page:
+	// the pages become a row of short tabs under the search field.
+	search := gfx.Rect{X: 8, Y: r.Y + 2, Width: max(80, r.Width-16), Height: 28}
+	w.drawSearchBox(c, t, search)
+	tabs := pages()
+	tabW := r.Width / float32(len(tabs))
+	for i, pg := range tabs {
+		row := gfx.Rect{X: float32(i) * tabW, Y: r.Y + 36, Width: tabW - 2, Height: max(20, r.Height-40)}
+		id := navID("page." + pg.id)
+		c.HitWithOptions(id, row, pg.label(), gfx.HitOptions{Role: gfx.RoleTab, Selected: p.page == pg.id})
+		if p.page == pg.id {
+			c.Rounded(row, 5, t.hover)
+		}
+		if c.Clicked(id) {
+			w.selectPage(pg.id)
+			c.RequestFrame()
+			return
+		}
+		style := gfx.TextStyle{Size: 11, Color: t.text}
+		if p.page == pg.id {
+			style.Weight = 600
+		}
+		if c.TextWidthWeight(pg.label(), style.Size, style.Weight) <= row.Width-8 {
+			c.LabelCenter(pg.label(), row, style)
+		} else {
+			c.Clip(row)
+			c.LabelOrEllipsis(pg.label(), gfx.Rect{X: row.X + 4, Y: row.Y, Width: row.Width - 8, Height: row.Height}, style)
+			c.Unclip()
+		}
 	}
 }
 
-func (w *Window) preferenceRow(c *gfx.Canvas, t chrome, r gfx.Rect, i int, f preferenceField) {
+func (w *Window) revealSetting(page, key string) {
+	w.selectPage(page)
 	p := w.prefs
-	s := p.draft
-	x, width := r.X, r.Width
-	accent := t.background.Mix(t.text, .9)
-	bg := t.background.Mix(t.text, .085)
-	if i == p.selected {
-		bg = t.surface
-	}
-	c.Rounded(r, 6, bg)
-	box := gfx.Rect{X: x + width - min(222, width*.46) - 10, Y: r.Y + (r.Height-32)/2, Width: min(222, width*.46), Height: 32}
-	title := gfx.Rect{X: x + 14, Y: r.Y, Width: box.X - x - 24, Height: r.Height}
-	toggle := i == prefPaste || i == prefWindowConfirm
-	if toggle {
-		title.Width = width - 90
-	}
-	if r.Height >= 60 && title.Width >= 200 {
-		title.Height = 24
-		title.Y += r.Height/2 - 22
-		note := title
-		note.Y += 23
-		c.LabelOrEllipsis(f.note, note, gfx.TextStyle{Size: 12, Color: t.muted})
-	}
-	c.LabelOrEllipsis(f.label, title, gfx.TextStyle{Size: 14, Weight: 500, Color: t.text})
-	if toggle {
-		on := s.PasteMultilineConfirm
-		if i == prefWindowConfirm {
-			on = s.ConfirmCloseWindow
-		}
-		id := controlID(210 + i*2)
-		c.HitWithOptions(id, r, f.label, gfx.HitOptions{Role: gfx.RoleSwitch, SkipFocus: true})
-		track := gfx.Rect{X: x + width - 56, Y: box.Y + 6, Width: 40, Height: 20}
-		knob := gfx.Rect{X: track.X + 4, Y: track.Y + 4, Width: 12, Height: 12}
-		fill, ink := t.line, t.text
-		if on {
-			knob.X += 20
-			fill, ink = accent, t.background
-		}
-		c.Rounded(track, 10, fill)
-		c.Rounded(knob, 6, ink)
-		if c.Clicked(id) {
-			p.selected = i
-			w.adjust(i, 1)
-			c.RequestFrame()
-		}
-		return
-	}
-	c.Rounded(box, 5, t.background)
-	text := box
-	text.X += 30
-	text.Width -= 60
-	c.Clip(text)
-	c.LabelCenter(f.value, text, gfx.TextStyle{Size: 13, Color: t.text})
-	c.Unclip()
-	for k, glyph := range []string{"‹", "›"} {
-		if t.icon(c, controlID(210+i*2+k), box.X+float32(k)*(box.Width-30), box.Y+3, 30, f.label+" "+glyph, glyphs[glyph]) {
-			p.selected = i
-			w.adjust(i, 2*k-1)
-			c.RequestFrame()
-		}
-	}
+	p.search = ""
+	p.revealKey = key
+	p.revealAt = time.Now()
+	p.revealPending = true
+	w.resetEditor("search")
+	w.inv.Invalidate()
 }

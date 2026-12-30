@@ -1,4 +1,3 @@
-// Package palette resolves terminal colors without depending on either renderer.
 package palette
 
 import (
@@ -12,6 +11,7 @@ type ghosttyTheme struct {
 	name   string
 	colors [22]uint32
 }
+
 type Colors struct {
 	Background, Foreground, Cursor, Selection uint32
 	Palette                                   [16]uint32
@@ -48,6 +48,50 @@ func Builtin(name string) (Colors, bool) {
 		c.Palette[i] = parse(v, 0)
 	}
 	return c, true
+}
+
+// ResolveNamed resolves a scheme by name: a custom scheme overrides one of the
+// same name that this program or Ghostty ships, and a name nothing knows
+// reports false with the default colors. It is what a window theme named after
+// a scheme needs, without pretending the terminal's own color scheme moved.
+func ResolveNamed(s store.Settings, name string) (Colors, bool) {
+	if strings.TrimSpace(name) == "" {
+		return Colors{}, false
+	}
+	known := false
+	var c Colors
+	if b, ok := Builtin(name); ok {
+		c, known = b, true
+	} else {
+		for _, g := range ghosttyThemes {
+			if strings.EqualFold(g.name, name) {
+				c = Colors{Background: g.colors[16], Foreground: g.colors[17], Cursor: g.colors[18], Selection: g.colors[20]}
+				copy(c.Palette[:], g.colors[:16])
+				known = true
+				break
+			}
+		}
+	}
+	for _, sc := range s.Schemes {
+		if !strings.EqualFold(sc.Name, name) {
+			continue
+		}
+		if !known {
+			// A custom scheme with no shipped twin starts from the dark default
+			// and writes only the colors it names.
+			c, _ = Builtin("Campbell")
+			known = true
+		}
+		c.Background = parse(sc.Background, c.Background)
+		c.Foreground = parse(sc.Foreground, c.Foreground)
+		c.Cursor = parse(sc.Cursor, c.Cursor)
+		c.Selection = parse(sc.Selection, c.Selection)
+		for i := range min(len(sc.Palette), 16) {
+			c.Palette[i] = parse(sc.Palette[i], c.Palette[i])
+		}
+		break
+	}
+	return c, known
 }
 
 func Resolve(s store.Settings) Colors {

@@ -48,21 +48,29 @@ func TestChrome(t *testing.T) {
 	check(s.Frame())
 	check(s.ClickLabel(locales.Settings()))
 	check(s.Frame())
+	if w.prefs == nil {
+		t.Fatal("settings not open")
+	}
+	check(s.ClickLabel(locales.TabWidth()))
+	check(s.Frame())
+	check(s.ClickLabel(locales.AllTheSame()))
+	check(s.Frame())
+	if w.prefs == nil || w.settings.TabWidth != "equal" {
+		t.Fatalf("draft tab width = %q", w.settings.TabWidth)
+	}
 	check(s.ClickLabel(locales.Appearance()))
 	check(s.Frame())
-	check(s.ClickLabel(locales.TabWidth() + " ›"))
-	check(s.Frame())
-	if w.prefs.draft.TabWidth != "equal" {
-		t.Fatal("equal widths")
+	if w.prefs.page != pageAppearance {
+		t.Fatalf("page = %q", w.prefs.page)
 	}
 	cfg.ColorScheme = "Solarized Light"
-	w.apply(cfg)
+	w.apply(w.settings)
 	check(s.Frame())
 	check(s.Resize(360, 260))
 	check(s.Frame())
 	check(s.ClickLabel(locales.Cancel()))
 	check(s.Frame())
 	if w.settings.TabWidth != "compact" || w.prefs != nil {
-		t.Fatal("draft not discarded")
+		t.Fatalf("draft not discarded: %q prefs=%v", w.settings.TabWidth, w.prefs != nil)
 	}
 }

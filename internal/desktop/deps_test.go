@@ -11,7 +11,7 @@ import (
 // docs/代码导读.md draws the graph.
 var rules = map[string][]string{
 	"wtgo":                   {"wtgo/internal/desktop"},
-	"wtgo/internal/desktop":  {"wtgo/internal/action", "wtgo/internal/cli", "wtgo/internal/icons", "wtgo/internal/layout", "wtgo/internal/palette", "wtgo/internal/pane", "wtgo/internal/profile", "wtgo/internal/store", "wtgo/internal/sys", "wtgo/internal/terminal", "wtgo/internal/terminal/pty", "wtgo/internal/termview", "wtgo/locales"},
+	"wtgo/internal/desktop":  {"wtgo/internal/action", "wtgo/internal/cli", "wtgo/internal/fault", "wtgo/internal/icons", "wtgo/internal/layout", "wtgo/internal/palette", "wtgo/internal/pane", "wtgo/internal/profile", "wtgo/internal/store", "wtgo/internal/sys", "wtgo/internal/terminal", "wtgo/internal/terminal/pty", "wtgo/internal/termview", "wtgo/locales"},
 	"wtgo/internal/termview": {"wtgo/internal/terminal", "wtgo/internal/terminal/vt"},
 	"wtgo/internal/terminal": {"wtgo/internal/palette", "wtgo/internal/terminal/native", "wtgo/internal/terminal/pty", "wtgo/internal/terminal/vt"},
 	"wtgo/internal/cli":      {"wtgo/internal/fault", "wtgo/internal/mcp", "wtgo/internal/profile", "wtgo/internal/store", "wtgo/internal/sys"},

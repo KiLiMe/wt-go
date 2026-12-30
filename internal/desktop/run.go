@@ -42,7 +42,7 @@ func run(dir string, args []string) error {
 	}
 	var loadErr error
 	if ok {
-		parsed, err := store.Parse(data)
+		parsed, err := parseSettings(data)
 		if err == nil {
 			settings = parsed
 		} else {
@@ -52,6 +52,9 @@ func run(dir string, args []string) error {
 			}
 		}
 	} else {
+		// The first launch probes the machine once and writes what it found;
+		// after that settings.json is the only source of profiles.
+		settings.Profiles = profilesFromFound(discoverFound())
 		data, err = store.Marshal(settings)
 		if err == nil {
 			err = sys.WriteSettings(data)
@@ -66,15 +69,25 @@ func run(dir string, args []string) error {
 	}
 	defer window.Close()
 	window.err = loadErr
+	if loadErr == nil {
+		window.settingsData = data
+	}
 	window.watchSettings()
+	window.appearanceStop = app.WatchSystemAppearance(window.inv.Invalidate)
 	return app.RunApplication(func(application *app.Application) error {
 		config := window.Config()
-		config.OnClosed = application.Quit
+		config.OnClosed = func() {
+			window.flushState()
+			application.Quit()
+		}
 		native, err := application.OpenWindow(config, nil)
 		if err != nil {
 			return err
 		}
+		window.native = native
 		window.CloseWindow = native.Close
+		window.syncTitle()
+		_ = native.SetAlwaysOnTop(window.settings.AlwaysOnTop)
 		return nil
 	})
 }

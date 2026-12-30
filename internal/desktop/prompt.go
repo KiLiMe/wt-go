@@ -12,31 +12,39 @@ import (
 	"wtgo/locales"
 )
 
+// prompt is the find bar, which asks the terminal in front for text.
 type prompt struct {
-	kind, query string
-	session     *terminal.Session
-	bounds      gfx.Rect
-	selected    int
+	kind    string
+	query   string
+	session *terminal.Session
+	bounds  gfx.Rect
 }
 
-func (w *Window) openPrompt(kind string) {
+func (w *Window) openFind() {
+	v := w.active()
+	if v == nil {
+		return
+	}
 	w.dismiss()
-	w.prompt = &prompt{kind: kind, session: w.active().Session}
+	w.prompt = &prompt{kind: action.Find, session: v.Session}
 }
 
+// dismiss closes the transient overlays: the find bar (clearing its
+// highlight), the profile menu, the palette and the tab menu.
 func (w *Window) dismiss() {
 	if p := w.prompt; p != nil && p.kind == action.Find {
 		p.session.Find("")
 	}
 	w.menu = false
 	w.prompt = nil
+	w.pal = nil
+	w.tabMenu = nil
 	w.focus = 0
 }
 
 func (w *Window) update(query string) {
 	p := w.prompt
 	p.query = query
-	p.selected = 0
 	if p.kind == action.Find {
 		w.err = p.session.Find(query)
 	}
@@ -52,19 +60,6 @@ func (w *Window) promptText() *app.TextInput {
 	}}
 }
 
-var commands = []string{action.TabNew, action.TabDuplicate, action.TabNext, action.TabPrev, action.PaneSplitRight, action.PaneSplitDown, action.PaneSplitAuto, action.PaneFocusLeft, action.PaneFocusRight, action.PaneFocusUp, action.PaneFocusDown, action.Find, action.Settings, action.PaneClose, action.PaneCloseOthers, action.TabClose}
-
-func (p *prompt) options() []string {
-	var result []string
-	query := strings.ToLower(p.query)
-	for _, id := range commands {
-		if strings.Contains(strings.ToLower(action.Title(id)), query) || strings.Contains(id, query) {
-			result = append(result, id)
-		}
-	}
-	return result
-}
-
 func (w *Window) promptKey(e gfx.KeyEvent) {
 	p := w.prompt
 	switch e.Key {
@@ -73,25 +68,8 @@ func (w *Window) promptKey(e gfx.KeyEvent) {
 	case gfx.KeyBackspace:
 		_, size := utf8.DecodeLastRuneInString(p.query)
 		w.update(p.query[:len(p.query)-size])
-	case gfx.KeyEnter, gfx.KeyUp, gfx.KeyDown:
-		back := e.Key == gfx.KeyUp || e.Modifiers&gfx.ModifierShift != 0
-		if p.kind == action.Find {
-			p.session.NextMatch(back)
-			return
-		}
-		list := p.options()
-		if len(list) == 0 {
-			return
-		}
-		if e.Key == gfx.KeyEnter {
-			id := list[p.selected]
-			w.dismiss()
-			w.dispatch(id, false)
-		} else if back {
-			p.selected = (p.selected + len(list) - 1) % len(list)
-		} else {
-			p.selected = (p.selected + 1) % len(list)
-		}
+	case gfx.KeyEnter:
+		p.session.NextMatch(e.Modifiers&gfx.ModifierShift != 0)
 	}
 }
 
@@ -100,13 +78,14 @@ func (w *Window) drawPrompt(c *gfx.Canvas, size gfx.Size) {
 	width := min(size.Width-24, float32(490))
 	x := (size.Width - width) / 2
 	p.bounds = gfx.Rect{X: x, Y: stripHeight + 6, Width: width, Height: 38}
-	c.PushLayer(1)
+	t := w.chrome()
+	c.PushLayer(layOverlay)
 	defer c.PopLayer()
-	c.Rounded(p.bounds, 6, gfx.RGB24(0x393f4d))
-	label := action.Title(p.kind)
+	c.Rounded(p.bounds, 6, t.card)
+	c.RoundedBorder(p.bounds, 6, 1, t.border, t.card)
 	text := p.query + "│"
 	if p.query == "" {
-		text = label
+		text = locales.Find()
 	}
 	field := p.bounds
 	field.X += 12
@@ -115,9 +94,9 @@ func (w *Window) drawPrompt(c *gfx.Canvas, size gfx.Size) {
 		field.Width -= 175
 	}
 	c.Clip(field)
-	c.Label(text, field, gfx.TextStyle{Size: 14, Color: gfx.RGB24(0xffffff)})
+	c.Label(text, field, gfx.TextStyle{Size: 14, Color: t.text})
 	c.Unclip()
-	if button(c, controlID(1), gfx.Rect{X: x + width - 33, Y: p.bounds.Y + 4, Width: 28, Height: 30}, locales.Close(), "×") {
+	if button(c, t, controlID(1), gfx.Rect{X: x + width - 33, Y: p.bounds.Y + 4, Width: 28, Height: 30}, locales.Close(), "×") {
 		w.dismiss()
 		c.RequestFrame()
 		return
@@ -132,40 +111,18 @@ func (w *Window) drawPrompt(c *gfx.Canvas, size gfx.Size) {
 			status = locales.FindPosition(n, total)
 		}
 		if p.query != "" {
-			c.LabelCenter(status, gfx.Rect{X: x + width - 212, Y: p.bounds.Y, Width: 122, Height: 38}, gfx.TextStyle{Size: 11, Color: gfx.RGB24(0xdde3ee)})
+			c.LabelCenter(status, gfx.Rect{X: x + width - 212, Y: p.bounds.Y, Width: 122, Height: 38}, gfx.TextStyle{Size: 11, Color: t.text})
 		}
 		for i, glyph := range []string{"↑", "↓"} {
 			name := locales.FindPrevious()
 			if i == 1 {
 				name = locales.FindNext()
 			}
-			if button(c, controlID(2+i), gfx.Rect{X: x + width - 90 + float32(i)*28, Y: p.bounds.Y + 4, Width: 28, Height: 30}, name, glyph) {
+			if button(c, t, controlID(2+i), gfx.Rect{X: x + width - 90 + float32(i)*28, Y: p.bounds.Y + 4, Width: 28, Height: 30}, name, glyph) {
 				p.session.NextMatch(i == 0)
 				c.RequestFrame()
 			}
 		}
 		return
-	}
-	list := p.options()
-	count := max(1, min(8, int((size.Height-p.bounds.Y-44)/32)))
-	start := max(0, p.selected-count+1)
-	for i := start; i < min(len(list), start+count); i++ {
-		r := gfx.Rect{X: x, Y: p.bounds.Y + 40 + float32(i-start)*32, Width: width, Height: 32}
-		bg := gfx.RGB24(0x2c303b)
-		if i == p.selected {
-			bg = gfx.RGB24(0x38597d)
-		}
-		c.Fill(r, bg)
-		id := controlID(10 + i)
-		title := action.Title(list[i])
-		c.HitWithOptions(id, r, title, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
-		r.X += 12
-		c.Label(title, r, gfx.TextStyle{Size: 13, Color: gfx.RGB24(0xffffff)})
-		if c.Clicked(id) {
-			w.dismiss()
-			w.dispatch(list[i], false)
-			c.RequestFrame()
-			return
-		}
 	}
 }

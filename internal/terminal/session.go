@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,7 +36,20 @@ type Session struct {
 	ended              bool
 }
 
+// Hooks are the embedder's answers to what the terminal asks of the desktop:
+// clipboard reads and writes, and the title changing. A nil hook refuses the
+// request that would need it.
+type Hooks struct {
+	ClipboardRead  func() (string, error)
+	ClipboardWrite func(string) bool
+	OnTitle        func()
+}
+
 func Start(o pty.Options, invalidate func()) (*Session, error) {
+	return StartWith(o, Hooks{}, invalidate)
+}
+
+func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) {
 	var err error
 	if !vt.Loaded() {
 		path, err := native.Find()
@@ -53,6 +67,32 @@ func Start(o pty.Options, invalidate func()) (*Session, error) {
 	effects := vt.Effects{Size: func() (int, int, int, int) { return s.cols, s.rows, s.cw, s.ch }}
 	if pty.PassesReplies() {
 		effects.WritePTY = func(p []byte) { s.send(p) }
+	}
+	if hooks.OnTitle != nil {
+		effects.TitleChanged = hooks.OnTitle
+	}
+	effects.Clipboard = func(text string, primary bool) bool {
+		return hooks.ClipboardWrite != nil && hooks.ClipboardWrite(text)
+	}
+	effects.ClipboardRead = func(req vt.ClipboardRead) (vt.ClipboardReply, vt.ClipboardAnswer) {
+		if hooks.ClipboardRead == nil {
+			return vt.ClipboardReply{}, vt.ClipboardRefused
+		}
+		text, err := hooks.ClipboardRead()
+		if err != nil {
+			return vt.ClipboardReply{}, vt.ClipboardRefused
+		}
+		reply := vt.ClipboardReply{Available: []string{"text/plain"}}
+		mimes := req.Mimes
+		if len(mimes) == 0 && !req.List {
+			mimes = []string{"text/plain"}
+		}
+		for _, mime := range mimes {
+			if mime == "text/plain" || strings.HasPrefix(mime, "text/plain") {
+				reply.Contents = map[string][]byte{mime: []byte(text)}
+			}
+		}
+		return reply, vt.ClipboardAnswered
 	}
 	s.screen, err = vt.NewTerminal(s.cols, s.rows, effects)
 	if err != nil {
@@ -236,4 +276,21 @@ func (s *Session) Frame() (*vt.RenderState, error) {
 	return s.frame, s.frame.Update(s.screen)
 }
 
-func (s *Session) PID() int { return s.process.Pid() }
+func (s *Session) PID() int               { return s.process.Pid() }
+func (s *Session) Size() (cols, rows int) { return s.cols, s.rows }
+func (s *Session) Pwd() string            { return s.screen.Pwd() }
+func (s *Session) MouseShape() int        { return s.screen.MouseShape() }
+func (s *Session) MouseTracking() bool    { return s.screen.MouseTracking() }
+
+// HyperlinkAt returns the OSC 8 URI at a cell of the viewport, or "".
+func (s *Session) HyperlinkAt(col, row int) string {
+	ref, ok := s.screen.CellAt(col, row)
+	if !ok {
+		return ""
+	}
+	return s.screen.Hyperlink(ref)
+}
+
+// RowText returns the text and column positions of a viewport row, for link
+// detection in the view.
+func (s *Session) RowText(row int) ([]rune, []int) { return s.screen.RowText(row) }
