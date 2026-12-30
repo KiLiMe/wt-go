@@ -1,7 +1,7 @@
 [app]
 name = "wt-go"
 id = "com.wtgo.desktop"
-version = "0.5.1"
+version = "0.5.2"
 executable = "wt-go"
 package = "."
 icon = "resources/icon.png"

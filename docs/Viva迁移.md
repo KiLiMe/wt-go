@@ -1,6 +1,6 @@
 # Viva 迁移说明
 
-根目录的 `main.go`、Linux 与 Windows 构建脚本和 CI 都使用 Viva v0.7.1。旧版应用及其测试保存在 `legacy/` 独立模块中。该模块通过 `replace wtgo => ..` 复用设置、窗格、动作等基础包，不参与主程序编译。
+根目录的 `main.go`、Linux 与 Windows 构建脚本和 CI 都使用 Viva v0.7.2。旧版应用及其测试保存在 `legacy/` 独立模块中。该模块通过 `replace wtgo => ..` 复用设置、窗格、动作等基础包，不参与主程序编译。
 
 ## 运行与构建
 
@@ -15,7 +15,7 @@ go run . -- /bin/sh
 
 ```sh
 ./Scripts/build.sh --test
-./Scripts/build.sh --package --expect 0.5.1
+./Scripts/build.sh --package --expect 0.5.2
 go run ./tools/vivabuild --target windows --arch amd64 --out dist
 ```
 

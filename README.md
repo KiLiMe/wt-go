@@ -20,7 +20,7 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：.
 | 项 | 要求 | 出处 |
 | --- | --- | --- |
 | Go | 1.27.3 | `go.mod` |
-| Viva | `v0.7.1` | `go.mod` |
+| Viva | `v0.7.2` | `go.mod` |
 | libghostty-vt | `befcdfd2c3a1`，构建时校验 SHA-256 | `internal/terminal/native/ghostty.json` |
 | Windows | Windows 10 1809+ / 11（ConPTY） | 主要支持与验证目标 |
 | Linux（实验性） | X11 或 XWayland、XCB、Pango、Cairo、CJK 字体，可选 Vulkan | 见下方安装命令 |
