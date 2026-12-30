@@ -13,7 +13,10 @@ import (
 func TestAssetsIncludeThirdPartyLicenses(t *testing.T) {
 	root := filepath.Join("..", "..")
 	required := []string{
-		"LICENSE", "MyGo-LICENSE.txt", "Viva-LICENSE.txt", "Ghostty-LICENSE.txt",
+		"LICENSE", "MyGo-LICENSE.txt", "Viva-LICENSE.txt", "Viva-NOTICE.txt",
+		"Viva-THIRD_PARTY_NOTICES.md", "Ghostty-LICENSE.txt",
+		"purego-LICENSE.txt", "x-sys-LICENSE.txt", "x-sys-PATENTS.txt",
+		"x-text-LICENSE.txt", "x-text-PATENTS.txt", "Go-LICENSE.txt",
 		"RemixIcon-LICENSE.txt", "RemixIcon-NOTICE.txt", "data/README.txt",
 	}
 	for _, target := range []struct{ os, arch string }{{"linux", "amd64"}, {"windows", "amd64"}} {

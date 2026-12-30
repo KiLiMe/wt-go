@@ -12,7 +12,7 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：.
 ./build/windows-amd64/wt-go.exe                           # 3 运行
 ```
 
-发布页每个平台一个便携 zip：Windows 含 `wt-go.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `wt-go`、`libghostty-vt.so`、`data/` 与 `wt-go.desktop`，均带 `LICENSE` 与随包第三方许可文件（`Viva-LICENSE.txt`、`Ghostty-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；解压即用，没有安装器或 `.deb`。
+发布页每个平台一个便携 zip：Windows 含 `wt-go.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `wt-go`、`libghostty-vt.so`、`data/` 与 `wt-go.desktop`，均带 `LICENSE` 与随包第三方许可/声明文件（`Viva-LICENSE.txt`、`Viva-NOTICE.txt`、`Viva-THIRD_PARTY_NOTICES.md`、`Ghostty-LICENSE.txt`、`purego-LICENSE.txt`、`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`、`x-text-LICENSE.txt`、`x-text-PATENTS.txt`、`Go-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；解压即用，没有安装器或 `.deb`。
 构建脚本参数：`-Test` / `--test` 先跑 gofmt 与 vet、测试，`-Clean` / `--clean` 清理 `build/` 里的产物（保留便携模式的 `data/`），`-Package` / `--package` 只出 `dist/`，`--install` 装到本机（Linux：`~/.local/opt/wt-go` 与菜单项，`data/` 原样保留）。
 
 ## 依赖环境
@@ -52,7 +52,11 @@ wt-go 采用 [MIT 许可证](LICENSE)（Copyright (c) 2026 KiLiMe）。随二进
 
 | 组件 | 用途 | 许可 |
 | --- | --- | --- |
-| Viva | 窗口、输入与渲染框架 | Apache-2.0（`Viva-LICENSE.txt`，源文件 `resources/licenses/Viva-LICENSE.txt`） |
+| Viva | 窗口、输入与渲染框架（`v0.7.2`） | Apache-2.0（`Viva-LICENSE.txt`；NOTICE 与第三方声明见 `Viva-NOTICE.txt`、`Viva-THIRD_PARTY_NOTICES.md`，源文件 `resources/licenses/`） |
+| Go 标准库 | Go 运行时（`go.mod` 要求 Go 1.27.3） | BSD-3-Clause（`Go-LICENSE.txt`，源文件 `resources/licenses/Go-LICENSE.txt`，Go 官方 LICENSE 文本） |
+| purego | 动态库绑定（`github.com/ebitengine/purego` v0.11.1） | Apache-2.0（`purego-LICENSE.txt`，源文件 `resources/licenses/purego-LICENSE.txt`） |
+| golang.org/x/sys | 系统调用（v0.50.0） | BSD-3-Clause（`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`，源文件 `resources/licenses/`） |
+| golang.org/x/text | 语言与文本处理（v0.44.0） | BSD-3-Clause（`x-text-LICENSE.txt`、`x-text-PATENTS.txt`，源文件 `resources/licenses/`） |
 | mygo（`KiLiMe/mygo`） | VT/PTY 绑定与 legacy 对照（代码来源与测试参考） | MIT（`MyGo-LICENSE.txt`，源文件 `internal/terminal/LICENSE`） |
 | libghostty-vt（Ghostty） | 终端内核（`ghostty-vt.dll` / `libghostty-vt.so`） | MIT（`Ghostty-LICENSE.txt`，源文件 `resources/licenses/Ghostty-LICENSE.txt`） |
 | Windows Terminal ConPTY | Windows 随包控制台（`conpty.dll` / `OpenConsole.exe`，随 Windows 包装 `conpty/ConPTY-LICENSE.txt`） | MIT（源文件 `resources/windows-*/conpty/ConPTY-LICENSE.txt`） |

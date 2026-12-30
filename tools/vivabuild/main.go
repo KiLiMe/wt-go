@@ -37,15 +37,23 @@ func run(args ...string) error {
 // files ship with every build so a portable copy carries them too.
 func assetsFor(target, arch string) map[string]string {
 	assets := map[string]string{
-		"LICENSE":                                "LICENSE",
-		"internal/terminal/LICENSE":              "MyGo-LICENSE.txt",
-		"internal/icons/LICENSE":                 "RemixIcon-LICENSE.txt",
-		"internal/icons/NOTICE":                  "RemixIcon-NOTICE.txt",
-		"resources/licenses/Viva-LICENSE.txt":    "Viva-LICENSE.txt",
-		"resources/licenses/Ghostty-LICENSE.txt": "Ghostty-LICENSE.txt",
-		"resources/data/README.txt":              "data/README.txt",
-		"resources/icon.png":                     "icon.png",
-		"resources/icon.svg":                     "icon.svg",
+		"LICENSE":                                        "LICENSE",
+		"internal/terminal/LICENSE":                      "MyGo-LICENSE.txt",
+		"internal/icons/LICENSE":                         "RemixIcon-LICENSE.txt",
+		"internal/icons/NOTICE":                          "RemixIcon-NOTICE.txt",
+		"resources/licenses/Viva-LICENSE.txt":            "Viva-LICENSE.txt",
+		"resources/licenses/Viva-NOTICE.txt":             "Viva-NOTICE.txt",
+		"resources/licenses/Viva-THIRD_PARTY_NOTICES.md": "Viva-THIRD_PARTY_NOTICES.md",
+		"resources/licenses/Ghostty-LICENSE.txt":         "Ghostty-LICENSE.txt",
+		"resources/licenses/purego-LICENSE.txt":          "purego-LICENSE.txt",
+		"resources/licenses/x-sys-LICENSE.txt":           "x-sys-LICENSE.txt",
+		"resources/licenses/x-sys-PATENTS.txt":           "x-sys-PATENTS.txt",
+		"resources/licenses/x-text-LICENSE.txt":          "x-text-LICENSE.txt",
+		"resources/licenses/x-text-PATENTS.txt":          "x-text-PATENTS.txt",
+		"resources/licenses/Go-LICENSE.txt":              "Go-LICENSE.txt",
+		"resources/data/README.txt":                      "data/README.txt",
+		"resources/icon.png":                             "icon.png",
+		"resources/icon.svg":                             "icon.svg",
 	}
 	if target == "linux" {
 		assets["resources/wt-go.desktop"] = "wt-go.desktop"

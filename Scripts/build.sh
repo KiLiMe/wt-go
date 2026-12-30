@@ -175,10 +175,11 @@ printf '  [OK] %s v%s (%d MB)\n' "$exe" "$target" "$((bytes / 1048576))"
 # --install puts this build where a Linux desktop already keeps an app: one
 # directory of files under ~/.local/opt, plus its menu entry.
 if [ "$install" -eq 1 ]; then
-    # macOS ships a signed .app and Windows an NSIS installer; neither is a
-    # directory of files beside a binary, so this is a Linux desktop's layout.
+    # --install lays out a directory of files beside the binary for a Linux
+    # desktop menu entry; Windows and macOS ship portable zip packages, so this
+    # layout is Linux-only.
     if [ "$goos" != linux ]; then
-        printf '  [ERR] --install 只装 Linux 桌面（macOS 出 .app，Windows 出安装器）。\n' >&2
+        printf '  [ERR] --install 只装 Linux 桌面（Windows/macOS 便携包直接解压使用）。\n' >&2
         exit 1
     fi
     src=$(dirname -- "$exe")

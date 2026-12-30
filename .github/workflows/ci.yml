@@ -149,11 +149,11 @@ jobs:
           # and the packages want, and those made the archive three times the
           # size of the Windows one. Same list as the Windows step.
           (cd dist/linux-amd64 && zip -qr "$root/$zip" \
-            wt-go libghostty-vt.so LICENSE *.txt icon.png icon.svg data .wt-go-files)
+            wt-go libghostty-vt.so LICENSE *.txt Viva-THIRD_PARTY_NOTICES.md icon.png icon.svg data .wt-go-files)
           # The archive has to hold the executable and the native library, or
           # it is not portable: fail rather than publish an empty one.
           unzip -l "$zip"
-          for need in wt-go libghostty-vt.so LICENSE Viva-LICENSE.txt Ghostty-LICENSE.txt MyGo-LICENSE.txt RemixIcon-LICENSE.txt RemixIcon-NOTICE.txt .wt-go-files; do
+          for need in wt-go libghostty-vt.so LICENSE Viva-LICENSE.txt Viva-NOTICE.txt Viva-THIRD_PARTY_NOTICES.md Ghostty-LICENSE.txt purego-LICENSE.txt x-sys-LICENSE.txt x-sys-PATENTS.txt x-text-LICENSE.txt x-text-PATENTS.txt Go-LICENSE.txt MyGo-LICENSE.txt RemixIcon-LICENSE.txt RemixIcon-NOTICE.txt .wt-go-files; do
             unzip -Z1 "$zip" | grep -qx "$need" || { echo "::error::$zip has no $need"; exit 1; }
           done
           # Nothing that installs the app instead of copying it, and nothing
@@ -184,7 +184,7 @@ jobs:
           # wrote them: compare in the one form the archive means either way.
           $names = [IO.Compression.ZipFile]::OpenRead($zip).Entries | ForEach-Object { $_.FullName -replace '\\', '/' }
           # The ConPTY sits beside the exe in conpty/ (ADR-82), not flat.
-          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', 'Viva-LICENSE.txt', 'Ghostty-LICENSE.txt', 'MyGo-LICENSE.txt', 'RemixIcon-LICENSE.txt', 'RemixIcon-NOTICE.txt', '.wt-go-files') {
+          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', 'Viva-LICENSE.txt', 'Viva-NOTICE.txt', 'Viva-THIRD_PARTY_NOTICES.md', 'Ghostty-LICENSE.txt', 'purego-LICENSE.txt', 'x-sys-LICENSE.txt', 'x-sys-PATENTS.txt', 'x-text-LICENSE.txt', 'x-text-PATENTS.txt', 'Go-LICENSE.txt', 'MyGo-LICENSE.txt', 'RemixIcon-LICENSE.txt', 'RemixIcon-NOTICE.txt', '.wt-go-files') {
             if ($names -notcontains $need) { Write-Error "$zip has no $need"; exit 1 }
           }
           $names

@@ -19,7 +19,7 @@ go run . -- /bin/sh
 go run ./tools/vivabuild --target windows --arch amd64 --out dist
 ```
 
-Windows 本地运行 `pwsh ./Scripts/build.ps1 -Test`。脚本从 `viva.toml` 读取版本，调用 `go tool viva build`，同时放入动态库和许可证。Windows 包还会带上 `conpty/`。日常构建在 `build/<os>-<arch>/`，分发构建在 `dist/<os>-<arch>/`。单独运行 `go tool viva build` 只生成程序，完整便携包由 `tools/vivabuild` 组装。便携目录 `data/` 中已有的设置和日志会保留。
+Windows 本地运行 `pwsh ./Scripts/build.ps1 -Test`。脚本从 `viva.toml` 读取版本，调用 `go tool viva build`，同时放入动态库与全部随包许可/声明文件（Viva、Ghostty、purego、x/sys、x/text、Go 标准库、mygo、Remix 及 Windows ConPTY）。Windows 包还会带上 `conpty/`。日常构建在 `build/<os>-<arch>/`，分发构建在 `dist/<os>-<arch>/`。单独运行 `go tool viva build` 只生成程序，完整便携包由 `tools/vivabuild` 组装。便携目录 `data/` 中已有的设置和日志会保留。
 
 ## 模块与版本
 
