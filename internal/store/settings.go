@@ -20,11 +20,16 @@ const (
 
 // Settings is settings.json, as docs/使用说明.md describes it.
 type Settings struct {
-	Language       string `json:"language"`
-	Theme          string `json:"theme"`
-	DefaultProfile string `json:"defaultProfile"`
-	StartOn        string `json:"startOn"`
-	StartDirectory string `json:"startDirectory"`
+	Language string `json:"language"`
+	Theme    string `json:"theme"`
+	// GPUAcceleration is how the window draws: "auto" lets Viva use the GPU
+	// where available, "off" forces its software renderer before the window
+	// is created (VIVA_SOFTWARE_RENDERING=1). A change takes effect on the
+	// next start.
+	GPUAcceleration string `json:"gpuAcceleration"`
+	DefaultProfile  string `json:"defaultProfile"`
+	StartOn         string `json:"startOn"`
+	StartDirectory  string `json:"startDirectory"`
 
 	Font              Font    `json:"font"`
 	ColorScheme       string  `json:"colorScheme"`

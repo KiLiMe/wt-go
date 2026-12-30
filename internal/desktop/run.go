@@ -123,6 +123,9 @@ func loadStartupSettings() (settings store.Settings, data, badData []byte, loadE
 // event loop.
 func openStartupWindow(dir string, args []string) (*Window, error) {
 	settings, data, badData, loadErr := loadStartupSettings()
+	// Viva checks VIVA_SOFTWARE_RENDERING when it creates the window, so the
+	// setting has to reach the environment before OpenAt/OpenWindow.
+	applyGPUAcceleration(settings)
 	window, err := OpenAt(settings, args, dir)
 	if err != nil {
 		return nil, err

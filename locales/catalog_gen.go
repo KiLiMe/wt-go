@@ -1670,6 +1670,42 @@ func ThemeNote() string { return In(Locale()).ThemeNote() }
 // in the language of msgs.
 func (msgs Messages) ThemeNote() string { return Catalog.Format(msgs.locale, "themeNote", nil) }
 
+// GpuAcceleration says "GPU acceleration"
+// in the language the app shows.
+func GpuAcceleration() string { return In(Locale()).GpuAcceleration() }
+
+// GpuAcceleration says "GPU acceleration"
+// in the language of msgs.
+func (msgs Messages) GpuAcceleration() string {
+	return Catalog.Format(msgs.locale, "gpuAcceleration", nil)
+}
+
+// GpuAccelerationNote says "How the window draws. Automatic lets Viva use the GPU where available (Vulkan on Linux, Direct3D 11 on Windows, Metal on macOS); Off forces software rendering (the CPU rasterizer on Linux and macOS, WARP on Windows). Takes effect on the next start; an explicit VIVA_SOFTWARE_RENDERING environment variable wins."
+// in the language the app shows.
+func GpuAccelerationNote() string { return In(Locale()).GpuAccelerationNote() }
+
+// GpuAccelerationNote says "How the window draws. Automatic lets Viva use the GPU where available (Vulkan on Linux, Direct3D 11 on Windows, Metal on macOS); Off forces software rendering (the CPU rasterizer on Linux and macOS, WARP on Windows). Takes effect on the next start; an explicit VIVA_SOFTWARE_RENDERING environment variable wins."
+// in the language of msgs.
+func (msgs Messages) GpuAccelerationNote() string {
+	return Catalog.Format(msgs.locale, "gpuAccelerationNote", nil)
+}
+
+// GpuAuto says "Automatic"
+// in the language the app shows.
+func GpuAuto() string { return In(Locale()).GpuAuto() }
+
+// GpuAuto says "Automatic"
+// in the language of msgs.
+func (msgs Messages) GpuAuto() string { return Catalog.Format(msgs.locale, "gpuAuto", nil) }
+
+// GpuOff says "Off (software rendering)"
+// in the language the app shows.
+func GpuOff() string { return In(Locale()).GpuOff() }
+
+// GpuOff says "Off (software rendering)"
+// in the language of msgs.
+func (msgs Messages) GpuOff() string { return Catalog.Format(msgs.locale, "gpuOff", nil) }
+
 // BackgroundOpacity says "Background opacity"
 // in the language the app shows.
 func BackgroundOpacity() string { return In(Locale()).BackgroundOpacity() }

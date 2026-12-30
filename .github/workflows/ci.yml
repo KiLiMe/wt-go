@@ -153,7 +153,7 @@ jobs:
           # The archive has to hold the executable and the native library, or
           # it is not portable: fail rather than publish an empty one.
           unzip -l "$zip"
-          for need in wt-go libghostty-vt.so LICENSE .wt-go-files; do
+          for need in wt-go libghostty-vt.so LICENSE Viva-LICENSE.txt Ghostty-LICENSE.txt MyGo-LICENSE.txt RemixIcon-LICENSE.txt RemixIcon-NOTICE.txt .wt-go-files; do
             unzip -Z1 "$zip" | grep -qx "$need" || { echo "::error::$zip has no $need"; exit 1; }
           done
           # Nothing that installs the app instead of copying it, and nothing
@@ -184,7 +184,7 @@ jobs:
           # wrote them: compare in the one form the archive means either way.
           $names = [IO.Compression.ZipFile]::OpenRead($zip).Entries | ForEach-Object { $_.FullName -replace '\\', '/' }
           # The ConPTY sits beside the exe in conpty/ (ADR-82), not flat.
-          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', '.wt-go-files') {
+          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', 'Viva-LICENSE.txt', 'Ghostty-LICENSE.txt', 'MyGo-LICENSE.txt', 'RemixIcon-LICENSE.txt', 'RemixIcon-NOTICE.txt', '.wt-go-files') {
             if ($names -notcontains $need) { Write-Error "$zip has no $need"; exit 1 }
           }
           $names

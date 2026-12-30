@@ -63,8 +63,8 @@ func TestDefaultFontFamilyList(t *testing.T) {
 // docs/使用说明.md promises, and the keys the tab actions need.
 func TestDefault(t *testing.T) {
 	s := Default()
-	if s.Language != "" || s.Theme != "dark" || s.ColorScheme != "Campbell" {
-		t.Errorf("language, theme, scheme = %q, %q, %q", s.Language, s.Theme, s.ColorScheme)
+	if s.Language != "" || s.Theme != "dark" || s.GPUAcceleration != "auto" || s.ColorScheme != "Campbell" {
+		t.Errorf("language, theme, gpu, scheme = %q, %q, %q, %q", s.Language, s.Theme, s.GPUAcceleration, s.ColorScheme)
 	}
 	if s.Font.Family != DefaultFontFamily() || s.Font.Size != 16 || s.Font.LineHeight != 1.2 {
 		t.Errorf("font = %+v", s.Font)
@@ -300,6 +300,7 @@ func TestParseFallsBackUnknownNames(t *testing.T) {
 		want string
 	}{
 		{"theme", `{"theme":"darkk"}`, func(s Settings) string { return s.Theme }, Default().Theme},
+		{"gpu acceleration", `{"gpuAcceleration":"always"}`, func(s Settings) string { return s.GPUAcceleration }, Default().GPUAcceleration},
 		{"cursor shape", `{"cursorShape":"filledBox"}`, func(s Settings) string { return s.CursorShape }, Default().CursorShape},
 		{"padding color", `{"paddingColor":"window"}`, func(s Settings) string { return s.PaddingColor }, Default().PaddingColor},
 		{"right click", `{"rightClick":"ignore"}`, func(s Settings) string { return s.RightClick }, Default().RightClick},
@@ -606,5 +607,29 @@ func TestClonePreservesEmptyLists(t *testing.T) {
 		if !Equal(s, s.Clone()) {
 			t.Fatal("unchanged settings differ from their snapshot", s)
 		}
+	}
+}
+
+func TestParseGPUAcceleration(t *testing.T) {
+	s, err := Parse([]byte(`{"gpuAcceleration":"off"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.GPUAcceleration != "off" {
+		t.Fatalf("gpuAcceleration = %q, want off", s.GPUAcceleration)
+	}
+	data, err := Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"gpuAcceleration": "off"`) {
+		t.Fatalf("marshaled settings missing gpuAcceleration off: %s", data)
+	}
+	fallback, err := Parse([]byte(`{"gpuAcceleration":"always"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fallback.GPUAcceleration != "auto" {
+		t.Fatalf("unknown gpuAcceleration = %q, want auto", fallback.GPUAcceleration)
 	}
 }

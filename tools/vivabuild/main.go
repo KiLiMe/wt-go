@@ -32,6 +32,34 @@ func run(args ...string) error {
 	return cmd.Run()
 }
 
+// assetsFor lists the files copied beside the executable, keyed by source
+// path and valued by the name in the portable directory. Third-party license
+// files ship with every build so a portable copy carries them too.
+func assetsFor(target, arch string) map[string]string {
+	assets := map[string]string{
+		"LICENSE":                                "LICENSE",
+		"internal/terminal/LICENSE":              "MyGo-LICENSE.txt",
+		"internal/icons/LICENSE":                 "RemixIcon-LICENSE.txt",
+		"internal/icons/NOTICE":                  "RemixIcon-NOTICE.txt",
+		"resources/licenses/Viva-LICENSE.txt":    "Viva-LICENSE.txt",
+		"resources/licenses/Ghostty-LICENSE.txt": "Ghostty-LICENSE.txt",
+		"resources/data/README.txt":              "data/README.txt",
+		"resources/icon.png":                     "icon.png",
+		"resources/icon.svg":                     "icon.svg",
+	}
+	if target == "linux" {
+		assets["resources/wt-go.desktop"] = "wt-go.desktop"
+	}
+	if target == "windows" {
+		platform := target + "-" + arch
+		for _, file := range []string{"conpty.dll", "OpenConsole.exe", "ConPTY-LICENSE.txt"} {
+			rel := filepath.Join("conpty", file)
+			assets[filepath.Join("resources", platform, rel)] = rel
+		}
+	}
+	return assets
+}
+
 func build(target, arch, root string) error {
 	if (target != "linux" && target != "windows") || (arch != "amd64" && arch != "arm64") {
 		return fmt.Errorf("unsupported platform %s/%s", target, arch)
@@ -45,19 +73,9 @@ func build(target, arch, root string) error {
 		return err
 	}
 	exe := "wt-go"
-	assets := map[string]string{"LICENSE": "LICENSE", "internal/terminal/LICENSE": "MyGo-LICENSE.txt", "resources/data/README.txt": "data/README.txt", "resources/icon.png": "icon.png"}
-	assets["resources/icon.svg"] = "icon.svg"
-	assets["internal/icons/LICENSE"] = "RemixIcon-LICENSE.txt"
-	assets["internal/icons/NOTICE"] = "RemixIcon-NOTICE.txt"
-	if target == "linux" {
-		assets["resources/wt-go.desktop"] = "wt-go.desktop"
-	}
+	assets := assetsFor(target, arch)
 	if target == "windows" {
 		exe += ".exe"
-		for _, file := range []string{"conpty.dll", "OpenConsole.exe", "ConPTY-LICENSE.txt"} {
-			rel := filepath.Join("conpty", file)
-			assets[filepath.Join("resources", platform, rel)] = rel
-		}
 	}
 	lib, err := native.Target(platform)
 	if err != nil {

@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"math"
+	"os"
 	"strings"
 	"testing"
 
@@ -460,5 +461,58 @@ func TestParseSettingsKeepsNamedTheme(t *testing.T) {
 	}
 	if s.Theme != "dark" {
 		t.Fatalf("unknown theme = %q", s.Theme)
+	}
+}
+
+func TestSettingsGPUAccelerationFieldSearchAndSave(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("VIVA_SOFTWARE_RENDERING", "")
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.ConfirmClose = store.ConfirmNever
+	w, s := openTest(t, cfg)
+	if err := s.ClickLabel(locales.Settings()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	clickSetting(t, s, w, locales.Appearance())
+	if _, ok := settingNode(s, locales.GpuAcceleration()); !ok {
+		t.Fatalf("appearance page lacks GPU acceleration field")
+	}
+	for _, query := range []string{"gpu", "gpuAcceleration", "accelerat", "加速", "显卡", "内存"} {
+		hits := searchSettingsIndex(query)
+		if len(hits) == 0 || hits[0].key != "gpuAcceleration" {
+			t.Fatalf("search %q = %+v, want gpuAcceleration first", query, hits)
+		}
+	}
+	clickOption(t, s, w, locales.GpuAcceleration(), locales.GpuOff())
+	if w.settings.GPUAcceleration != "off" {
+		t.Fatalf("draft gpuAcceleration = %q, want off", w.settings.GPUAcceleration)
+	}
+	if got := os.Getenv("VIVA_SOFTWARE_RENDERING"); got != "" {
+		t.Fatalf("draft changed the live environment: %q", got)
+	}
+	clickSetting(t, s, w, locales.Save())
+	if err := s.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	data, ok, err := sys.ReadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok || !strings.Contains(string(data), `"gpuAcceleration": "off"`) {
+		t.Fatalf("saved settings = %q, want gpuAcceleration off", data)
+	}
+	parsed, err := store.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.GPUAcceleration != "off" {
+		t.Fatalf("saved gpuAcceleration = %q, want off", parsed.GPUAcceleration)
+	}
+	if got := os.Getenv("VIVA_SOFTWARE_RENDERING"); got != "" {
+		t.Fatalf("saving changed the live environment: %q", got)
 	}
 }

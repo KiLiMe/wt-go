@@ -200,6 +200,9 @@ func TestSettingsSearchMatchesKeysAndPages(t *testing.T) {
 		page       string
 	}{
 		{"font.weight", "font.weight", pageAppearance},
+		{"gpuAcceleration", "gpuAcceleration", pageAppearance},
+		{"gpu", "gpuAcceleration", pageAppearance},
+		{"加速", "gpuAcceleration", pageAppearance},
 		{"startDirectory", "startDirectory", pageGeneral},
 		{"cursorBlink", "cursorBlink", pageAppearance},
 		{"profile.args", "profile.args", pageProfiles},

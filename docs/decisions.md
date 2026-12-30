@@ -116,6 +116,7 @@
 | ADR-106 | 块光标与 P3-1：块光标实心填充在文字之前、文字用光标文字色（背景色），非块光标在 hover 之后最上；z>=0 图片仍按 Ghostty 层序覆盖文字与光标内容；Viva DrawBitmapRegion 不支持设置 DevicePixels 且多段缩放无法用 DrawBitmapPixels，故分数缩放网格边缘接受最多 1 设备像素 bleed 并注明/测试边界；SnapScale 对 NaN/Inf/<=0 回退 1 | 有效 |
 | ADR-107 | 边界语义：vt.ViewportPoint 仅当 0<=x<cols && 0<=y<rows 时 shown=true（越界不显示，越界坐标/失败不伪造可见）；vt.CellWide 对负坐标及超出网格返回 Narrow；滚动条极矮窗格（inner<=0）不产生 thumb；滑到视口外/起点在视口上方的匹配由 ScreenRow-Offset 取得原始行再裁剪与居中 | 有效 |
 | ADR-108 | 迁移到 Viva 后的构建与发布：桌面框架由 mygo 改为 Viva v0.7.2（取代 ADR-01；`legacy/` 仅作独立对照模块）；图标与文案分别由 `go generate ./internal/icons`（`go tool viva icons` / Remix SVG）与 `go generate ./locales`（`tools/gencatalog`）生成（取代 ADR-41）；`viva.toml` 为唯一版本/打包源（当前 0.5.2），`go tool viva build` 生成程序，`tools/vivabuild` 组装便携包与 `.wt-go-files`，`tools/ghostty` 按固定 SHA-256 获取 libghostty-vt，`packaged.go` 把 `viva.toml` 版本注入 `internal/cli`；`Scripts/build.sh`（`--test/--package/--install/--clean/--expect`）与 `build.ps1`（`-Test/-Package/-Clean/-Version`）是本地入口，CI 跑 gofmt/vet/race test、macOS 测试、Linux/Windows 便携 zip 与 tag 版本核对，不产 `.deb`/`.rpm`/NSIS/PKGBUILD | 有效 |
+| ADR-109 | GPU 加速设置对齐 main：`gpuAcceleration` 取 `auto`（默认，Viva 用可用 GPU：Linux Vulkan、Windows Direct3D 11、macOS Metal）或 `off`；`off` 在读取设置后、`OpenAt`/OpenWindow 创建窗口前设置 `VIVA_SOFTWARE_RENDERING=1`，由 Viva 走 CPU 光栅器（Linux/macOS）或 WARP（Windows）；环境已有非空 `VIVA_SOFTWARE_RENDERING` 时以环境为准；下次启动生效；设置页外观与排版、搜索索引和保存/热重载与其他字段一致；main 的 ADR-91 在本分支采用新编号 ADR-109（ADR-91 已是模态重复键决策） | 有效 |
 
 ---
 
@@ -149,7 +150,7 @@
 
 ### 设置、外观与交互设计（ADR-10..17, 23..26, 29..31, 34..38, 43..56, 60..67, 74..80, 85, 91..98, 100..107）
 - **状态与重载（ADR-14..16, 38, 67）**：设置页草稿实时预览但仅「保存」时校验落盘；校验失败保留红条与草稿；后台监听配置目录按字节热重载（有未保存草稿时不覆盖，坏文件归档保留旧设置）。
-- **外观与字体（ADR-10, 29, 34, 36, 47, 64, 70, 77, 79, 80）**：`theme` 管窗口、`colorScheme` 管终端，仅活动标签随窗格底色；配色仅保留带色板预览的可搜索列表（自定义 > 内置 7 套 > Ghostty 617 套）；字体栏为逗号列表输入框，粗体字重由框架从单一 `font.weight` 派生；`paddingColor` 支持 background/extend/always。
+- **外观与字体（ADR-10, 29, 34, 36, 47, 64, 70, 77, 79, 80, 109）**：`theme` 管窗口、`colorScheme` 管终端，仅活动标签随窗格底色；`gpuAcceleration`（`auto`/`off`）在下次启动创建窗口前映射为 Viva 的 `VIVA_SOFTWARE_RENDERING=1`（`off` 且环境未显式设置时），用于强制 CPU/WARP 软件绘制；配色仅保留带色板预览的可搜索列表（自定义 > 内置 7 套 > Ghostty 617 套）；字体栏为逗号列表输入框，粗体字重由框架从单一 `font.weight` 派生；`paddingColor` 支持 background/extend/always。
 - **字体回落（ADR-29）**：默认候选表点名常见等宽族、泛名兜底，规则由 `internal/store/defaults_other.go` 与设置页共享；legacy 版逐名判定、跳过比例/不可用族并记录 `E204`（`legacy/internal/app/font.go` 的 `selectFont`/fontconfig census 对照）；Viva 桌面把候选表交给 Viva 字体匹配，不再产生 E204。
 - **默认字体与字号普查（ADR-87/88）**：默认候选规则和字号预填属于 legacy 设置页细节；当前 Viva 外观页继续使用 `store.DefaultFontFamily` 的默认候选表与「默认值不写入文件」语义，字体选择器不再依赖 fontconfig 普查弹层。
 - **标签栏高度随最大化（ADR-90）**：ADR-90 的 40/32 DIP 与 tab 底对齐是 legacy MyGo/WinUI 复刻；当前 Viva 标题栏/标签条固定 38 DIP 高、30 DIP 标签，最小窗口 483 DIP（ADR-95/98），不随最大化改变高度。

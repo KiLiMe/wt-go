@@ -31,6 +31,10 @@ func (pg *pageCtx) appearancePage() {
 			opts = append(opts, popupOption{value: name, label: name})
 		}
 		pg.selectField("theme", locales.Theme(), locales.ThemeNote(), "theme", s.Theme, opts)
+		pg.selectField("gpuAcceleration", locales.GpuAcceleration(), locales.GpuAccelerationNote(), "gpuAcceleration", s.GPUAcceleration, popupOptions(
+			"auto", locales.GpuAuto(),
+			"off", locales.GpuOff(),
+		))
 		pg.field("backgroundOpacity", locales.BackgroundOpacity(), locales.BackgroundOpacityNote(), func(r gfx.Rect) {
 			pg.stepper(r, "backgroundOpacity", locales.BackgroundOpacity(), float32(s.BackgroundOpacity), .3, 1, .05, formatNumber(float32(s.BackgroundOpacity)), func(v float32) {
 				w.settings.BackgroundOpacity = float64(v)

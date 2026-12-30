@@ -12,7 +12,7 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：.
 ./build/windows-amd64/wt-go.exe                           # 3 运行
 ```
 
-发布页每个平台一个便携 zip：Windows 含 `wt-go.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `wt-go`、`libghostty-vt.so`、`data/` 与 `wt-go.desktop`，均带 `LICENSE`；解压即用，没有安装器或 `.deb`。
+发布页每个平台一个便携 zip：Windows 含 `wt-go.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `wt-go`、`libghostty-vt.so`、`data/` 与 `wt-go.desktop`，均带 `LICENSE` 与随包第三方许可文件（`Viva-LICENSE.txt`、`Ghostty-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；解压即用，没有安装器或 `.deb`。
 构建脚本参数：`-Test` / `--test` 先跑 gofmt 与 vet、测试，`-Clean` / `--clean` 清理 `build/` 里的产物（保留便携模式的 `data/`），`-Package` / `--package` 只出 `dist/`，`--install` 装到本机（Linux：`~/.local/opt/wt-go` 与菜单项，`data/` 原样保留）。
 
 ## 依赖环境
@@ -52,7 +52,8 @@ wt-go 采用 [MIT 许可证](LICENSE)（Copyright (c) 2026 KiLiMe）。随二进
 
 | 组件 | 用途 | 许可 |
 | --- | --- | --- |
-| mygo（`KiLiMe/mygo`） | UI、终端插件与打包工具 | MIT |
-| libghostty-vt（Ghostty） | 终端内核（`ghostty-vt.dll` / `libghostty-vt.so`） | MIT |
-| Windows Terminal ConPTY | Windows 随包控制台（`conpty.dll` / `OpenConsole.exe`） | MIT（`resources/windows-*/conpty/ConPTY-LICENSE.txt`） |
-| Remix Icon v4.8.0 | 界面图标（`internal/icons/svg/`） | Apache-2.0（`internal/icons/LICENSE`） |
+| Viva | 窗口、输入与渲染框架 | Apache-2.0（`Viva-LICENSE.txt`，源文件 `resources/licenses/Viva-LICENSE.txt`） |
+| mygo（`KiLiMe/mygo`） | VT/PTY 绑定与 legacy 对照（代码来源与测试参考） | MIT（`MyGo-LICENSE.txt`，源文件 `internal/terminal/LICENSE`） |
+| libghostty-vt（Ghostty） | 终端内核（`ghostty-vt.dll` / `libghostty-vt.so`） | MIT（`Ghostty-LICENSE.txt`，源文件 `resources/licenses/Ghostty-LICENSE.txt`） |
+| Windows Terminal ConPTY | Windows 随包控制台（`conpty.dll` / `OpenConsole.exe`，随 Windows 包装 `conpty/ConPTY-LICENSE.txt`） | MIT（源文件 `resources/windows-*/conpty/ConPTY-LICENSE.txt`） |
+| Remix Icon v4.8.0 | 界面图标（`internal/icons/svg/`） | Apache-2.0（随包 `RemixIcon-LICENSE.txt` / `RemixIcon-NOTICE.txt`，源文件 `internal/icons/LICENSE`、`internal/icons/NOTICE`） |

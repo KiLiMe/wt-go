@@ -667,6 +667,10 @@ func (w *Window) pickPopup(value string) {
 	case "theme":
 		w.settings.Theme = value
 		w.apply(w.settings)
+	case "gpuAcceleration":
+		// Viva reads the software-rendering switch when it creates the
+		// window, so the draft only records the choice for the next start.
+		w.settings.GPUAcceleration = value
 	case "paddingColor":
 		w.settings.PaddingColor = value
 	case "cursorShape":

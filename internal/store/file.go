@@ -58,7 +58,7 @@ func Parse(b []byte) (Settings, error) {
 // Extra too, which Marshal writes second: the field would win, and the test of
 // the two lists would say so.
 var knownKeys = map[string]struct{}{
-	"language": {}, "theme": {}, "defaultProfile": {}, "startOn": {},
+	"language": {}, "theme": {}, "gpuAcceleration": {}, "defaultProfile": {}, "startOn": {},
 	"startDirectory": {},
 
 	"font": {}, "colorScheme": {}, "padding": {}, "backgroundOpacity": {},
