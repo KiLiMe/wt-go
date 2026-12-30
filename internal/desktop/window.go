@@ -61,6 +61,7 @@ type Window struct {
 	lastFocused            gfx.ID
 	lastSettingsFocus      gfx.ID
 	focusRestore           gfx.ID
+	windowInactive         bool
 	showFrames             bool
 	shownTitle             string
 	meter                  frameMeter
@@ -252,6 +253,7 @@ func (w *Window) Config() app.Config {
 		MinWidth:       minWindowWidth, MinHeight: 180,
 		Invalidator:    &w.inv,
 		OnCloseRequest: w.requestClose, OnWake: w.wake,
+		OnPointer: w.windowPointer, OnActivate: w.windowActivated, OnDeactivate: w.windowDeactivated, OnFocusLost: w.windowFocusLost,
 		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged,
 		WindowTransparency: func() bool {
 			return w.opacity(w.settings.BackgroundOpacity) < 1

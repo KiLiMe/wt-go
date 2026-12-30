@@ -346,22 +346,27 @@ func (w *Window) drawTabsList(c *gfx.Canvas, size gfx.Size) {
 		textTop := rowRect.Y + (rowRect.Height-float32(len(row.lines))*tabsListLineH)/2
 		numberRect := gfx.Rect{X: rowRect.X + 10, Y: rowRect.Y + (rowRect.Height-18)/2, Width: 18, Height: 18}
 		c.Label(strconv.Itoa(row.tab+1), numberRect, gfx.TextStyle{Size: 11, Color: t.muted})
+		activeRow := row.tab == w.tabs.Active
 		markRect := gfx.Rect{X: rowRect.X + 38, Y: rowRect.Y + (rowRect.Height-16)/2, Width: 16, Height: 16}
 		if w.isSettingsTab(tab) {
 			bg := t.accent
-			if row.tab != w.tabs.Active {
+			if !activeRow {
 				bg = bg.WithAlpha(.85)
 			}
 			c.Rounded(markRect, 5, bg)
 			c.DrawIcon(icons.Settings3Line, gfx.Rect{X: markRect.X + 3, Y: markRect.Y + 3, Width: 10, Height: 10}, t.accentText)
 		} else {
-			drawMark(c, markRect, tab.Icon, tab.Color, t, w.commandFor(tab.ProfileID))
+			alpha := float32(1)
+			if !activeRow {
+				alpha = .85
+			}
+			drawMarkAlpha(c, markRect, tab.Icon, tab.Color, t, w.commandFor(tab.ProfileID), alpha)
 		}
 		nameRect := gfx.Rect{X: rowRect.X + 64, Y: textTop, Width: nameWidth, Height: float32(len(row.lines)) * tabsListLineH}
 		for i, line := range row.lines {
 			c.Label(line, gfx.Rect{X: nameRect.X, Y: nameRect.Y + float32(i)*tabsListLineH, Width: nameWidth, Height: tabsListLineH}, gfx.TextStyle{Size: 13, Weight: row.weight, Color: t.text})
 		}
-		if row.tab == w.tabs.Active {
+		if activeRow {
 			c.Rounded(gfx.Rect{X: rowRect.Right() - 16, Y: rowRect.Y + (rowRect.Height-6)/2, Width: 6, Height: 6}, 3, t.accent)
 		}
 		if c.Clicked(id) {

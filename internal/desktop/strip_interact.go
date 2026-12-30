@@ -43,6 +43,48 @@ func (w *Window) revealTab() { w.tabStrip.reveal = tabRevealFrames }
 // takes the pointer, so a later release cannot reorder the wrong tabs.
 func (w *Window) cancelTabDrag() { w.tabDrag = nil }
 
+// cancelTabDragForWindow ends a drag the window can no longer follow (loss of
+// activation/keyboard or a platform pointer cancel) and asks for one repaint
+// so the insertion indicator and any edge auto-scroll stop at once.
+func (w *Window) cancelTabDragForWindow() gfx.EventResult {
+	if w.tabDrag == nil {
+		return gfx.EventResult{}
+	}
+	w.cancelTabDrag()
+	w.inv.Invalidate()
+	return gfx.EventResult{Repaint: true}
+}
+
+func (w *Window) windowActivated() { w.windowInactive = false }
+
+func (w *Window) windowDeactivated() gfx.EventResult {
+	w.windowInactive = true
+	return w.cancelTabDragForWindow()
+}
+
+func (w *Window) windowFocusLost() gfx.EventResult { return w.cancelTabDragForWindow() }
+
+// windowPointer observes application-level pointer events. Viva reports a
+// platform pointer cancel and the press it ends as a zero-target PointerExit
+// through this hook before the control pass, so cancel there as well.
+func (w *Window) windowPointer(ev gfx.PointerEvent) gfx.EventResult {
+	if ev.Kind == gfx.PointerExit {
+		return w.cancelTabDragForWindow()
+	}
+	return gfx.EventResult{}
+}
+
+// tabDragPointerLost reports whether this pointer event pass was delivered to
+// a target other than the captured drag tab. An ordinary paint has no pointer
+// pass and must not be mistaken for a lost capture.
+func (w *Window) tabDragPointerLost(c *gfx.Canvas, d *tabDragState) bool {
+	if _, _, pass := c.PointerPass(); !pass {
+		return false
+	}
+	ev, ok := c.PointerOn(d.id)
+	return !ok || ev.Kind == gfx.PointerExit
+}
+
 // scrollTabs moves the strip viewport by DIPs and clamps the offset. Manual
 // scrolling ends any active reveal so the view does not snap back.
 func (w *Window) scrollTabs(by float32) {
@@ -167,6 +209,11 @@ func (w *Window) handleTabDrag(c *gfx.Canvas, g *stripGeometry) {
 	}
 	ev, ok := c.PointerOn(d.id)
 	if !ok {
+		if _, _, pass := c.PointerPass(); pass {
+			w.cancelTabDrag()
+			w.inv.Invalidate()
+			c.RequestFrame()
+		}
 		return
 	}
 	consume := func() { c.Consume() }
@@ -236,6 +283,17 @@ func (w *Window) handleTabDrag(c *gfx.Canvas, g *stripGeometry) {
 func (w *Window) autoScrollDrag(c *gfx.Canvas, g *stripGeometry) {
 	d := w.tabDrag
 	if d == nil || !d.moved || d.canceled || !g.scrolls {
+		return
+	}
+	if !c.WindowActive() && w.windowInactive {
+		d.autoNext = 0
+		return
+	}
+	if w.tabDragPointerLost(c, d) {
+		d.autoNext = 0
+		w.cancelTabDrag()
+		w.inv.Invalidate()
+		c.RequestFrame()
 		return
 	}
 	dir := tabEdgeDir(g, d.x)

@@ -62,6 +62,11 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 	c.HitWithOptions(id, vis, name, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
 	if active {
 		activeBg := w.fade(gfx.RGB24(w.colors.Background))
+		if w.isSettingsTab(tab) {
+			// The settings page has no terminal below it, so its tab joins the
+			// chrome background instead of painting a terminal-colored pill.
+			activeBg = t.background
+		}
 		c.Rounded(r, 8, activeBg)
 		c.Fill(gfx.Rect{X: r.X, Y: r.Y + 17, Width: r.Width, Height: 13}, activeBg)
 	} else if tabHovered {

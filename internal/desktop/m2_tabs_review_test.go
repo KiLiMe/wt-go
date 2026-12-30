@@ -804,3 +804,301 @@ func TestStripInactivePresetDims(t *testing.T) {
 		t.Fatal("no solid Ubuntu preset pixel found in active mark")
 	}
 }
+
+func openDragInterruptFixture(t *testing.T) (*Window, *headless.Session, float32, float32) {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	w, s := openStripWindow(t, 900, 600, store.Default())
+	w.tabs.Tabs[0].Name = "Tab0"
+	names := make([]string, 19)
+	for i := range names {
+		names[i] = fmt.Sprintf("Tab %d", i+1)
+	}
+	addDummyTabs(w, names...)
+	w.activateTab(1) // dummy active avoids terminal cursor-blink timers
+	w.tabStrip.reveal = 0
+	s.Frame()
+	g := w.stripGeom
+	fromX, y := stripTabCenter(w, 0)
+	if err := s.Press(fromX, y); err != nil {
+		t.Fatal(err)
+	}
+	edgeX := g.viewport.Right() - 4
+	if err := s.Move(edgeX, y); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	if w.tabDrag == nil || !w.tabDrag.moved || w.tabStrip.scroll <= 0 {
+		t.Fatalf("drag did not reach edge: drag=%+v scroll=%v", w.tabDrag, w.tabStrip.scroll)
+	}
+	return w, s, edgeX, y
+}
+
+func checkDragInterrupted(t *testing.T, w *Window, s *headless.Session, edgeX, y float32) {
+	t.Helper()
+	if w.tabDrag != nil {
+		t.Fatalf("drag survived interruption: %+v", w.tabDrag)
+	}
+	// Drain the one delayed frame Viva already scheduled before the press was
+	// canceled; after that no timer may keep repainting or scrolling.
+	if err := s.Advance(tabAutoInterval); err != nil {
+		t.Fatal(err)
+	}
+	scroll := w.tabStrip.scroll
+	ptr := tabsSlicePtr(w)
+	if err := s.Advance(160 * time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if w.tabDrag != nil || w.tabStrip.scroll != scroll {
+		t.Fatalf("after interruption drag=%+v scroll=%v (was %v)", w.tabDrag, w.tabStrip.scroll, scroll)
+	}
+	if tabsSlicePtr(w) != ptr {
+		t.Fatal("interrupted drag kept scheduling timer frames")
+	}
+	// A new click and drag work normally once the window is active again.
+	if err := s.Driver().ActivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	w.scrollTabs(0)
+	s.Frame()
+	clickX, clickY := stripTabCenter(w, 2)
+	if err := s.Click(clickX, clickY); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	if w.tabs.Active != 2 {
+		t.Fatalf("click after interruption active=%d, want 2", w.tabs.Active)
+	}
+	before := strings.Join(tabOrder(w), ",")
+	fromX, rowY := stripTabCenter(w, 0)
+	toX, _ := stripTabCenter(w, 2)
+	if err := s.Press(fromX, rowY); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Move(toX, rowY); err != nil {
+		t.Fatal(err)
+	}
+	if w.tabDrag == nil {
+		t.Fatal("new drag did not start after interruption")
+	}
+	if err := s.Release(toX, rowY); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	if w.tabDrag != nil {
+		t.Fatal("new drag did not finish after interruption")
+	}
+	if after := strings.Join(tabOrder(w), ","); after == before {
+		t.Fatalf("new drag did not reorder: %q", after)
+	}
+	_ = edgeX
+	_ = y
+}
+
+func TestStripDragCanceledByDeactivate(t *testing.T) {
+	w, s, edgeX, y := openDragInterruptFixture(t)
+	if err := s.Driver().DeactivateWindow(); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	checkDragInterrupted(t, w, s, edgeX, y)
+}
+
+func TestStripDragCanceledByFocusLoss(t *testing.T) {
+	w, s, edgeX, y := openDragInterruptFixture(t)
+	if err := s.Driver().LoseFocus(); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	checkDragInterrupted(t, w, s, edgeX, y)
+}
+
+func TestStripDragCanceledByPlatformCancel(t *testing.T) {
+	w, s, edgeX, y := openDragInterruptFixture(t)
+	if err := s.Driver().Cancel(); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	checkDragInterrupted(t, w, s, edgeX, y)
+}
+
+func TestStripDragSurvivesSourceScrolledOutOfView(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	w, s := openStripWindow(t, 900, 600, store.Default())
+	w.tabs.Tabs[0].Name = "Tab0"
+	names := make([]string, 19)
+	for i := range names {
+		names[i] = fmt.Sprintf("Tab %d", i+1)
+	}
+	addDummyTabs(w, names...)
+	w.activateTab(1)
+	w.tabStrip.reveal = 0
+	s.Frame()
+	g := w.stripGeom
+	fromX, y := stripTabCenter(w, 0)
+	s.Press(fromX, y)
+	edgeX := g.viewport.Right() - 4
+	s.Move(edgeX, y)
+	s.Frame()
+	if w.tabDrag == nil {
+		t.Fatal("drag did not start")
+	}
+	// Scroll the source tab completely out of view while the press remains
+	// captured, then move/release over a visible tab.
+	w.scrollTabs(w.tabStrip.maxScroll + 100)
+	s.Frame()
+	if w.tabDrag == nil {
+		t.Fatal("ordinary paint canceled drag whose source is offscreen")
+	}
+	g = w.stripGeom
+	dropX := g.viewport.X + 30
+	if err := s.Move(dropX, y); err != nil {
+		t.Fatal(err)
+	}
+	drop := tabDropIndex(&w.stripGeom, dropX)
+	if drop <= 0 {
+		t.Fatalf("drop index = %d", drop)
+	}
+	if err := s.Release(dropX, y); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	if w.tabDrag != nil {
+		t.Fatal("release did not finish offscreen-source drag")
+	}
+	if w.tabs.Tabs[drop].Name != "Tab0" {
+		t.Fatalf("offscreen-source drop placed Tab0 at %v", tabOrder(w))
+	}
+}
+
+func rgbOf(c gfx.Color) [3]uint8 {
+	to := func(v float32) uint8 {
+		cl := min(max(v, 0), 1)
+		return uint8(cl*255 + .5)
+	}
+	return [3]uint8{to(c.Red), to(c.Green), to(c.Blue)}
+}
+
+func pixelMatches(p [3]uint8, want [3]uint8, tol int) bool {
+	return absInt(int(p[0])-int(want[0])) <= tol &&
+		absInt(int(p[1])-int(want[1])) <= tol &&
+		absInt(int(p[2])-int(want[2])) <= tol
+}
+
+func TestActiveSettingsTabUsesThemeBackground(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.Theme = "light"
+	cfg.ColorScheme = "Dracula"
+	w, s := openStripWindow(t, 900, 600, cfg)
+	if !w.dispatch(action.Settings, false) {
+		t.Fatal("settings did not open")
+	}
+	s.Frame()
+	idx := w.tabs.Index(w.settingsTab)
+	if idx < 0 {
+		t.Fatal("settings tab missing")
+	}
+	tabGeom := w.stripGeom.tabs[idx]
+	if tabGeom.rect.Width <= 20 {
+		t.Fatalf("settings tab width = %v", tabGeom.rect.Width)
+	}
+	img, err := s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	colors := palette.Resolve(cfg)
+	ch := resolveChrome(cfg, colors)
+	want := rgbOf(ch.background)
+	// Top-center of the active settings tab is empty chrome background.
+	tabPixel := img.RGBAAt(int(tabGeom.rect.X+tabGeom.rect.Width/2), int(tabGeom.rect.Y+3))
+	tabRGB := [3]uint8{tabPixel.R, tabPixel.G, tabPixel.B}
+	if !pixelMatches(tabRGB, want, 3) {
+		t.Fatalf("active settings tab background = %v, want theme background %v", tabRGB, want)
+	}
+	terminalBg := [3]uint8{uint8(colors.Background >> 16), uint8(colors.Background >> 8), uint8(colors.Background)}
+	if pixelMatches(tabRGB, terminalBg, 3) {
+		t.Fatalf("active settings tab still uses terminal background %v", terminalBg)
+	}
+	// The gap between settings navigation and body is the same page chrome.
+	page := img.RGBAAt(230, stripHeight+5)
+	pageRGB := [3]uint8{page.R, page.G, page.B}
+	if !pixelMatches(pageRGB, want, 3) {
+		t.Fatalf("settings page background = %v, want %v", pageRGB, want)
+	}
+	if !pixelMatches(tabRGB, pageRGB, 2) {
+		t.Fatalf("settings tab %v does not meet page chrome %v", tabRGB, pageRGB)
+	}
+}
+
+func TestTabsListInactiveIconsDim(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := testProfileSettings()
+	cfg.Language = "en"
+	cfg.Theme = "light"
+	cfg.ColorScheme = "Dracula"
+	cfg.Profiles[0].Icon = "bash:ubuntu"
+	w, s := openDefaultProfile(t, cfg)
+	w.tabs.Tabs[0].Name = "ActiveTab"
+	if err := w.openTabIn(w.defaultProfile, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.tabs.Tabs[1].Name = "InactiveTab"
+	w.activateTab(0)
+	addDummyTabs(w, "A", "B", "C", "D", "E")
+	s.Frame()
+	if !w.stripGeom.scrollControls {
+		t.Fatal("fixture did not overflow")
+	}
+	openTabsListOverlay(t, w, s)
+	if err := s.Type("Tab"); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	activeNode, ok := findNode(s, "ActiveTab", gfx.RoleMenuItem, 0)
+	if !ok {
+		t.Fatalf("active row missing: %v", rowNodes(s))
+	}
+	inactiveNode, ok := findNode(s, "InactiveTab", gfx.RoleMenuItem, 0)
+	if !ok {
+		t.Fatalf("inactive row missing: %v", rowNodes(s))
+	}
+	img, err := s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	markAt := func(n app.AccessNode) gfx.Rect {
+		return gfx.Rect{X: n.Bounds.X + 38, Y: n.Bounds.Y + (n.Bounds.Height-16)/2, Width: 16, Height: 16}
+	}
+	activeMark, inactiveMark := markAt(activeNode), markAt(inactiveNode)
+	paletteColors := [][3]uint8{{0x5e, 0x27, 0x50}, {0xe9, 0x54, 0x20}}
+	found := false
+	for dy := 0; dy < 16 && !found; dy++ {
+		for dx := 0; dx < 16 && !found; dx++ {
+			c := img.RGBAAt(int(activeMark.X)+dx, int(activeMark.Y)+dy)
+			activeRGB := [3]uint8{c.R, c.G, c.B}
+			match := false
+			for _, want := range paletteColors {
+				if pixelMatches(activeRGB, want, 12) {
+					match = true
+					break
+				}
+			}
+			if !match {
+				continue
+			}
+			ic := img.RGBAAt(int(inactiveMark.X)+dx, int(inactiveMark.Y)+dy)
+			if ic == c {
+				t.Fatalf("inactive row preset pixel stayed opaque %v at %d,%d", c, dx, dy)
+			}
+			if int(ic.R)+int(ic.G)+int(ic.B) <= int(c.R)+int(c.G)+int(c.B)+8 {
+				t.Fatalf("inactive row pixel %v not dimmed from active %v", ic, c)
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("no solid preset pixel found in active row mark")
+	}
+}
