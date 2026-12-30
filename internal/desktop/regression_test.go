@@ -325,7 +325,18 @@ func TestCloseOthersConfirmsOnceAndNamesPrograms(t *testing.T) {
 	s.Frame()
 	idleTab, _ := w.tabs.Front()
 	idleIdx := w.tabs.Index(idleTab)
-	w.requestCloseOtherTabs(idleIdx)
+	// Open the tab context menu and choose Close Other Tabs through the UI.
+	if err := s.RightClickLabel(w.tabName(idleTab)); err != nil {
+		t.Fatalf("right click idle tab: %v", err)
+	}
+	s.Frame()
+	if w.tabMenu == nil {
+		t.Fatal("tab menu did not open")
+	}
+	if err := s.ClickLabel(locales.CloseOtherTabs()); err != nil {
+		t.Fatalf("click close other tabs: %v", err)
+	}
+	s.Frame()
 	if w.question == nil || w.question.title != locales.ConfirmCloseOthersTitle() {
 		t.Fatalf("close others question = %+v", w.question)
 	}
@@ -650,9 +661,10 @@ func TestWindowCloseDraftProtectionAndDiscardCache(t *testing.T) {
 	if !containsString(w.schemeList(), "External") {
 		t.Fatalf("reload kept stale scheme cache: %v", w.schemeList())
 	}
-	// Watch reload cleanup: invalid file records the error, dirty draft keeps
-	// its changes and gets a visible conflict note, and a valid restore or
-	// deletion clears the old error and note.
+	// Watch reload cleanup: an invalid file under a dirty draft is an
+	// external edit (not badData), so Save must refuse and keep the bytes;
+	// a valid restore or deletion clears the conflict note and keeps the
+	// draft.
 	clickSetting(t, s, w, locales.FontSize()+" +")
 	draftSize := w.settings.Font.Size
 	baseData := append([]byte(nil), w.prefs.baseData...)
@@ -660,8 +672,18 @@ func TestWindowCloseDraftProtectionAndDiscardCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.reload()
-	if w.err == nil || w.badData == nil || w.prefs.note == "" {
-		t.Fatalf("invalid reload: err=%v bad=%q note=%q", w.err, w.badData, w.prefs.note)
+	if w.err != nil || w.badData != nil || w.prefs.note != locales.SettingsChangedNote() {
+		t.Fatalf("dirty invalid reload: err=%v bad=%q note=%q", w.err, w.badData, w.prefs.note)
+	}
+	if err := w.save(); err == nil {
+		t.Fatal("dirty draft saved over invalid external file")
+	}
+	data, _, _ = sys.ReadSettings()
+	if string(data) != "{" {
+		t.Fatalf("invalid external file overwritten: %q", data)
+	}
+	if w.prefs.note != locales.SettingsChangedNote() {
+		t.Fatalf("refused save note = %q", w.prefs.note)
 	}
 	if err := writeSettingsForTest(baseData); err != nil {
 		t.Fatal(err)

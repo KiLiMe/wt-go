@@ -164,13 +164,19 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 	}
 	// Global shortcuts stay live on the settings tab, including while a text
 	// field has the keyboard, so the palette and tab actions do not go dead
-	// just because the person is editing a setting.
+	// just because the person is editing a setting. Ctrl+Tab and
+	// Ctrl+Shift+Tab are bindings here, not focus traversal.
 	if keyboard, ok := chord(e); ok {
 		for _, kb := range w.settings.Keybindings {
 			if sameChord(kb.Key, keyboard) && w.dispatch(kb.Action, e.Repeat) {
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 		}
+	}
+	// Plain Tab and Shift+Tab are Viva's focus traversal; returning them
+	// unhandled lets the canvas move focus between the page's controls.
+	if e.Key == gfx.KeyTab && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
+		return gfx.EventResult{}
 	}
 	return gfx.EventResult{Handled: true}
 }

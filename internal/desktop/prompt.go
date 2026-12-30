@@ -26,6 +26,7 @@ func (w *Window) openFind() {
 		return
 	}
 	w.dismiss()
+	w.closeExclusive()
 	w.prompt = &prompt{kind: action.Find, session: v.Session}
 }
 
@@ -46,7 +47,7 @@ func (w *Window) update(query string) {
 	p := w.prompt
 	p.query = query
 	if p.kind == action.Find {
-		w.err = p.session.Find(query)
+		w.setError(p.session.Find(query))
 	}
 	w.inv.Invalidate()
 }

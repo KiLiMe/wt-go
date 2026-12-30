@@ -40,7 +40,7 @@ func (w *Window) wake() {
 // claiming the file is broken after it was repaired outside the window.
 func (w *Window) forgetSettingsError() {
 	w.badData = nil
-	w.err = nil
+	w.clearSettingsError()
 }
 
 func (w *Window) reload() {
@@ -48,7 +48,7 @@ func (w *Window) reload() {
 	if err != nil {
 		line := fault.Line(fault.BadSettings, err.Error())
 		log.Printf("wt-go: %s", line)
-		w.err = errors.New(line)
+		w.setSettingsError(errors.New(line))
 		if w.prefs != nil {
 			w.prefs.note = locales.ErrSettings(err.Error())
 		}
@@ -65,23 +65,19 @@ func (w *Window) reload() {
 		w.inv.Invalidate()
 		return
 	}
-	settings, err := parseSettings(data)
-	if err != nil {
-		w.badData = data
-		line := fault.Line(fault.BadSettings, err.Error())
-		log.Printf("wt-go: %s", line)
-		w.err = errors.New(line)
-		if w.prefs != nil {
-			w.prefs.note = locales.ErrSettings(err.Error())
-		}
-		w.inv.Invalidate()
-		return
-	}
 	if w.prefs != nil {
+		// The same invalid content that was already recorded while the window
+		// was clean (or at startup) is still that fact, not a new external
+		// edit: keep badData so the settings page may still overwrite it.
+		if w.badData != nil && bytes.Equal(data, w.badData) {
+			w.inv.Invalidate()
+			return
+		}
 		if w.prefsDirty() {
-			// A draft being edited is never overwritten by the watcher; when
-			// the file changed underneath it, say so visibly and let Save
-			// refuse rather than silently discarding the draft.
+			// A draft being edited is never overwritten by the watcher, and
+			// bytes that turn invalid under a draft are NOT recorded as badData:
+			// Save must refuse them as an external edit. Only a bad file that
+			// was a fact while clean/startup may be overwritten.
 			w.forgetSettingsError()
 			if w.prefs.baseData == nil || !bytes.Equal(data, w.prefs.baseData) {
 				w.prefs.note = locales.SettingsChangedNote()
@@ -91,9 +87,19 @@ func (w *Window) reload() {
 			w.inv.Invalidate()
 			return
 		}
+		settings, perr := parseSettings(data)
+		if perr != nil {
+			w.badData = data
+			line := fault.Line(faultCode(perr), perr.Error())
+			log.Printf("wt-go: %s", line)
+			w.setSettingsError(errors.New(line))
+			w.prefs.note = locales.ErrSettings(perr.Error())
+			w.inv.Invalidate()
+			return
+		}
 		// The watcher also sees the window's own save: the same bytes as the
 		// base are not an external change and must not erase the "Saved" note.
-		hadError := w.badData != nil || w.err != nil
+		hadError := w.badData != nil || w.settingsErr
 		sameAsBase := w.prefs.baseData != nil && bytes.Equal(data, w.prefs.baseData)
 		w.forgetSettingsError()
 		if sameAsBase {
@@ -116,6 +122,15 @@ func (w *Window) reload() {
 		} else {
 			w.syncEditingShape()
 		}
+		w.inv.Invalidate()
+		return
+	}
+	settings, perr := parseSettings(data)
+	if perr != nil {
+		w.badData = data
+		line := fault.Line(faultCode(perr), perr.Error())
+		log.Printf("wt-go: %s", line)
+		w.setSettingsError(errors.New(line))
 		w.inv.Invalidate()
 		return
 	}

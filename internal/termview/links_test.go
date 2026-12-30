@@ -13,6 +13,7 @@ import (
 
 	"wtgo/internal/terminal"
 	"wtgo/internal/terminal/pty"
+	"wtgo/internal/terminal/vt"
 )
 
 func TestLooksLikePath(t *testing.T) {
@@ -42,7 +43,13 @@ func TestLooksLikePath(t *testing.T) {
 	if got := PathWithoutPlace("main.go:12:3"); got != "main.go" {
 		t.Errorf("PathWithoutPlace = %q", got)
 	}
-	if got := PathWithoutPlace("C:\\src\\main.go:12"); got != "C:\\src\\main.go" {
+	if got := PathWithoutPlace("./main.go:12:3:"); got != "./main.go" {
+		t.Errorf("PathWithoutPlace trailing colon = %q", got)
+	}
+	if got := PathWithoutPlace("main.go:"); got != "main.go:" {
+		t.Errorf("PathWithoutPlace bare colon = %q", got)
+	}
+	if got := PathWithoutPlace("C:\\src\\main.go:12:3:"); got != "C:\\src\\main.go" {
 		t.Errorf("PathWithoutPlace drive = %q", got)
 	}
 }
@@ -128,7 +135,12 @@ func waitView(t *testing.T, s *terminal.Session, what string, ok func() bool) {
 
 func startView(t *testing.T, script string) *terminal.Session {
 	t.Helper()
-	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, func() {})
+	return startViewWith(t, script, terminal.Hooks{})
+}
+
+func startViewWith(t *testing.T, script string, hooks terminal.Hooks) *terminal.Session {
+	t.Helper()
+	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, hooks, func() {})
 	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
@@ -196,15 +208,39 @@ func TestCursorPointerTextAndOSC22(t *testing.T) {
 	if got := v3.Cursor(); got != gfx.PointerCursorHand {
 		t.Fatalf("OSC 22 cursor = %v, want hand", got)
 	}
+	// Explicit OSC 22 text (Ghostty shape 8), either named or the empty
+	// reset, must override pointerText=false even though 8 is also the default
+	// shape of a fresh terminal.
+	for _, script := range []string{
+		`printf '\033]22;text\a'; cat`,
+		`printf '\033]22;\a'; cat`,
+	} {
+		vo8 := startView(t, script)
+		waitView(t, vo8, "OSC 22 text", func() bool { return vo8.MouseShapeAsked() })
+		v4 := View{Session: vo8, cellW: 8, cellH: 16, PointerText: false}
+		if got := v4.Cursor(); got != gfx.PointerCursorText {
+			t.Fatalf("explicit OSC 22 text (%q) cursor = %v, want I-beam", script, got)
+		}
+	}
 }
 
 // TestPointerUpForwardedAfterOpeningLink covers both halves of the click: the
 // link opens, and the session still receives the release so a previous
 // selection gesture is not left stuck.
 func TestPointerUpForwardedAfterOpeningLink(t *testing.T) {
-	s := startView(t, `printf 'see https://example.com/a and words\r\n'; cat`)
-	waitView(t, s, "link row", func() bool { return strings.Contains(s.Contents(), "https://example.com/a") })
 	opened := false
+	var presses, releases int
+	s := startViewWith(t, `printf 'see https://example.com/a and words\r\n'; cat`, terminal.Hooks{
+		OnPointer: func(action vt.MouseAction) {
+			switch action {
+			case vt.MousePress:
+				presses++
+			case vt.MouseRelease:
+				releases++
+			}
+		},
+	})
+	waitView(t, s, "link row", func() bool { return strings.Contains(s.Contents(), "https://example.com/a") })
 	v := View{
 		Session: s,
 		Links:   LinkSettings{Open: true, Program: true, URL: true, Path: true, Hover: true},
@@ -221,9 +257,111 @@ func TestPointerUpForwardedAfterOpeningLink(t *testing.T) {
 	if !opened {
 		t.Fatal("link did not open")
 	}
+	if presses != 1 || releases != 1 {
+		t.Fatalf("pointer forwarding: presses=%d releases=%d, want 1/1", presses, releases)
+	}
 	v.Pointer(gfx.PointerEvent{Kind: gfx.PointerMove, X: 20 * 8, Y: y})
+	if releases != 1 {
+		t.Fatalf("move sent %d releases, want still 1", releases)
+	}
 	if got := s.Selection(); got != "" {
 		t.Fatalf("selection after link release = %q, want empty", got)
+	}
+}
+
+func TestPathAtRowCases(t *testing.T) {
+	cases := []struct {
+		row, at, want string
+	}{
+		{`open "my file.txt" now`, "file", "my file.txt"},
+		{`"my file.txt"`, "my", "my file.txt"},
+		{"--out=build/app.js", "app", "build/app.js"},
+		{"--out=build/app.js", "--out", ""},
+		{"hello,foo.go", "foo", "foo.go"},
+		{"hello,foo.go", "hello", ""},
+		{"error: src/main.go:42:5: failed", "main", "src/main.go:42:5"},
+		{"main.go:12:3: undefined: x", "main", "main.go:12:3"},
+		{"./main.go:12:3: undefined: x", "main", "./main.go:12:3"},
+		{`File "/tmp/my project/中文.go":13:2`, "project", "/tmp/my project/中文.go:13:2"},
+		{`open "/tmp/my notes/a.md" now`, "notes", "/tmp/my notes/a.md"},
+		{"已保存新版图标 (assets/branding/terminal-icon.png)，使用新版", "terminal", "assets/branding/terminal-icon.png"},
+		{"已保存 (assets/icon_(copy).png)，继续", "icon", "assets/icon_(copy).png"},
+		{"(../README.md),", "README", "../README.md"},
+		{"Makefile:4", "Make", "Makefile:4"},
+		{"main.go:0", "main", "main.go"},
+		{"src/a.go:12:code", "a.go", "src/a.go:12"},
+		{"PATH=/usr/bin:/sbin", "usr", "/usr/bin"},
+		{"don't open src/a.go, it's broken", "src", "src/a.go"},
+		{"don't open src/a.go, it's broken", "open", ""},
+		{"say \" a/b.go \" twice", "a/b", "a/b.go"},
+		{"meet at 12:30 today", "12", ""},
+		{"and / or", "/", ""},
+		{"version 1.2.3 ok", ".2", ""},
+		{"OpenConsole.exe-amd64", "exe", ""},
+		{`Read D:\dev\carrel\main.go`, "carrel", `D:\dev\carrel\main.go`},
+		{"D:/dev/carrel/main.go:12:3: undefined: x", "main", "D:/dev/carrel/main.go:12:3"},
+	}
+	for _, tc := range cases {
+		text := []rune(tc.row)
+		cols := make([]int, len(text))
+		for i := range cols {
+			cols[i] = i
+		}
+		byteAt := strings.Index(tc.row, tc.at)
+		if byteAt < 0 {
+			t.Fatalf("bad case: %q missing %q", tc.row, tc.at)
+		}
+		target := len([]rune(tc.row[:byteAt]))
+		hit, ok := pathAtRow(text, cols, target)
+		got := ""
+		if ok {
+			got = hit.text
+		}
+		if got != tc.want {
+			t.Errorf("pathAtRow(%q at %q) = %q, want %q", tc.row, tc.at, got, tc.want)
+		}
+	}
+}
+
+func TestURLAtRowTrimsSentencePunctuation(t *testing.T) {
+	for _, tc := range []struct {
+		row, at, want string
+	}{
+		{"see https://example.com: now", "example", "https://example.com"},
+		{"(http://x.org/y),", "x.org", "http://x.org/y"},
+		{"mailto:me@example.com!", "me@", "mailto:me@example.com"},
+		{"https://example.com/a的说明", "example", "https://example.com/a"},
+		{"https://example.com/a，然后", "example", "https://example.com/a"},
+		{"https://example.com/a_(b)?q=1.", "example", "https://example.com/a_(b)?q=1"},
+	} {
+		text := []rune(tc.row)
+		cols := make([]int, len(text))
+		for i := range cols {
+			cols[i] = i
+		}
+		byteAt := strings.Index(tc.row, tc.at)
+		if byteAt < 0 {
+			t.Fatalf("bad case: %q missing %q", tc.row, tc.at)
+		}
+		target := len([]rune(tc.row[:byteAt]))
+		hit, ok := urlAtRow(text, cols, target)
+		got := ""
+		if ok {
+			got = hit.text
+		}
+		if got != tc.want {
+			t.Errorf("urlAtRow(%q at %q) = %q, want %q", tc.row, tc.at, got, tc.want)
+		}
+	}
+	// The trailing colon is trimmed from the URL and is not part of its span.
+	row := "see https://example.com: now"
+	text := []rune(row)
+	cols := make([]int, len(text))
+	for i := range cols {
+		cols[i] = i
+	}
+	if _, ok := urlAtRow(text, cols, strings.LastIndex(row, ":")); ok {
+		t.Fatal("trailing colon was part of the URL span")
 	}
 }
 

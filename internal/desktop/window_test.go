@@ -223,7 +223,17 @@ func TestReloadKeepsLastValidSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.reload()
-	if w.err == nil || w.settings.Font.Size != next.Font.Size+1 {
+	if w.err != nil || w.badData != nil || w.prefs.note != locales.SettingsChangedNote() {
+		t.Fatalf("dirty reload of invalid file: err=%v bad=%q note=%q", w.err, w.badData, w.prefs.note)
+	}
+	if w.settings.Font.Size != next.Font.Size+1 {
 		t.Fatal("invalid settings replaced good settings")
+	}
+	if err = w.save(); err == nil {
+		t.Fatal("dirty draft saved over invalid external edit")
+	}
+	data, _, _ = sys.ReadSettings()
+	if string(data) != "{" {
+		t.Fatalf("invalid external file overwritten: %q", data)
 	}
 }

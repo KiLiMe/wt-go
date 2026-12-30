@@ -92,7 +92,7 @@ func (w *Window) preferences() {
 	if w.settingsTab != nil {
 		for i, tab := range w.tabs.Tabs {
 			if tab == w.settingsTab {
-				w.tabs.Active = i
+				w.activateTab(i)
 				break
 			}
 		}
@@ -112,7 +112,6 @@ func (w *Window) preferences() {
 		editors:  map[string]*textEditor{},
 	}
 	w.prefs = p
-	w.err = nil
 	w.syncTitle()
 	w.inv.Invalidate()
 }
@@ -352,7 +351,7 @@ func (w *Window) save() error {
 	}
 	w.settingsData = data
 	w.badData = nil
-	w.err = nil
+	w.clearSettingsError()
 	w.prefs.base = draft.Clone()
 	w.prefs.baseData = data
 	w.clearSchemeCache()
@@ -374,12 +373,16 @@ func (w *Window) discard() {
 	if data, ok, err := sys.ReadSettings(); err == nil && ok {
 		if parsed, err := parseSettings(data); err == nil {
 			saved, p.base, p.baseData = parsed, parsed.Clone(), data
+			// Adopting an external file on Discard also moves the copy a
+			// later settings tab starts from; otherwise reopening the page
+			// compares against stale bytes and refuses every save.
+			w.settingsData = data
 			w.badData = nil
-			w.err = nil
+			w.clearSettingsError()
 		}
 	} else if err == nil && !ok {
 		w.badData = nil
-		w.err = nil
+		w.clearSettingsError()
 	}
 	w.apply(saved)
 	// The scheme list and swatches are derived from the draft the page held;
@@ -405,7 +408,6 @@ func (w *Window) closeSettingsState() {
 	}
 	w.prefs = nil
 	w.settingsTab = nil
-	w.err = nil
 }
 
 // closePreferences leaves the settings page, restoring the file's settings

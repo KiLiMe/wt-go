@@ -44,7 +44,7 @@ func (w *Window) guardPaste(s *terminal.Session, text string) bool {
 	}
 	w.ask(question{locales.ConfirmPasteTitle(), locales.ConfirmPasteText(n), locales.Paste(), func() {
 		if v := w.active(); v != nil && v.Session == s {
-			w.err = s.Text(text, true)
+			w.setError(s.Text(text, true))
 		}
 	}})
 	return true

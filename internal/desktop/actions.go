@@ -324,26 +324,26 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 	case action.Palette:
 		w.openPalette()
 	case action.TabNew:
-		w.err = w.openTab(w.defaultProfile)
+		w.setError(w.openTab(w.defaultProfile))
 	case action.TabDuplicate:
 		w.duplicateTab(w.tabs.Active)
 	case action.TabClose:
 		w.requestTab(w.tabs.Active)
 	case action.TabNext:
 		if len(w.tabs.Tabs) > 0 {
-			w.tabs.Active = (w.tabs.Active + 1) % len(w.tabs.Tabs)
+			w.activateTab((w.tabs.Active + 1) % len(w.tabs.Tabs))
 		}
 	case action.TabPrev:
 		if len(w.tabs.Tabs) > 0 {
-			w.tabs.Active = (w.tabs.Active + len(w.tabs.Tabs) - 1) % len(w.tabs.Tabs)
+			w.activateTab((w.tabs.Active + len(w.tabs.Tabs) - 1) % len(w.tabs.Tabs))
 		}
 	case action.PaneSplitRight:
-		w.err = w.split(layout.SideBySide)
+		w.setError(w.split(layout.SideBySide))
 	case action.PaneSplitDown:
-		w.err = w.split(layout.Stacked)
+		w.setError(w.split(layout.Stacked))
 	case action.PaneSplitAuto:
 		if tab != nil && !w.isSettingsTab(tab) {
-			w.err = w.split(tab.Auto(w.room))
+			w.setError(w.split(tab.Auto(w.room)))
 		}
 	case action.PaneFocusLeft:
 		if tab != nil && !w.isSettingsTab(tab) {
@@ -386,7 +386,7 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 	default:
 		if i, ok := action.GotoIndex(id); ok {
 			if i < len(w.tabs.Tabs) {
-				w.tabs.Active = i
+				w.activateTab(i)
 			}
 		} else if i, ok := action.ProfileIndex(id); ok {
 			for _, p := range w.profiles {
@@ -394,7 +394,7 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 					continue
 				}
 				if i == 0 {
-					w.err = w.openTab(p)
+					w.setError(w.openTab(p))
 					break
 				}
 				i--
@@ -453,6 +453,13 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 			return gfx.EventResult{}
+		}
+		if p.popup != nil {
+			// A select menu is open: its own keys (Escape, arrows, Enter) go
+			// to preferencesKey; no global shortcut may stack another overlay
+			// above it. Claim the chord so the driver does not fall through
+			// to a terminal that is not focused either.
+			return gfx.EventResult{Handled: true}
 		}
 		// Global bindings stay live while a settings text field has focus:
 		// the native editor only sees chords no action claimed.

@@ -206,7 +206,7 @@ func (w *Window) duplicateTab(i int) {
 	if v := w.views.Get(tab.Focus.ID); v != nil {
 		dir = v.Directory()
 	}
-	w.err = w.openTabIn(p, dir)
+	w.setError(w.openTabIn(p, dir))
 }
 
 // requestCloseOtherTabs closes every tab but keep, asking once when the

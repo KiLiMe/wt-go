@@ -33,9 +33,10 @@ type Session struct {
 	done               chan struct{}
 	workers            sync.WaitGroup
 	cols, rows, cw, ch int
-	ended              bool
+	exited             chan struct{}
 	exitCode           int
 	exitErr            error
+	onPointer          func(vt.MouseAction)
 }
 
 // Hooks are the embedder's answers to what the terminal asks of the desktop:
@@ -45,6 +46,8 @@ type Hooks struct {
 	ClipboardRead  func() (string, error)
 	ClipboardWrite func(string) bool
 	OnTitle        func()
+	// OnPointer, when set, observes each pointer action the session handled.
+	OnPointer func(action vt.MouseAction)
 }
 
 func Start(o pty.Options, invalidate func()) (*Session, error) {
@@ -65,7 +68,7 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	if o.Cols <= 0 || o.Rows <= 0 {
 		o.Cols, o.Rows = 80, 24
 	}
-	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{})}
+	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer}
 	effects := vt.Effects{Size: func() (int, int, int, int) { return s.cols, s.rows, s.cw, s.ch }}
 	if pty.PassesReplies() {
 		effects.WritePTY = func(p []byte) { s.send(p) }
@@ -128,6 +131,15 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	if err != nil {
 		return nil, err
 	}
+	// The exit waiter is deliberately outside s.workers: a program can close
+	// its stdio and keep running, so waiting for it must never hold up Close.
+	s.exited = make(chan struct{})
+	go func() {
+		code, waitErr := s.process.Wait()
+		s.exitCode, s.exitErr = code, waitErr
+		close(s.exited)
+		invalidate()
+	}()
 	s.workers.Go(func() {
 		defer invalidate()
 		defer close(s.output)
@@ -142,14 +154,6 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 				}
 			}
 			if err != nil {
-				// Wait before closing the output so that Ended implies the exit
-				// status is already known to tabName. An explicit Close skips
-				// the wait: it must not block on a program that ignores SIGHUP.
-				select {
-				case <-s.done:
-				default:
-					s.exitCode, s.exitErr = s.process.Wait()
-				}
 				return
 			}
 		}
@@ -177,7 +181,12 @@ func (s *Session) Close() {
 		close(s.done)
 	}
 	if s.process != nil {
-		s.process.Close()
+		// Kill before closing the master so a program that ignores SIGHUP and
+		// closed its stdio cannot outlive the tab or hold the exit waiter open.
+		if !s.Ended() {
+			_ = s.process.Kill()
+		}
+		_ = s.process.Close()
 		s.workers.Wait()
 	}
 	if s.search != nil {
@@ -204,7 +213,7 @@ func (s *Session) send(b []byte) error {
 	if len(b) == 0 {
 		return nil
 	}
-	if s.ended {
+	if s.closed() {
 		return pty.ErrClosed
 	}
 	select {
@@ -242,7 +251,34 @@ func (s *Session) Key(k vt.KeyEvent) error {
 
 func (s *Session) Scroll(rows int) { s.screen.ScrollBy(rows) }
 
-func (s *Session) Ended() bool { return s.ended }
+// closed reports whether the session was closed or its process exited.
+func (s *Session) closed() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+	}
+	select {
+	case <-s.exited:
+		return true
+	default:
+		return false
+	}
+}
+
+// Ended reports whether the program exited, whether or not its stdout closed
+// first. The exit status is published before this becomes true.
+func (s *Session) Ended() bool {
+	if s.exited == nil {
+		return false
+	}
+	select {
+	case <-s.exited:
+		return true
+	default:
+		return false
+	}
+}
 
 func (s *Session) Resize(cols, rows, cw, ch int) error {
 	if s.cols == cols && s.rows == rows && s.cw == cw && s.ch == ch {
@@ -251,7 +287,7 @@ func (s *Session) Resize(cols, rows, cw, ch int) error {
 	if err := s.screen.Resize(cols, rows, cw, ch); err != nil {
 		return err
 	}
-	if err := s.process.Resize(cols, rows, cols*cw, rows*ch); err != nil && !s.ended {
+	if err := s.process.Resize(cols, rows, cols*cw, rows*ch); err != nil && !s.closed() {
 		return err
 	}
 	s.cols, s.rows, s.cw, s.ch = cols, rows, cw, ch
@@ -270,7 +306,6 @@ func (s *Session) Drain() {
 		select {
 		case p, ok := <-s.output:
 			if !ok {
-				s.ended = true
 				break
 			}
 			s.screen.Write(p)
@@ -292,14 +327,21 @@ func (s *Session) Size() (cols, rows int) { return s.cols, s.rows }
 // ExitCode is the process's exit status once it ended, and false while it is
 // still running. The window says how a tab ended without waiting for it.
 func (s *Session) ExitCode() (int, bool) {
-	if !s.ended || s.process == nil {
+	if s.exited == nil {
 		return 0, false
 	}
-	return s.exitCode, s.exitErr == nil
+	select {
+	case <-s.exited:
+		return s.exitCode, s.exitErr == nil
+	default:
+		return 0, false
+	}
 }
-func (s *Session) Pwd() string         { return s.screen.Pwd() }
-func (s *Session) MouseShape() int     { return s.screen.MouseShape() }
-func (s *Session) MouseTracking() bool { return s.screen.MouseTracking() }
+
+func (s *Session) Pwd() string           { return s.screen.Pwd() }
+func (s *Session) MouseShape() int       { return s.screen.MouseShape() }
+func (s *Session) MouseShapeAsked() bool { return s.screen.MouseShapeAsked() }
+func (s *Session) MouseTracking() bool   { return s.screen.MouseTracking() }
 
 // HyperlinkAt returns the OSC 8 URI at a cell of the viewport, or "".
 func (s *Session) HyperlinkAt(col, row int) string {

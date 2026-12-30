@@ -76,7 +76,7 @@ func (w *Window) linkNote(err error) {
 	if w.prefs != nil {
 		w.prefs.note = note
 	}
-	w.err = errors.New(note)
+	w.setError(errors.New(note))
 	w.inv.Invalidate()
 }
 

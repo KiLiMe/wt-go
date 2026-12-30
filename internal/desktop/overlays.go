@@ -12,14 +12,18 @@ var (
 	tabMenuScope = widgetIDs.Feature("desktop.tabmenu")
 )
 
-// closeExclusive drops the modal overlays: only one of them may hold the
-// keyboard, and whatever opens next closes the one before it.
+// closeExclusive drops the modal overlays and the settings page's select
+// menu: only one of them may hold the keyboard, and whatever opens next closes
+// the one before it.
 func (w *Window) closeExclusive() {
 	w.pal = nil
 	w.about = nil
 	w.renaming = nil
 	w.question = nil
 	w.tabMenu = nil
+	if w.prefs != nil {
+		w.prefs.popup = nil
+	}
 }
 
 // hasOverlay reports whether a modal overlay or the profile menu holds the

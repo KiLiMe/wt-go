@@ -60,9 +60,13 @@ type Window struct {
 	room                   layout.Rect
 	focus                  pane.ID
 	err                    error
-	drag                   float32
-	relaunch               func() error
-	appearanceStop         func()
+	// settingsErr marks err as coming from settings.json so only a valid
+	// restore, deletion or save clears it; entering/leaving the settings page
+	// or opening another tab must leave E201 and unrelated E209/E301 visible.
+	settingsErr    bool
+	drag           float32
+	relaunch       func() error
+	appearanceStop func()
 }
 
 // Open opens a window at its default geometry, which is what tests and an
@@ -107,7 +111,7 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 	// A shell that cannot start leaves the window open with an empty state and
 	// the fault on its error strip, as the legacy window did; exiting would
 	// hide a fixable profile behind a window that never appears.
-	w.err = w.openTab(first)
+	w.setError(w.openTab(first))
 	return w, nil
 }
 
@@ -116,9 +120,51 @@ func (w *Window) insertTab(tab *pane.Tab) {
 	if w.settings.NewTabPosition == "first" {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
+		w.focus = 0
 		return
 	}
 	w.tabs.Add(tab)
+	w.focus = 0
+}
+
+// activateTab makes the tab at i the front one and forgets the pane focus
+// remembered for the previous tab, so the next frame asks Viva for focus on
+// the new tab's focused pane. Keeping the old focus would make switching from
+// settings back to a terminal leave no focused text input.
+func (w *Window) activateTab(i int) {
+	if i < 0 || i >= len(w.tabs.Tabs) || i == w.tabs.Active {
+		return
+	}
+	w.tabs.Active = i
+	w.focus = 0
+	w.syncTitle()
+}
+
+// setError records a transient window error. A nil clears the last transient
+// error only: a settings.json fault stays visible until the file is restored,
+// deleted or saved.
+func (w *Window) setError(err error) {
+	if err != nil {
+		w.err = err
+		w.settingsErr = false
+		return
+	}
+	if !w.settingsErr {
+		w.err = nil
+	}
+}
+
+// setSettingsError records an error that came from settings.json.
+func (w *Window) setSettingsError(err error) {
+	w.err = err
+	w.settingsErr = err != nil
+}
+
+func (w *Window) clearSettingsError() {
+	if w.settingsErr {
+		w.err = nil
+		w.settingsErr = false
+	}
 }
 
 func (w *Window) Config() app.Config {
@@ -267,6 +313,7 @@ func (w *Window) closeTab(i int) {
 			v.Session.Close()
 		}
 	}
+	w.focus = 0
 	w.syncTitle()
 }
 

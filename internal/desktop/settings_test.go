@@ -225,7 +225,6 @@ func TestSettingsAppearance(t *testing.T) {
 func TestSettingsGeneralInteraction(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cfg := store.Default()
-	cfg.TabWidth = "compact"
 	cfg.MaxPanes = 3
 	w, s := openTest(t, cfg)
 	if err := s.ClickLabel(locales.Settings()); err != nil {

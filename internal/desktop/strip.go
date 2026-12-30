@@ -59,12 +59,12 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 		count = max(1, int(room/116))
 		start = min(max(0, w.tabs.Active-count/2), n-count)
 		if t.icon(c, controlID(304), x, 10, 26, locales.ScrollTabsLeft(), icons.ArrowLeftSLine) {
-			w.tabs.Active = max(0, w.tabs.Active-1)
+			w.activateTab(max(0, w.tabs.Active-1))
 			c.RequestFrame()
 		}
 		x += 26
 		if t.icon(c, controlID(305), x+room, 10, 26, locales.ScrollTabsRight(), icons.ArrowRightSLine) {
-			w.tabs.Active = min(n-1, w.tabs.Active+1)
+			w.activateTab(min(n-1, w.tabs.Active+1))
 			c.RequestFrame()
 		}
 	}
@@ -98,7 +98,7 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 		}
 		c.HitWithOptions(id, r, name, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
 		if c.Clicked(id) {
-			w.tabs.Active = i
+			w.activateTab(i)
 			c.RequestFrame()
 		}
 		if ev, ok := c.PointerOn(id); ok && ev.Kind == gfx.PointerDown {
@@ -141,12 +141,13 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 		x = base + room + 26
 	}
 	if t.icon(c, gfx.Item(1), x+4, 10, 30, locales.NewTab(), icons.AddLine) {
-		w.err = w.openTab(w.defaultProfile)
+		w.setError(w.openTab(w.defaultProfile))
 		c.RequestFrame()
 	}
 	c.Fill(gfx.Rect{X: x + 36, Y: 15, Width: 1, Height: 16}, t.line)
 	if t.icon(c, controlID(301), x+39, 10, 26, locales.Profiles(), icons.ArrowDownSLine) {
 		w.dismiss()
+		w.closeExclusive()
 		w.menu = true
 		w.menuIndex = 0
 		c.RequestFrame()

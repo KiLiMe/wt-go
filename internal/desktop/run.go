@@ -117,17 +117,16 @@ func loadStartupSettings() (settings store.Settings, data, badData []byte, loadE
 	}
 }
 
-func run(dir string, args []string) error {
-	sys.UseBundledConPTY()
-	if err := sys.HoldChildren(); err != nil {
-		log.Print(err)
-	}
+// openStartupWindow reads the settings, opens the first tab, and opens the
+// settings tab when the file was bad so the defaults can be saved over it.
+// It is separate from run so the startup states can be exercised without the
+// event loop.
+func openStartupWindow(dir string, args []string) (*Window, error) {
 	settings, data, badData, loadErr := loadStartupSettings()
 	window, err := OpenAt(settings, args, dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer window.Close()
 	if data != nil {
 		window.settingsData = data
 	}
@@ -137,12 +136,29 @@ func run(dir string, args []string) error {
 		// The settings page opens on a bad file, as the legacy window did, so
 		// the defaults can be saved over it; the reason stays visible.
 		window.preferences()
+		if window.prefs != nil {
+			window.prefs.note = loadErr.Error()
+		}
 		if startErr != nil {
 			window.err = startErr
+			window.settingsErr = false
 		} else {
-			window.err = loadErr
+			window.setSettingsError(loadErr)
 		}
 	}
+	return window, nil
+}
+
+func run(dir string, args []string) error {
+	sys.UseBundledConPTY()
+	if err := sys.HoldChildren(); err != nil {
+		log.Print(err)
+	}
+	window, err := openStartupWindow(dir, args)
+	if err != nil {
+		return err
+	}
+	defer window.Close()
 	window.watchSettings()
 	window.appearanceStop = app.WatchSystemAppearance(window.inv.Invalidate)
 	return app.RunApplication(func(application *app.Application) error {

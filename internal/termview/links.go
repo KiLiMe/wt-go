@@ -59,14 +59,12 @@ func (v *View) linkAt(col, row int, mods gfx.Modifiers, cols, rows int) linkHit 
 		return linkHit{}
 	}
 	if v.Links.URL {
-		if hit, ok := matchRow(text, colsOf, col, urlExpr, func(string) bool { return true }); ok {
-			hit.kind = "url"
+		if hit, ok := urlAtRow(text, colsOf, col); ok {
 			return hit
 		}
 	}
 	if v.Links.Path {
-		if hit, ok := matchRow(text, colsOf, col, tokenExpr, looksLikePath); ok {
-			hit.kind = "path"
+		if hit, ok := pathAtRow(text, colsOf, col); ok {
 			return hit
 		}
 	}
@@ -114,15 +112,30 @@ func matchRow(runes []rune, cols []int, target int, expr *regexp.Regexp, accept 
 }
 
 // PathWithoutPlace is a printed path with the ":line" or ":line:col" that
-// follows it taken off. The colon after a drive letter is not a place, or a
-// path on C: would lose its drive.
+// follows it taken off, and a compiler's trailing colon after the place
+// (main.go:12:3:). The colon after a drive letter is not a place, or a path on
+// C: would lose its drive, and main.go: without a number is not a place.
 func PathWithoutPlace(path string) string {
+	s := path
 	for {
-		i := strings.LastIndexByte(path, ':')
-		if i <= 1 || !allDigits(path[i+1:]) {
-			return path
+		i := strings.LastIndexByte(s, ':')
+		if i <= 1 {
+			return s
 		}
-		path = path[:i]
+		tail := s[i+1:]
+		if tail == "" {
+			prev := s[:i]
+			j := strings.LastIndexByte(prev, ':')
+			if j > 1 && allDigits(prev[j+1:]) {
+				s = prev
+				continue
+			}
+			return s
+		}
+		if !allDigits(tail) {
+			return s
+		}
+		s = s[:i]
 	}
 }
 
@@ -148,6 +161,9 @@ func looksLikePath(word string) bool {
 	word = PathWithoutPlace(word)
 	if strings.ContainsAny(word, "/\\") {
 		return true
+	}
+	if strings.Contains(word, ",") {
+		return false
 	}
 	dot := strings.LastIndexByte(word, '.')
 	if dot < 0 || dot == len(word)-1 {
@@ -233,12 +249,6 @@ func (v *View) directory() string {
 // where it started. A new tab or split made from this pane starts here.
 func (v *View) Directory() string { return v.directory() }
 
-// mouseShapeDefault is the Ghostty mouse shape a freshly made terminal reports
-// before any program sends OSC 22: I-beam is shape 8, the same as a program
-// asking for text. Treating it as an override would make pointerText=false
-// ineffective, so shape 8 falls back to the pointerText setting.
-const mouseShapeDefault = 8
-
 // Cursor is the pointer shape over the terminal: a link's hand, the shape the
 // program asked for with OSC 22, or the arrow/I-beam the pointer setting names.
 // Mouse reporting owns the pointer until Shift returns it for selection.
@@ -255,8 +265,8 @@ func (v *View) Cursor() gfx.PointerCursor {
 		}
 		return gfx.PointerCursorDefault
 	}
-	if shape := v.Session.MouseShape(); shape != 0 && shape != mouseShapeDefault {
-		return cursorShape(shape)
+	if v.Session.MouseShapeAsked() {
+		return cursorShape(v.Session.MouseShape())
 	}
 	if v.PointerText {
 		return gfx.PointerCursorText

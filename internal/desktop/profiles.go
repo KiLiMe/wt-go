@@ -59,7 +59,7 @@ func (w *Window) activateMenu(index int) {
 	choices := w.choices()
 	switch {
 	case index < len(choices):
-		w.err = w.openTab(choices[index])
+		w.setError(w.openTab(choices[index]))
 	case index == len(choices):
 		w.preferences()
 	default:

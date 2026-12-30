@@ -68,7 +68,7 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	} else {
 		w.focus = 0
 		if button(c, w.chrome(), gfx.Item(2), gfx.Rect{X: size.Width/2 - 80, Y: size.Height/2 - 18, Width: 160, Height: 36}, locales.NewTab(), locales.NewTab()) {
-			w.err = w.openTab(w.defaultProfile)
+			w.setError(w.openTab(w.defaultProfile))
 			c.RequestFrame()
 		}
 	}
@@ -166,7 +166,7 @@ func (w *Window) pasteClipboard(v *termview.View) {
 	if w.guardPaste(v.Session, text) {
 		return
 	}
-	w.err = v.Session.Text(text, true)
+	w.setError(v.Session.Text(text, true))
 }
 
 func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {
