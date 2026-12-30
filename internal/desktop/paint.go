@@ -172,11 +172,17 @@ func (w *Window) copySelection(v *termview.View) {
 }
 
 func (w *Window) pasteClipboard(v *termview.View) {
+	w.pasteCurrentClipboard(v.Session)
+}
+
+// pasteCurrentClipboard reads the clipboard at the moment of the paste, so a
+// menu opened earlier does not paste a stale snapshot.
+func (w *Window) pasteCurrentClipboard(s *terminal.Session) {
 	text, err := app.ClipboardText()
 	if err != nil || text == "" {
 		return
 	}
-	w.pasteText(v.Session, text)
+	w.pasteText(s, text)
 }
 
 func (w *Window) pasteText(s *terminal.Session, text string) {

@@ -62,10 +62,16 @@ type ClipboardRead struct {
 
 // ClipboardReply answers a ClipboardRead: Contents by MIME type, of the
 // types asked for, and Available when the list was asked for. Without
-// contents the read is refused. A deferred read carries Deferred instead.
+// contents or a listed answer the read is refused. A deferred read carries
+// Deferred instead.
 type ClipboardReply struct {
 	Contents  map[string][]byte
 	Available []string
+	// Allowed says the read was answered successfully even when there are no
+	// contents or available types (an empty clipboard), so a list request
+	// becomes a successful empty list rather than a refusal. Without it an
+	// empty reply is indistinguishable from a refusal.
+	Allowed bool
 	// Deferred is the read to answer later, with ClipboardDeferred.
 	Deferred *DeferredClipboardRead
 }
@@ -836,7 +842,7 @@ func makeCallbacks() {
 			for _, m := range out.Available {
 				available = append(available, cStringOf(m, &keep))
 			}
-			if len(contents) > 0 || in.List && len(available) > 0 {
+			if len(contents) > 0 || in.List && len(available) > 0 || out.Allowed {
 				reply.result = 0
 				if len(contents) > 0 {
 					reply.contents, reply.contentsLen = uintptr(unsafe.Pointer(&contents[0])), uintptr(len(contents))

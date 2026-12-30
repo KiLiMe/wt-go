@@ -70,6 +70,7 @@ type View struct {
 	blinkStart   time.Duration
 	blinkFocused bool
 	blinkHidden  bool
+	blinkPending bool
 }
 
 func (v *View) Config(inv *app.Invalidator) app.Config {
@@ -300,7 +301,9 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 				x1 := min(x+width, cols)
 				if n := len(row.spans); n > 0 && row.spans[n-1].x1 == x && row.spans[n-1].c == bg {
 					row.spans[n-1].x1 = x1
-					row.spans[n-1].cursor = row.spans[n-1].cursor && inverse
+					// As main's row cache: a merged run is no longer a lone
+					// inverse cursor and extends into the padding.
+					row.spans[n-1].cursor = false
 				} else {
 					row.spans = append(row.spans, padSpan{x0: x, x1: x1, c: bg, cursor: inverse})
 				}
@@ -389,7 +392,8 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	}
 	showCursor := focused && cur.Visible && cur.InView
 	v.blinkHidden = false
-	if showCursor && cur.Blinking && c.WindowActive() && c.HasClock() {
+	v.blinkPending = false
+	if showCursor && cur.Blinking && c.WindowActive() && c.HasClock() && !v.Session.Ended() {
 		if !v.blinkFocused {
 			v.blinkFocused = true
 			v.blinkStart = c.Now()
@@ -398,6 +402,7 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 		phase := since % (2 * cursorBlinkPeriod)
 		v.blinkHidden = phase >= cursorBlinkPeriod
 		c.RequestFrameIn(cursorBlinkPeriod - phase%cursorBlinkPeriod)
+		v.blinkPending = true
 		showCursor = !v.blinkHidden
 	} else {
 		v.blinkFocused = false

@@ -342,7 +342,7 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command s
 		if ic, ok := icons.Preset(key); ok {
 			// The preset brings its own face and mark colors; DrawIcon's tint
 			// only contributes alpha to layered icons.
-			c.DrawIcon(ic, r, gfx.RGBA(1, 1, 1, 1))
+			c.DrawIcon(ic, r, gfx.RGBA(255, 255, 255, 1))
 			return
 		}
 	}

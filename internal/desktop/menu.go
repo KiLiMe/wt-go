@@ -11,7 +11,6 @@ import (
 // disabled row is drawn muted and skipped by keyboard navigation.
 type menuItem struct {
 	label    string
-	shortcut string
 	run      func()
 	disabled bool
 }
@@ -57,6 +56,9 @@ func nextMenuItem(items []menuItem, from, delta int) int {
 func menuKeyEvent(e gfx.KeyEvent, items []menuItem, selected *int) (run func(), closed bool) {
 	if len(items) == 0 {
 		return nil, true
+	}
+	if e.Repeat {
+		return nil, false
 	}
 	*selected = min(max(*selected, 0), len(items)-1)
 	switch e.Key {
@@ -153,10 +155,6 @@ func (w *Window) drawMenu(c *gfx.Canvas, size gfx.Size, m *popupMenu, items []me
 			ink = t.muted
 		}
 		label := gfx.Rect{X: r.X + 8, Y: r.Y, Width: r.Width - 16, Height: r.Height}
-		if it.shortcut != "" {
-			label.Width -= 72
-			c.Label(it.shortcut, gfx.Rect{X: r.X + r.Width - 76, Y: r.Y, Width: 68, Height: r.Height}, gfx.TextStyle{Size: 12, Color: t.muted})
-		}
 		c.Label(it.label, label, gfx.TextStyle{Size: 13, Color: ink})
 		if !it.disabled && c.Clicked(id) {
 			return i, true

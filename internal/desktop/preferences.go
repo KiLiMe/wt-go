@@ -121,6 +121,9 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{}
 	}
 	if p.popup != nil {
+		if w.modalPress(e) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
 		switch e.Key {
 		case gfx.KeyEscape:
 			p.popup = nil
@@ -141,6 +144,9 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if p.recording != "" {
+		if w.modalPress(e) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
 		switch e.Key {
 		case gfx.KeyEscape:
 			p.recording = ""
@@ -153,6 +159,9 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if e.Key == gfx.KeyEscape {
+		if w.modalPress(e) {
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
 		w.closePreferences()
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
@@ -160,6 +169,7 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 	// keys were consumed by the native editor. Keep Enter from doing anything
 	// else on the page.
 	if e.Key == gfx.KeyEnter {
+		w.modalPress(e)
 		return gfx.EventResult{Handled: true}
 	}
 	// Global shortcuts stay live on the settings tab, including while a text

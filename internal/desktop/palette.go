@@ -219,6 +219,20 @@ func (w *Window) paletteKey(e gfx.KeyEvent) bool {
 	if p == nil || e.Release {
 		return false
 	}
+	// A held key must not step through or activate several palette rows;
+	// text input repeats are handled by the native editor, not here.
+	if e.Repeat {
+		switch e.Key {
+		case gfx.KeyEscape, gfx.KeyEnter, gfx.KeyUp, gfx.KeyDown:
+			return true
+		}
+		if e.Modifiers&gfx.ModifierControl != 0 {
+			switch strings.ToLower(e.Text) {
+			case "n", "p":
+				return true
+			}
+		}
+	}
 	items := w.paletteMatched()
 	switch e.Key {
 	case gfx.KeyEscape:

@@ -11,9 +11,11 @@ import (
 type terminalMenuState struct {
 	popupMenu
 	view *termview.View
-	// clipboard is read when the menu opens so Paste is disabled when there is
-	// nothing to paste, without a native clipboard call on every painted frame.
-	clipboard string
+	// canPaste is the clipboard snapshot taken when the menu opens, so Paste's
+	// disabled state does not need a native clipboard call every painted frame.
+	// Executing Paste reads the clipboard again, seeing changes made while the
+	// menu was open.
+	canPaste bool
 }
 
 // openTerminalMenu opens the terminal's context menu at the pointer. Only one
@@ -28,7 +30,7 @@ func (w *Window) openTerminalMenu(v *termview.View, x, y float32) {
 	m := &terminalMenuState{
 		popupMenu: popupMenu{x: x, y: y, width: 196},
 		view:      v,
-		clipboard: text,
+		canPaste:  text != "",
 	}
 	m.selected = firstMenuItem(w.terminalMenuItems(m))
 	w.termMenu = m
@@ -63,8 +65,8 @@ func (w *Window) terminalMenuItems(m *terminalMenuState) []menuItem {
 		},
 		{
 			label:    locales.Paste(),
-			disabled: m.clipboard == "",
-			run:      func() { w.pasteText(s, m.clipboard) },
+			disabled: !m.canPaste,
+			run:      func() { w.pasteCurrentClipboard(s) },
 		},
 		{
 			label: locales.SelectAll(),
@@ -89,7 +91,7 @@ func (w *Window) terminalMenuItems(m *terminalMenuState) []menuItem {
 
 func (w *Window) terminalMenuKey(e gfx.KeyEvent) {
 	m := w.termMenu
-	if m == nil {
+	if m == nil || e.Repeat {
 		return
 	}
 	items := w.terminalMenuItems(m)

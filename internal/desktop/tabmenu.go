@@ -62,7 +62,7 @@ func nextTabMenuItem(items []tabMenuItem, from, delta int) int {
 // every popup menu.
 func (w *Window) tabMenuKey(e gfx.KeyEvent) {
 	m := w.tabMenu
-	if m == nil {
+	if m == nil || e.Repeat {
 		return
 	}
 	items := w.tabMenuItems(m)

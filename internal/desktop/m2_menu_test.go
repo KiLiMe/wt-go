@@ -412,3 +412,91 @@ func TestTerminalContextMenuFlipsInsideWindow(t *testing.T) {
 		t.Fatalf("menu did not flip left/above pointer (%v,%v): %+v", px, py, n.Bounds)
 	}
 }
+
+// TestTerminalContextMenuShiftRightClick covers Shift+right-click while the
+// program tracks the mouse: the menu policy still opens its menu.
+func TestTerminalContextMenuShiftRightClick(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.RightClick = "menu"
+	cfg.ConfirmClose = store.ConfirmNever
+	w, s := openTest(t, cfg, "/bin/sh", "-c", "printf '\033[?1000h\033[?1006h'; cat")
+	view := w.active()
+	if !pumpUntil(t, s, func() bool { return view.Session.MouseTracking() }) {
+		t.Fatal("mouse reporting not enabled")
+	}
+	b := view.InnerBounds()
+	cw, ch := view.CellSize()
+	if err := s.KeyDown("shift"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RightClick(b.X+cw*2, b.Y+ch/2); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	_ = s.KeyUp("shift")
+	if w.termMenu == nil {
+		t.Fatal("Shift+right-click did not open the terminal menu")
+	}
+	if err := s.Keys("esc"); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	if w.termMenu != nil {
+		t.Fatal("Escape did not close the menu")
+	}
+}
+
+// TestTerminalContextMenuPasteReadsCurrentClipboard covers the menu's paste:
+// the disabled state is the clipboard snapshot at open time, while executing
+// Paste reads the clipboard again.
+func TestTerminalContextMenuPasteReadsCurrentClipboard(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.RightClick = "menu"
+	cfg.ConfirmClose = store.ConfirmNever
+	w, s := openTest(t, cfg, "/bin/sh", "-c", "while IFS= read -r line; do printf 'got=%s\r\n' \"$line\"; done")
+	view := w.active()
+	b := view.InnerBounds()
+	cw, ch := view.CellSize()
+	rightClick := func() {
+		if err := s.RightClick(b.X+cw*2, b.Y+ch/2); err != nil {
+			t.Fatal(err)
+		}
+		s.Frame()
+		if w.termMenu == nil {
+			t.Fatal("menu did not open")
+		}
+	}
+	s.Driver().SetClipboard("")
+	rightClick()
+	if n, ok := menuNode(t, s, locales.Paste()); !ok || !n.Disabled {
+		t.Fatalf("Paste with empty clipboard: %+v ok=%v", n, ok)
+	}
+	// The open-time disabled state does not flip while this menu stays open.
+	s.Driver().SetClipboard("during\n")
+	s.Frame()
+	if n, ok := menuNode(t, s, locales.Paste()); !ok || !n.Disabled {
+		t.Fatalf("Paste disabled state changed while menu open: %+v ok=%v", n, ok)
+	}
+	if err := s.Keys("esc"); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	s.Driver().SetClipboard("old\n")
+	rightClick()
+	s.Driver().SetClipboard("new\n")
+	s.Frame()
+	if n, ok := menuNode(t, s, locales.Paste()); !ok || n.Disabled {
+		t.Fatalf("Paste with clipboard: %+v ok=%v", n, ok)
+	}
+	clickMenuItem(t, w, s, locales.Paste())
+	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "got=new") }) {
+		t.Fatalf("Paste did not use current clipboard: %q", view.Session.Contents())
+	}
+	if strings.Contains(view.Session.Contents(), "got=old") {
+		t.Fatalf("Paste used the stale clipboard: %q", view.Session.Contents())
+	}
+}

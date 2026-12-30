@@ -225,8 +225,14 @@ func sameChord(a, b string) bool {
 }
 
 func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
+	if w.modalSwallow(e) {
+		return gfx.EventResult{Handled: true}
+	}
 	if w.renaming != nil {
 		if !e.Release {
+			if w.modalPress(e) {
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
 			switch e.Key {
 			case gfx.KeyEnter:
 				w.commitRename()
@@ -238,6 +244,9 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.about != nil {
 		if !e.Release {
+			if w.modalPress(e) {
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
 			switch e.Key {
 			case gfx.KeyEnter, gfx.KeyEscape:
 				w.closeAbout()
@@ -247,6 +256,9 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.question != nil {
 		if !e.Release {
+			if w.modalPress(e) {
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
 			switch e.Key {
 			case gfx.KeyEnter:
 				w.answer(true)
@@ -258,24 +270,36 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.pal != nil {
 		if w.paletteKey(e) {
+			if !e.Release {
+				w.noteModalKey(e)
+			}
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 		return gfx.EventResult{}
 	}
 	if w.tabMenu != nil {
 		if !e.Release {
+			if w.modalPress(e) {
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
 			w.tabMenuKey(e)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if w.termMenu != nil {
 		if !e.Release {
+			if w.modalPress(e) {
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
 			w.terminalMenuKey(e)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if w.menu {
 		if !e.Release {
+			if w.modalPress(e) {
+				return gfx.EventResult{Handled: true, Repaint: true}
+			}
 			w.menuKey(e.Key)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
@@ -285,6 +309,12 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.prompt != nil {
 		if !e.Release {
+			switch e.Key {
+			case gfx.KeyEscape, gfx.KeyEnter:
+				if w.modalPress(e) {
+					return gfx.EventResult{Handled: true, Repaint: true}
+				}
+			}
 			w.promptKey(e)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
@@ -419,6 +449,9 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 // global keybindings. Unhandled chords continue to the focused text field or
 // terminal.
 func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
+	if w.modalSwallow(e) {
+		return gfx.EventResult{Handled: true}
+	}
 	if e.Release {
 		return gfx.EventResult{}
 	}
@@ -431,6 +464,10 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 	// first-letter navigation working from the real keyboard and headless.
 	if w.tabMenu != nil || w.termMenu != nil {
 		if e.Text != "" && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
+			w.noteModalKey(e)
+			if e.Repeat {
+				return gfx.EventResult{Handled: true}
+			}
 			if w.termMenu != nil {
 				w.terminalMenuKey(gfx.KeyEvent{Text: e.Text})
 			} else {
@@ -444,6 +481,9 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true}
 	}
 	if w.pal != nil {
+		if e.Repeat {
+			return gfx.EventResult{Handled: true}
+		}
 		if e.Modifiers&gfx.ModifierControl != 0 {
 			switch strings.ToLower(e.Text) {
 			case "n":
@@ -466,6 +506,9 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.showingSettings() {
 		p := w.prefs
+		if e.Repeat && (p.recording != "" || p.popup != nil) {
+			return gfx.EventResult{Handled: true}
+		}
 		if p.recording != "" {
 			if key, ok := chord(e); ok {
 				w.setKeybinding(p.recording, key)

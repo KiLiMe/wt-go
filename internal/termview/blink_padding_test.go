@@ -89,6 +89,9 @@ func TestCursorBlinkAnimation(t *testing.T) {
 	if v.blinkHidden {
 		t.Fatal("cursor hidden in the first blink half")
 	}
+	if !v.blinkPending {
+		t.Fatal("blinking cursor did not schedule the next frame")
+	}
 	if err := win.Advance(cursorBlinkPeriod); err != nil {
 		t.Fatal(err)
 	}
@@ -110,6 +113,9 @@ func TestCursorBlinkAnimation(t *testing.T) {
 	}
 	if v.blinkHidden {
 		t.Fatal("inactive window hid the cursor")
+	}
+	if v.blinkPending {
+		t.Fatal("inactive window still scheduled blink frames")
 	}
 	if err := win.Advance(cursorBlinkPeriod); err != nil {
 		t.Fatal(err)
@@ -239,12 +245,136 @@ func TestCursorBlinkDisabledStaysSteady(t *testing.T) {
 	if err := win.Frame(); err != nil {
 		t.Fatal(err)
 	}
+	if v.blinkPending {
+		t.Fatal("disabled blink scheduled a frame")
+	}
 	for range 3 {
 		if err := win.Advance(cursorBlinkPeriod); err != nil {
 			t.Fatal(err)
 		}
-		if v.blinkHidden {
+		if v.blinkHidden || v.blinkPending {
 			t.Fatal("cursor blinked with cursorBlink disabled")
 		}
 	}
+}
+
+func TestCursorBlinkStopsWhenProcessExits(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "go")
+	script := "printf 'x'; while [ ! -f " + gate + " ]; do sleep 0.01; done; exit 0"
+	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, func() {})
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+		t.Skip(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	s.SetCursor("block", true)
+	v := &View{Session: s, FontSize: 13}
+	var inv app.Invalidator
+	win, err := headless.Open(v.Config(&inv), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { win.Close() })
+	if err := win.Resize(400, 200); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.ClickLabel("Terminal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if !v.blinkPending {
+		t.Fatal("blinking cursor did not schedule a frame before exit")
+	}
+	if err := os.WriteFile(gate, []byte("1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !s.Ended() {
+		if err := win.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("program did not exit; screen %q", s.Contents())
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if err := win.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if v.blinkPending || v.blinkHidden {
+		t.Fatalf("ended session still blinks: pending=%v hidden=%v", v.blinkPending, v.blinkHidden)
+	}
+	for range 3 {
+		if err := win.Advance(cursorBlinkPeriod); err != nil {
+			t.Fatal(err)
+		}
+		if v.blinkPending || v.blinkHidden {
+			t.Fatalf("ended session scheduled a blink frame: pending=%v hidden=%v", v.blinkPending, v.blinkHidden)
+		}
+	}
+	// The exit notice strip is still drawn while the cursor does not blink.
+	img, err := win.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := v.InnerBounds()
+	_, ch := v.CellSize()
+	c := img.RGBAAt(int(b.X+b.Width-4), int(b.Y+b.Height-ch/2))
+	if absInt(int(c.R)-0x32) > 6 || absInt(int(c.G)-0x36) > 6 || absInt(int(c.B)-0x40) > 6 {
+		t.Fatalf("exit strip pixel = %v, want the exit bar color", [3]uint8{c.R, c.G, c.B})
+	}
+}
+
+func TestPaddingMergedInverseSpanExtends(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "go")
+	script := "while [ ! -f " + gate + " ]; do sleep 0.01; done; " +
+		"printf '\\033[48;2;220;222;228m\\033[2K\\033[0m'; " +
+		"printf '\\033[1;1H\\033[7m \\033[0m'; " +
+		"printf '\\033[3;1Hready'; " +
+		"printf '\\033[?25l'; cat"
+	v := &View{FontSize: 13, PaddingX: 12, PaddingY: 10, PaddingColor: "extend", Background: 0x101010}
+	win := openViewSession(t, v, script)
+	if err := os.WriteFile(gate, []byte("1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(v.Session.Contents(), "ready") {
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout, screen %q", v.Session.Contents())
+		}
+		_ = win.Frame()
+		time.Sleep(time.Millisecond)
+	}
+	_ = win.Frame()
+	img, err := win.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := v.InnerBounds()
+	cw, ch := v.CellSize()
+	cell := func(x, y int) [3]uint8 {
+		c := img.RGBAAt(x, y)
+		return [3]uint8{c.R, c.G, c.B}
+	}
+	y0 := int(b.Y + ch/2)
+	grid := cell(int(b.X+cw*2), y0)
+	if !colorNear(grid, [3]uint8{220, 222, 228}) {
+		t.Fatalf("grid row background = %v, want the merged inverse color", grid)
+	}
+	// The inverse cell at column 0 has the same background as its neighbor;
+	// after merging the span is extendable, as main's row cache does.
+	if got := cell(3, y0); !colorNear(got, grid) {
+		t.Fatalf("left padding = %v, want merged span color %v", got, grid)
+	}
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

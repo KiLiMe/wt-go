@@ -43,6 +43,7 @@ type Window struct {
 	questionNo             string
 	questionReject         func()
 	questionClipboard      *terminal.Session
+	modalKeys              map[modalKeyID]struct{}
 	prompt                 *prompt
 	pal                    *paletteState
 	about                  *aboutState

@@ -39,6 +39,9 @@ func (s *Session) readClipboard(req vt.ClipboardRead) (vt.ClipboardReply, vt.Cli
 	if req.CanRemember && !req.Granted {
 		return vt.ClipboardReply{}, vt.ClipboardRefused
 	}
+	if s.clipboardDeny {
+		return vt.ClipboardReply{}, vt.ClipboardAnswered
+	}
 	text := ""
 	if s.clipboardRead != nil {
 		var err error
@@ -57,16 +60,14 @@ func (s *Session) readClipboard(req vt.ClipboardRead) (vt.ClipboardReply, vt.Cli
 	}
 	if !s.askClipboard {
 		contents, available := clipboardReply(req.Mimes, req.List, text)
-		return vt.ClipboardReply{Contents: contents, Available: available}, vt.ClipboardAnswered
+		return vt.ClipboardReply{Contents: contents, Available: available, Allowed: true}, vt.ClipboardAnswered
 	}
 	// A listing of available types carries no data and is served without
-	// asking, as main's terminal does.
+	// asking, as main's terminal does. An empty clipboard is a successful
+	// empty list, not a refusal.
 	if req.List && len(req.Mimes) == 0 {
-		reply := vt.ClipboardReply{}
-		if text != "" {
-			reply.Available = []string{"text/plain"}
-		}
-		return reply, vt.ClipboardAnswered
+		_, available := clipboardReply(req.Mimes, true, text)
+		return vt.ClipboardReply{Available: available, Allowed: true}, vt.ClipboardAnswered
 	}
 	s.clipMu.Lock()
 	if s.clipClosed {
@@ -92,19 +93,24 @@ func (s *Session) readClipboard(req vt.ClipboardRead) (vt.ClipboardReply, vt.Cli
 }
 
 // clipboardReply maps the clipboard text to the MIME types the program asked
-// for. An OSC 52 read names no types but means text/plain.
-func clipboardReply(mimes []string, list bool, text string) (map[string][]byte, []string) {
+// for. An OSC 52 read names no types but means text/plain. The clipboard only
+// has text to offer here, so an empty clipboard has no available types; the
+// caller marks the answer Allowed so a list request is still a successful
+// empty list.
+func clipboardReply(mimes []string, list bool, text string) (contents map[string][]byte, available []string) {
 	asked := mimes
 	if len(asked) == 0 && !list {
 		asked = []string{"text/plain"}
 	}
-	contents := make(map[string][]byte, len(asked))
+	contents = make(map[string][]byte, len(asked))
 	for _, mime := range asked {
 		if mime == "text/plain" || strings.HasPrefix(mime, "text/plain") {
 			contents[mime] = []byte(text)
 		}
 	}
-	available := []string{"text/plain"}
+	if list && text != "" {
+		available = []string{"text/plain"}
+	}
 	return contents, available
 }
 
@@ -150,7 +156,15 @@ func (s *Session) AnswerClipboard(allow bool) bool {
 		s.screen.AnswerClipboard(r.deferred, false, nil, nil)
 		return true
 	}
-	contents, available := clipboardReply(r.prompt.Mimes, r.prompt.List, r.prompt.Text)
+	// The prompt previewed the clipboard when the program asked, but the
+	// answer uses what the clipboard holds now, as main's finishRead does.
+	text := ""
+	if s.clipboardRead != nil {
+		if current, err := s.clipboardRead(); err == nil {
+			text = current
+		}
+	}
+	contents, available := clipboardReply(r.prompt.Mimes, r.prompt.List, text)
 	s.screen.AnswerClipboard(r.deferred, true, contents, available)
 	return true
 }

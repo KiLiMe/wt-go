@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -12,7 +13,9 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
+	"wtgo/internal/profile"
 	"wtgo/internal/store"
+	"wtgo/internal/terminal"
 	"wtgo/locales"
 )
 
@@ -221,5 +224,119 @@ func TestClipboardReadAskCleansOnProgramExit(t *testing.T) {
 	}
 	if w.question != nil || view.Session.PendingClipboardCount() != 0 {
 		t.Fatalf("exit left question=%v pending=%d", w.question != nil, view.Session.PendingClipboardCount())
+	}
+}
+
+func TestClipboardReadAskAnswerUsesCurrentClipboard(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	query := "\033]52;c;?\033\\"
+	world := "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte("world")) + "\x1b\\"
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.ClipboardRead = "ask"
+	cfg.ConfirmClose = store.ConfirmNever
+	script, file := clipboardScript(t, query, len(world))
+	w, s := openTest(t, cfg, "/bin/sh", script)
+	s.Driver().SetClipboard("hello")
+	view := w.active()
+	if !pumpUntil(t, s, func() bool { return w.question != nil }) {
+		t.Fatalf("no clipboard prompt; screen %q", view.Session.Contents())
+	}
+	if !strings.Contains(w.question.body, "hello") {
+		t.Fatalf("prompt preview = %q, want request-time hello", w.question.body)
+	}
+	s.Driver().SetClipboard("world")
+	// The preview stays the request-time snapshot, but Allow answers with
+	// what the clipboard holds when the user answers.
+	if !strings.Contains(w.question.body, "hello") {
+		t.Fatalf("preview changed while open: %q", w.question.body)
+	}
+	n, ok := findNode(s, locales.Allow(), gfx.RoleButton, 0)
+	if !ok {
+		t.Fatal("Allow button not found")
+	}
+	clickNode(t, s, n)
+	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "DONE") }) {
+		t.Fatalf("script did not finish: %q", view.Session.Contents())
+	}
+	waitReplyFile(t, file, world)
+}
+
+func TestClipboardPreview(t *testing.T) {
+	long := strings.Repeat("x", 250)
+	for _, tc := range []struct {
+		name   string
+		prompt terminal.ClipboardPrompt
+		want   string
+	}{
+		{"long", terminal.ClipboardPrompt{Text: long}, strings.Repeat("x", 200) + "…"},
+		{"one line", terminal.ClipboardPrompt{Text: "a\nb\tc\r"}, "a b c "},
+		{"mimes", terminal.ClipboardPrompt{Mimes: []string{"text/plain", "image/png"}}, "text/plain image/png"},
+		{"empty", terminal.ClipboardPrompt{}, locales.ClipboardReadEmpty()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := clipboardPreview(tc.prompt)
+			if got != tc.want {
+				t.Fatalf("clipboardPreview = %q, want %q", got, tc.want)
+			}
+			if tc.name == "long" && len([]rune(got)) != 201 {
+				t.Fatalf("long preview is %d runes, want 201", len([]rune(got)))
+			}
+		})
+	}
+}
+
+func TestClipboardReadAskBackgroundTabWaitsAndWindowCloseCleans(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.ClipboardRead = "ask"
+	cfg.ConfirmClose = store.ConfirmNever
+	w, s := openTest(t, cfg)
+	dir := t.TempDir()
+	gate := filepath.Join(dir, "go")
+	reply := filepath.Join(dir, "reply")
+	script := filepath.Join(dir, "bg.sh")
+	query := "\033]52;c;?\033\\"
+	body := "#!/bin/sh\n" +
+		"while [ ! -f " + shellQuotePath(gate) + " ]; do sleep 0.01; done\n" +
+		"stty raw -echo 2>/dev/null || true\n" +
+		"printf " + shellQuotePath(query) + "\n" +
+		"printf 'STILL\\r\\n'\n" +
+		"dd bs=1 count=17 of=" + shellQuotePath(reply) + " 2>/dev/null\n" +
+		"printf 'DONE\\r\\n'\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.openTabIn(profile.Profile{ID: "bg", Name: "BG", Command: "/bin/sh", Args: []string{script}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	bgTab := w.tabs.Tabs[w.tabs.Active]
+	viewBG := w.views.Get(bgTab.Focus.ID)
+	if viewBG == nil {
+		t.Fatal("background tab has no view")
+	}
+	w.activateTab(0)
+	s.Frame()
+	if err := os.WriteFile(gate, []byte("1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !pumpUntil(t, s, func() bool { return viewBG.Session.PendingClipboardCount() == 1 }) {
+		t.Fatalf("background tab pending = %d, screen %q", viewBG.Session.PendingClipboardCount(), viewBG.Session.Contents())
+	}
+	if w.question != nil {
+		t.Fatal("background tab opened a prompt while another tab was active")
+	}
+	w.activateTab(1)
+	if !pumpUntil(t, s, func() bool { return w.question != nil && w.questionClipboard == viewBG.Session }) {
+		t.Fatal("switching to the tab with a pending read did not open its prompt")
+	}
+	w.Close()
+	if w.question != nil {
+		t.Fatal("window close left a clipboard prompt")
+	}
+	if n := viewBG.Session.PendingClipboardCount(); n != 0 {
+		t.Fatalf("window close left %d pending read(s)", n)
 	}
 }

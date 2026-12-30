@@ -22,6 +22,11 @@ func shellQuote(s string) string {
 // bytes of the terminal's reply into a file and prints DONE.
 func startClipboardScript(t *testing.T, out string, bytes int, hooks Hooks) (*Session, string) {
 	t.Helper()
+	return startClipboardScriptOpt(t, out, bytes, hooks, false)
+}
+
+func startClipboardScriptOpt(t *testing.T, out string, bytes int, hooks Hooks, linger bool) (*Session, string) {
+	t.Helper()
 	dir := t.TempDir()
 	reply := filepath.Join(dir, "reply")
 	script := filepath.Join(dir, "script.sh")
@@ -31,6 +36,9 @@ func startClipboardScript(t *testing.T, out string, bytes int, hooks Hooks) (*Se
 		"printf 'READY\\r\\n'\n" +
 		"dd bs=1 count=" + strconv.Itoa(bytes) + " of=" + shellQuote(reply) + " 2>/dev/null\n" +
 		"printf 'DONE\\r\\n'\n"
+	if linger {
+		body += "sleep 1\n"
+	}
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -194,8 +202,11 @@ func TestSessionSelectAllAndClearScreen(t *testing.T) {
 	defer s.Close()
 	waitContent(t, s, "last-line")
 	text := s.SelectAll()
-	if !strings.Contains(text, "first-line") || !strings.Contains(text, "last-line") {
+	if !strings.Contains(text, "first-line") || !strings.Contains(text, "20") || !strings.Contains(text, "last-line") {
 		t.Fatalf("SelectAll missed scrollback: %q", text)
+	}
+	if s.screen.ScrollbackRows() == 0 {
+		t.Fatal("test output produced no scrollback rows")
 	}
 	if s.AltScreen() {
 		t.Fatal("main screen reported as alternate")
@@ -205,6 +216,12 @@ func TestSessionSelectAllAndClearScreen(t *testing.T) {
 	}
 	if got := s.Contents(); strings.Contains(got, "first-line") || strings.Contains(got, "last-line") {
 		t.Fatalf("ClearScreen left old output: %q", got)
+	}
+	if got := s.SelectAll(); strings.Contains(got, "first-line") || strings.Contains(got, "20") || strings.Contains(got, "last-line") {
+		t.Fatalf("ClearScreen left scrollback in SelectAll: %q", got)
+	}
+	if rows := s.screen.ScrollbackRows(); rows != 0 {
+		t.Fatalf("ClearScreen left %d scrollback rows", rows)
 	}
 	// The alternate screen belongs to a full-screen program and is left alone.
 	s.screen.Write([]byte("\x1b[?1049h\x1b[2J"))
