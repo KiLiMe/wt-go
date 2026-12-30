@@ -91,7 +91,7 @@ func (w *Window) terminalMenuItems(m *terminalMenuState) []menuItem {
 
 func (w *Window) terminalMenuKey(e gfx.KeyEvent) {
 	m := w.termMenu
-	if m == nil || e.Repeat {
+	if m == nil {
 		return
 	}
 	items := w.terminalMenuItems(m)
@@ -116,7 +116,7 @@ func (w *Window) drawTerminalMenu(c *gfx.Canvas, size gfx.Size) {
 	}
 	items := w.terminalMenuItems(m)
 	if len(items) == 0 {
-		w.termMenu = nil
+		w.closeTerminalMenu()
 		return
 	}
 	chosen, closed := w.drawMenu(c, size, &m.popupMenu, items, termMenuScope, stripHeight+2, true)

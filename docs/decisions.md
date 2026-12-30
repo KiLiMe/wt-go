@@ -96,7 +96,7 @@
 | ADR-88 | 字体普查固定字号，外观页菜单先用自报等宽预填 | 有效 |
 | ADR-89 | 开发者剖析走 `WTGO_PPROF` 的本机 pprof，不扩 MCP | 有效 |
 | ADR-90 | 窗口化时标签栏比最大化高 8 DIP，tab 底对齐：复刻 Windows Terminal 的 40/32 | 有效 |
-| ADR-91 | 模态浮层激活忽略 `e.Repeat`，窗口记录被模态消费的按键并在 release 前吞掉其 repeat/release | 有效 |
+| ADR-91 | 模态浮层仅激活键（Enter/Esc/首字母）忽略 `e.Repeat`，方向键导航 repeat 保留；`modalOwner` 记录当前模态/native 文本上下文消费的键，上下文关闭/切换时转入 `swallowModalKeys`，其 repeat/release 被吞到 release 或下一次 fresh 非 repeat 按下（覆盖按钮/背景关闭、设置/查找/调色板/重命名文本输入） | 有效 |
 | ADR-92 | 剪贴板 `ask` 预览取请求时文本、允许时重读当前剪贴板；Kitty list-only 空剪贴板返回空成功列表；队列上限 16 | 有效 |
 | ADR-93 | 终端菜单不硬编码快捷键列；Paste 禁用态取打开时快照、执行时重读剪贴板 | 有效 |
 | ADR-94 | `paddingColor` 相邻同色反色格合并后按主版规则可延伸（`cursor=false`） | 有效 |

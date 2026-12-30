@@ -225,14 +225,15 @@ func sameChord(a, b string) bool {
 }
 
 func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
+	w.syncModalContext()
 	if w.modalSwallow(e) {
 		return gfx.EventResult{Handled: true}
 	}
+	if e.Release || w.modalConsumesAllKeys() {
+		w.recordModalKeyEvent(e)
+	}
 	if w.renaming != nil {
-		if !e.Release {
-			if w.modalPress(e) {
-				return gfx.EventResult{Handled: true, Repaint: true}
-			}
+		if !e.Release && !e.Repeat {
 			switch e.Key {
 			case gfx.KeyEnter:
 				w.commitRename()
@@ -243,10 +244,7 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if w.about != nil {
-		if !e.Release {
-			if w.modalPress(e) {
-				return gfx.EventResult{Handled: true, Repaint: true}
-			}
+		if !e.Release && !e.Repeat {
 			switch e.Key {
 			case gfx.KeyEnter, gfx.KeyEscape:
 				w.closeAbout()
@@ -255,10 +253,7 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if w.question != nil {
-		if !e.Release {
-			if w.modalPress(e) {
-				return gfx.EventResult{Handled: true, Repaint: true}
-			}
+		if !e.Release && !e.Repeat {
 			switch e.Key {
 			case gfx.KeyEnter:
 				w.answer(true)
@@ -270,37 +265,32 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.pal != nil {
 		if w.paletteKey(e) {
-			if !e.Release {
-				w.noteModalKey(e)
-			}
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 		return gfx.EventResult{}
 	}
 	if w.tabMenu != nil {
 		if !e.Release {
-			if w.modalPress(e) {
-				return gfx.EventResult{Handled: true, Repaint: true}
-			}
 			w.tabMenuKey(e)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if w.termMenu != nil {
 		if !e.Release {
-			if w.modalPress(e) {
-				return gfx.EventResult{Handled: true, Repaint: true}
-			}
 			w.terminalMenuKey(e)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if w.menu {
 		if !e.Release {
-			if w.modalPress(e) {
-				return gfx.EventResult{Handled: true, Repaint: true}
+			switch {
+			case !e.Repeat:
+				w.menuKey(e.Key)
+			case e.Key == gfx.KeyUp || e.Key == gfx.KeyDown:
+				// Direction repeats keep moving through the menu; activation
+				// keys (Enter/Escape/Tab) ignore repeats.
+				w.menuKey(e.Key)
 			}
-			w.menuKey(e.Key)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
@@ -309,11 +299,8 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.prompt != nil {
 		if !e.Release {
-			switch e.Key {
-			case gfx.KeyEscape, gfx.KeyEnter:
-				if w.modalPress(e) {
-					return gfx.EventResult{Handled: true, Repaint: true}
-				}
+			if e.Repeat && (e.Key == gfx.KeyEscape || e.Key == gfx.KeyEnter) {
+				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 			w.promptKey(e)
 		}
@@ -449,8 +436,12 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 // global keybindings. Unhandled chords continue to the focused text field or
 // terminal.
 func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
+	w.syncModalContext()
 	if w.modalSwallow(e) {
 		return gfx.EventResult{Handled: true}
+	}
+	if e.Release || w.modalConsumesAllKeys() {
+		w.recordModalKeyEvent(e)
 	}
 	if e.Release {
 		return gfx.EventResult{}
@@ -464,7 +455,6 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 	// first-letter navigation working from the real keyboard and headless.
 	if w.tabMenu != nil || w.termMenu != nil {
 		if e.Text != "" && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
-			w.noteModalKey(e)
 			if e.Repeat {
 				return gfx.EventResult{Handled: true}
 			}
@@ -481,9 +471,9 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true}
 	}
 	if w.pal != nil {
-		if e.Repeat {
-			return gfx.EventResult{Handled: true}
-		}
+		// Ctrl+N/P keep stepping through results, repeats included. Printable
+		// repeats are left unhandled so the native editor receives them (and
+		// WM_CHAR on Windows is not swallowed).
 		if e.Modifiers&gfx.ModifierControl != 0 {
 			switch strings.ToLower(e.Text) {
 			case "n":
@@ -506,10 +496,10 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 	}
 	if w.showingSettings() {
 		p := w.prefs
-		if e.Repeat && (p.recording != "" || p.popup != nil) {
-			return gfx.EventResult{Handled: true}
-		}
 		if p.recording != "" {
+			if e.Repeat {
+				return gfx.EventResult{Handled: true}
+			}
 			if key, ok := chord(e); ok {
 				w.setKeybinding(p.recording, key)
 				p.recording = ""

@@ -423,6 +423,7 @@ func (w *Window) closePreferences() {
 		}
 	}
 	w.closeSettingsState()
+	w.focus = 0
 	w.inv.Invalidate()
 }
 

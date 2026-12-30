@@ -43,7 +43,11 @@ type Window struct {
 	questionNo             string
 	questionReject         func()
 	questionClipboard      *terminal.Session
-	modalKeys              map[modalKeyID]struct{}
+	questionSerial         uint64
+	menuSerial             uint64
+	modalOwner             modalToken
+	activeModalKeys        map[modalKeyID]struct{}
+	swallowModalKeys       map[modalKeyID]struct{}
 	prompt                 *prompt
 	pal                    *paletteState
 	about                  *aboutState
@@ -397,7 +401,43 @@ func (w *Window) active() *termview.View {
 	return nil
 }
 
+// text resolves the focused text provider and wraps its event handler so any
+// printable character a modal or native text field consumes is recorded for
+// the held-key swallow set. The wrapper is the single entry for every native
+// text path (settings, palette, find, rename and the terminal).
 func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
+	w.syncModalContext()
+	input := w.rawText(ctx)
+	if input == nil {
+		return nil
+	}
+	inner := input.OnEvent
+	if inner == nil && input.Editor != nil {
+		// A provider that hands us its editor directly still goes through the
+		// recording wrapper; the wrapper owns the native event now.
+		editor := input.Editor
+		input.Editor = nil
+		input.State = app.TextStateOf(editor)
+		inner = func(e app.TextEvent) (app.TextState, error) {
+			e.Apply(editor)
+			w.inv.Invalidate()
+			return app.TextStateOf(editor), nil
+		}
+	}
+	if inner == nil {
+		return input
+	}
+	input.OnEvent = func(e app.TextEvent) (app.TextState, error) {
+		w.syncModalContext()
+		if e.Kind == app.TextInsert && w.hasModalContext() {
+			w.noteModalText(e.Text)
+		}
+		return inner(e)
+	}
+	return input
+}
+
+func (w *Window) rawText(ctx app.TextInputContext) *app.TextInput {
 	if w.about != nil || w.renaming != nil || w.question != nil {
 		if w.renaming != nil {
 			return w.renameText()

@@ -1,13 +1,15 @@
 package desktop
 
 import (
+	"reflect"
 	"strings"
 
 	"github.com/vivaui/viva/gfx"
 )
 
 // modalKeyID names a key a modal consumed: a named key, or a printable
-// character when the key is KeyUnknown (which is how shortcut chords arrive).
+// character when the key is KeyUnknown (which is how shortcut chords and text
+// input arrive).
 type modalKeyID struct {
 	key  gfx.Key
 	text string
@@ -24,55 +26,161 @@ func modalKeyOf(e gfx.KeyEvent) (modalKeyID, bool) {
 	return modalKeyID{text: text}, true
 }
 
-// noteModalKey remembers a key whose press or repeat was consumed by a modal
-// overlay or popup menu. Its repeats and release are then swallowed until the
-// key is released, so a held Enter that closes one overlay cannot leak into
-// the terminal or activate the next prompt.
-func (w *Window) noteModalKey(e gfx.KeyEvent) {
+// modalToken names the overlay or native text context that currently owns the
+// keyboard. Any change (an overlay opening or closing, a question replaced by
+// the next one, settings leaving or opening its popup) moves the keys the old
+// context consumed into the swallow set.
+type modalToken struct {
+	renaming, about, question, pal, tabMenu, termMenu, prompt uintptr
+	settings                                                  bool
+	prefs, popup                                              uintptr
+	recording                                                 string
+	menu                                                      bool
+	menuSerial, questionSerial                                uint64
+}
+
+func pointerOf(v any) uintptr {
+	if v == nil {
+		return 0
+	}
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Ptr || rv.IsNil() {
+		return 0
+	}
+	return rv.Pointer()
+}
+
+func (w *Window) modalTokenNow() modalToken {
+	t := modalToken{
+		renaming:       pointerOf(w.renaming),
+		about:          pointerOf(w.about),
+		question:       pointerOf(w.question),
+		pal:            pointerOf(w.pal),
+		tabMenu:        pointerOf(w.tabMenu),
+		termMenu:       pointerOf(w.termMenu),
+		prompt:         pointerOf(w.prompt),
+		menu:           w.menu,
+		menuSerial:     w.menuSerial,
+		questionSerial: w.questionSerial,
+	}
+	if w.showingSettings() {
+		t.settings = true
+		t.prefs = pointerOf(w.prefs)
+		if w.prefs != nil {
+			t.popup = pointerOf(w.prefs.popup)
+			t.recording = w.prefs.recording
+		}
+	}
+	return t
+}
+
+// syncModalContext notices a keyboard-owner change and turns every key the old
+// owner consumed into a key whose repeats/release must be swallowed. This is
+// called from every keyboard and text dispatch entry, and from paint so a
+// mouse click that closes an overlay settles the change before the next key.
+func (w *Window) syncModalContext() {
+	t := w.modalTokenNow()
+	if t == w.modalOwner {
+		return
+	}
+	if len(w.activeModalKeys) > 0 {
+		if w.swallowModalKeys == nil {
+			w.swallowModalKeys = make(map[modalKeyID]struct{})
+		}
+		if len(w.swallowModalKeys)+len(w.activeModalKeys) > 4096 {
+			clear(w.swallowModalKeys)
+		}
+		for id := range w.activeModalKeys {
+			w.swallowModalKeys[id] = struct{}{}
+		}
+		clear(w.activeModalKeys)
+	}
+	w.modalOwner = t
+}
+
+func (w *Window) hasModalContext() bool { return w.modalOwner != (modalToken{}) }
+
+// modalConsumesAllKeys reports a context that owns every key it sees. The
+// settings page without a popup or recording is narrower: it consumes named
+// keys through preferencesKey and printable text through the native editor,
+// while global shortcuts stay live and must not be marked as consumed.
+func (w *Window) modalConsumesAllKeys() bool {
+	if w.renaming != nil || w.about != nil || w.question != nil || w.pal != nil ||
+		w.tabMenu != nil || w.termMenu != nil || w.menu || w.prompt != nil {
+		return true
+	}
+	return w.showingSettings() && w.prefs != nil && (w.prefs.popup != nil || w.prefs.recording != "")
+}
+
+func (w *Window) addActiveKey(id modalKeyID) {
+	if w.activeModalKeys == nil {
+		w.activeModalKeys = make(map[modalKeyID]struct{})
+	}
+	// A long typing session is not a held key; keeping the table bounded is
+	// enough because only the most recently held key can still repeat.
+	if len(w.activeModalKeys) >= 1024 {
+		clear(w.activeModalKeys)
+	}
+	w.activeModalKeys[id] = struct{}{}
+}
+
+// noteModalText records printable characters inserted through a native text
+// editor while an overlay or the settings page owns the keyboard. The editor
+// still handles repeats while that context stays open; once it closes these
+// characters join the swallow set for held repeats.
+func (w *Window) noteModalText(text string) {
+	if !w.hasModalContext() {
+		return
+	}
+	for _, r := range text {
+		if r < 0x20 || r == 0x7f {
+			continue
+		}
+		w.addActiveKey(modalKeyID{text: strings.ToLower(string(r))})
+	}
+}
+
+// recordModalKeyEvent records a key consumed while a modal context owns the
+// keyboard. Releases forget the key: a key already let go while the overlay
+// was open must not be held against a later overlay.
+func (w *Window) recordModalKeyEvent(e gfx.KeyEvent) {
+	if !w.hasModalContext() {
+		return
+	}
 	id, ok := modalKeyOf(e)
 	if !ok {
 		return
 	}
-	if w.modalKeys == nil {
-		w.modalKeys = make(map[modalKeyID]struct{})
+	if e.Release {
+		delete(w.activeModalKeys, id)
+		return
 	}
-	w.modalKeys[id] = struct{}{}
+	w.addActiveKey(id)
 }
 
-// modalSwallow reports whether e belongs to a key a modal consumed and must be
-// ignored: repeats stay swallowed until release, and the release itself is
-// swallowed and forgotten. A fresh non-repeat press clears any stale entry, as
-// when a release never reached the window (a terminal that did not ask for key
-// releases).
+// modalSwallow reports whether e belongs to a key a closed modal consumed and
+// must be ignored: repeats stay swallowed until release, and the release
+// itself is swallowed and forgotten. A fresh non-repeat press clears any stale
+// entry, as when a release never reached the window (a terminal that did not
+// ask for key releases).
 func (w *Window) modalSwallow(e gfx.KeyEvent) bool {
-	if len(w.modalKeys) == 0 {
+	if len(w.swallowModalKeys) == 0 {
 		return false
 	}
 	id, ok := modalKeyOf(e)
 	if !ok {
 		return false
 	}
-	if _, held := w.modalKeys[id]; !held {
+	if _, held := w.swallowModalKeys[id]; !held {
 		return false
 	}
 	if e.Release {
-		delete(w.modalKeys, id)
+		delete(w.swallowModalKeys, id)
 		return true
 	}
 	if e.Repeat {
 		return true
 	}
-	delete(w.modalKeys, id)
+	delete(w.swallowModalKeys, id)
 	return false
-}
-
-// modalPress records a key a modal is handling and reports whether the event
-// is a repeat that the modal activation must ignore. Releases are not
-// remembered; modalSwallow already handles the release of a remembered key.
-func (w *Window) modalPress(e gfx.KeyEvent) bool {
-	if e.Release {
-		return false
-	}
-	w.noteModalKey(e)
-	return e.Repeat
 }

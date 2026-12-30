@@ -17,6 +17,7 @@ var (
 // menu: only one of them may hold the keyboard, and whatever opens next closes
 // the one before it.
 func (w *Window) closeExclusive() {
+	w.focus = 0
 	w.pal = nil
 	w.about = nil
 	w.renaming = nil

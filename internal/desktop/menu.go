@@ -57,24 +57,36 @@ func menuKeyEvent(e gfx.KeyEvent, items []menuItem, selected *int) (run func(), 
 	if len(items) == 0 {
 		return nil, true
 	}
-	if e.Repeat {
-		return nil, false
-	}
 	*selected = min(max(*selected, 0), len(items)-1)
 	switch e.Key {
 	case gfx.KeyEscape:
+		if e.Repeat {
+			return nil, false
+		}
 		return nil, true
 	case gfx.KeyUp:
+		// Direction repeats keep moving through the menu.
 		*selected = nextMenuItem(items, *selected, -1)
-	case gfx.KeyDown, gfx.KeyTab:
+	case gfx.KeyDown:
+		*selected = nextMenuItem(items, *selected, 1)
+	case gfx.KeyTab:
+		if e.Repeat {
+			return nil, false
+		}
 		*selected = nextMenuItem(items, *selected, 1)
 	case gfx.KeyEnter:
+		if e.Repeat {
+			return nil, false
+		}
 		it := items[*selected]
 		if it.label != "" && !it.disabled {
 			return it.run, true
 		}
 		return nil, true
 	default:
+		if e.Repeat {
+			return nil, false
+		}
 		text := strings.ToLower(e.Text)
 		if len([]rune(text)) != 1 {
 			return nil, false

@@ -121,13 +121,15 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{}
 	}
 	if p.popup != nil {
-		if w.modalPress(e) {
-			return gfx.EventResult{Handled: true, Repaint: true}
-		}
+		w.recordModalKeyEvent(e)
 		switch e.Key {
 		case gfx.KeyEscape:
-			p.popup = nil
+			if !e.Repeat {
+				p.popup = nil
+				w.focus = 0
+			}
 		case gfx.KeyUp:
+			// Direction repeats keep moving through the options.
 			if p.popup.selected > 0 {
 				p.popup.selected--
 			}
@@ -138,13 +140,17 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 			}
 			w.scrollPopup()
 		case gfx.KeyEnter:
-			w.pickPopup(p.popup.options[min(p.popup.selected, len(p.popup.options)-1)].value)
-			p.popup = nil
+			if !e.Repeat {
+				w.pickPopup(p.popup.options[min(p.popup.selected, len(p.popup.options)-1)].value)
+				p.popup = nil
+				w.focus = 0
+			}
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if p.recording != "" {
-		if w.modalPress(e) {
+		w.recordModalKeyEvent(e)
+		if e.Repeat {
 			return gfx.EventResult{Handled: true, Repaint: true}
 		}
 		switch e.Key {
@@ -159,17 +165,17 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	if e.Key == gfx.KeyEscape {
-		if w.modalPress(e) {
-			return gfx.EventResult{Handled: true, Repaint: true}
+		w.recordModalKeyEvent(e)
+		if !e.Repeat {
+			w.closePreferences()
 		}
-		w.closePreferences()
 		return gfx.EventResult{Handled: true, Repaint: true}
 	}
 	// While a text field is focused only Escape and Enter arrive here; other
 	// keys were consumed by the native editor. Keep Enter from doing anything
 	// else on the page.
 	if e.Key == gfx.KeyEnter {
-		w.modalPress(e)
+		w.recordModalKeyEvent(e)
 		return gfx.EventResult{Handled: true}
 	}
 	// Global shortcuts stay live on the settings tab, including while a text
@@ -188,6 +194,7 @@ func (w *Window) preferencesKey(e gfx.KeyEvent) gfx.EventResult {
 	if e.Key == gfx.KeyTab && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
 		return gfx.EventResult{}
 	}
+	w.recordModalKeyEvent(e)
 	return gfx.EventResult{Handled: true}
 }
 

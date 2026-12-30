@@ -83,6 +83,7 @@ func frameworkVersion() string {
 
 func (w *Window) closeAbout() {
 	w.about = nil
+	w.focus = 0
 	w.inv.Invalidate()
 }
 

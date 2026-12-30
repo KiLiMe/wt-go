@@ -42,6 +42,7 @@ func button(c *gfx.Canvas, t chrome, id gfx.ID, b gfx.Rect, label, glyph string)
 }
 
 func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
+	w.syncModalContext()
 	w.syncTitle()
 	if t := w.settings.Theme; t == "" || t == "system" {
 		// Follow the desktop's light or dark look while the appearance changes

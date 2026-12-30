@@ -44,12 +44,14 @@ func (w *Window) commitRename() {
 		w.tabs.Tabs[r.tab].Name = strings.TrimSpace(r.editor.String())
 	}
 	w.renaming = nil
+	w.focus = 0
 	w.syncTitle()
 	w.inv.Invalidate()
 }
 
 func (w *Window) cancelRename() {
 	w.renaming = nil
+	w.focus = 0
 	w.inv.Invalidate()
 }
 

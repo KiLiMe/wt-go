@@ -149,6 +149,7 @@ func (w *Window) strip(c *gfx.Canvas, width float32) {
 		w.dismiss()
 		w.closeExclusive()
 		w.menu = true
+		w.menuSerial++
 		w.menuIndex = 0
 		c.RequestFrame()
 	}

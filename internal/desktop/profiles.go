@@ -39,6 +39,11 @@ func (w *Window) choices() []profile.Profile {
 // strip's menu offers below a separator as the legacy menu did.
 func (w *Window) menuCount() int { return len(w.choices()) + 2 }
 
+func (w *Window) closeProfileMenu() {
+	w.menu = false
+	w.focus = 0
+}
+
 func (w *Window) menuKey(key gfx.Key) {
 	total := w.menuCount()
 	w.menuIndex = min(max(w.menuIndex, 0), total-1)
@@ -48,10 +53,10 @@ func (w *Window) menuKey(key gfx.Key) {
 	case gfx.KeyDown, gfx.KeyTab:
 		w.menuIndex = (w.menuIndex + 1) % total
 	case gfx.KeyEnter:
-		w.menu = false
+		w.closeProfileMenu()
 		w.activateMenu(w.menuIndex)
 	case gfx.KeyEscape:
-		w.menu = false
+		w.closeProfileMenu()
 	}
 }
 
@@ -74,7 +79,7 @@ func (w *Window) profileMenu(c *gfx.Canvas, size gfx.Size) {
 	outside := controlID(306)
 	c.HitWithOptions(outside, gfx.Rect{Width: size.Width, Height: size.Height}, "", gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	if c.Clicked(outside) {
-		w.menu = false
+		w.closeProfileMenu()
 		c.RequestFrame()
 		return
 	}
@@ -119,7 +124,7 @@ func (w *Window) profileMenu(c *gfx.Canvas, size gfx.Size) {
 		label := gfx.Rect{X: r.X + 38, Y: r.Y, Width: r.Width - 44, Height: r.Height}
 		c.LabelOrEllipsis(name, label, gfx.TextStyle{Size: 14, Color: t.text})
 		if c.Clicked(id) {
-			w.menu = false
+			w.closeProfileMenu()
 			w.activateMenu(i)
 			c.RequestFrame()
 			return

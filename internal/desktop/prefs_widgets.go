@@ -262,6 +262,7 @@ func (w *Window) drawPopup(c *gfx.Canvas, size gfx.Size, t chrome) {
 	c.HitWithOptions(popupID("backdrop"), screen, "", gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	if c.Clicked(popupID("backdrop")) {
 		p.popup = nil
+		w.focus = 0
 		c.RequestFrame()
 		return
 	}
@@ -275,6 +276,7 @@ func (w *Window) drawPopup(c *gfx.Canvas, size gfx.Size, t chrome) {
 	rows := min(len(popup.options), maxRows)
 	if rows == 0 {
 		p.popup = nil
+		w.focus = 0
 		return
 	}
 	height := float32(rows)*rowH + 8
@@ -307,6 +309,7 @@ func (w *Window) drawPopup(c *gfx.Canvas, size gfx.Size, t chrome) {
 		if c.Clicked(id) {
 			w.pickPopup(o.value)
 			p.popup = nil
+			w.focus = 0
 			c.RequestFrame()
 			return
 		}

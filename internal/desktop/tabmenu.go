@@ -52,6 +52,11 @@ func (w *Window) tabMenuItems(m *tabMenuState) []tabMenuItem {
 	return items
 }
 
+func (w *Window) closeTabMenu() {
+	w.tabMenu = nil
+	w.focus = 0
+}
+
 func firstTabMenuItem(items []tabMenuItem) int { return firstMenuItem(items) }
 
 func nextTabMenuItem(items []tabMenuItem, from, delta int) int {
@@ -62,19 +67,19 @@ func nextTabMenuItem(items []tabMenuItem, from, delta int) int {
 // every popup menu.
 func (w *Window) tabMenuKey(e gfx.KeyEvent) {
 	m := w.tabMenu
-	if m == nil || e.Repeat {
+	if m == nil {
 		return
 	}
 	items := w.tabMenuItems(m)
 	if len(items) == 0 {
-		w.tabMenu = nil
+		w.closeTabMenu()
 		return
 	}
 	run, closed := menuKeyEvent(e, items, &m.selected)
 	if !closed {
 		return
 	}
-	w.tabMenu = nil
+	w.closeTabMenu()
 	if run != nil {
 		run()
 	}
@@ -87,14 +92,14 @@ func (w *Window) drawTabMenu(c *gfx.Canvas, size gfx.Size) {
 	}
 	items := w.tabMenuItems(m)
 	if len(items) == 0 {
-		w.tabMenu = nil
+		w.closeTabMenu()
 		return
 	}
 	chosen, closed := w.drawMenu(c, size, &m.popupMenu, items, tabMenuScope, stripHeight+2, false)
 	if !closed {
 		return
 	}
-	w.tabMenu = nil
+	w.closeTabMenu()
 	if chosen >= 0 {
 		it := items[chosen]
 		if it.label != "" && !it.disabled && it.run != nil {
