@@ -34,13 +34,25 @@ func searchRGB(selected bool) (bg, fg vt.RGB) {
 // drawSearchHighlights paints every visible match above cell backgrounds and
 // selection but below the below-text image layer, as Ghostty's find view does.
 func (v *View) drawSearchHighlights(c *gfx.Canvas, spans []terminal.SearchSpan, bounds gfx.Rect, w, h float32) {
-	for _, sp := range spans {
+	fill := func(sp terminal.SearchSpan) {
 		bg, _ := searchColors(sp.Selected)
 		rect := gfx.Rect{
 			X: bounds.X + float32(sp.X0)*w, Y: bounds.Y + float32(sp.Row)*h,
 			Width: float32(sp.X1-sp.X0+1) * w, Height: h,
 		}
 		c.Fill(rect, v.fade(bg))
+	}
+	// Normal matches first, then the selected one, so overlapping matches
+	// ("aa" in "aaaa") cannot paint over the selected highlight.
+	for _, sp := range spans {
+		if !sp.Selected {
+			fill(sp)
+		}
+	}
+	for _, sp := range spans {
+		if sp.Selected {
+			fill(sp)
+		}
 	}
 }
 

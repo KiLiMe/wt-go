@@ -560,8 +560,13 @@ func (t *Terminal) CellAt(x, y int) (GridRef, bool) {
 }
 
 // CellWide returns how wide the cell at column x of row y of the viewport is:
-// Narrow, WideChar, or a spacer half.
+// Narrow, WideChar, or a spacer half. Out-of-grid coordinates are Narrow;
+// CellAt's clamping is not inherited here.
 func (t *Terminal) CellWide(x, y int) Wide {
+	cols, rows := t.Size()
+	if x < 0 || y < 0 || x >= cols || y >= rows {
+		return Narrow
+	}
 	ref, found := t.CellAt(x, y)
 	if !found {
 		return Narrow

@@ -344,3 +344,16 @@ func TestScrollbarScaleHitAndDraw(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollbarThumbTinyPane(t *testing.T) {
+	sb := vt.Scrollbar{Total: 10, Offset: 0, Len: 3}
+	for _, h := range []float32{0, 1, 2, 3, 4} {
+		if _, ok := scrollbarThumb(gfx.Rect{X: 0, Y: 0, Width: 100, Height: h}, sb); ok {
+			t.Fatalf("height %v produced a thumb, want none", h)
+		}
+	}
+	thumb, ok := scrollbarThumb(gfx.Rect{X: 0, Y: 0, Width: 100, Height: 5}, sb)
+	if !ok || thumb.Height <= 0 {
+		t.Fatalf("height 5 thumb = %+v, ok=%v; want positive height", thumb, ok)
+	}
+}

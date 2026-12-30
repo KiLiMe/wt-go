@@ -14,13 +14,18 @@ import (
 
 // The find bar's geometry, matching legacy's ui/find.go: a 320 DIP bar inset
 // 8 DIPs from the searched pane, stacking a scope/status row under it when the
-// pane is narrower than 300 DIPs.
+// pane is narrower than 300 DIPs. Below findCompactWidth the narrow row cannot
+// fit prev/next beside a usable field, so only the field and close button stay;
+// very narrow panes drop the side margins and button padding to keep them in
+// the pane.
 const (
-	findWidth       float32 = 320
-	findHeight      float32 = 38
-	findMargin      float32 = 8
-	findNarrow      float32 = 300
-	findScopeHeight float32 = 18
+	findWidth        float32 = 320
+	findHeight       float32 = 38
+	findMargin       float32 = 8
+	findNarrow       float32 = 300
+	findScopeHeight  float32 = 18
+	findCompactWidth float32 = 152
+	findVeryNarrow   float32 = 140
 )
 
 // prompt is the find bar, which follows the terminal pane in front and asks it
@@ -31,6 +36,91 @@ type prompt struct {
 	session *terminal.Session
 	bounds  gfx.Rect
 	field   gfx.Rect
+}
+
+// findLayout is the find bar's hit/draw geometry for one room. Every rectangle
+// is inside bounds and the field, status and buttons never overlap.
+type findLayout struct {
+	bounds                     gfx.Rect
+	field, status              gfx.Rect
+	scopeLabel, scopeStatus    gfx.Rect
+	prev, next, close          gfx.Rect
+	wide, compact, showButtons bool
+	showScope, showStatus      bool
+}
+
+func layoutFind(room gfx.Rect) findLayout {
+	const btn, gap, padNormal, statusW, scopeStatusW = float32(28), float32(6), float32(8), float32(90), float32(110)
+	var l findLayout
+	if room.Width < findCompactWidth {
+		pad, margin := padNormal, findMargin
+		if room.Width < findVeryNarrow {
+			pad, margin = 4, 2
+		}
+		width := min(findWidth, max(room.Width-2*margin, 0))
+		if width <= 0 {
+			width = max(room.Width, 1)
+		}
+		x := room.X + margin
+		if x+width > room.X+room.Width {
+			x = room.X + max(room.Width-width, 0)
+		}
+		y := room.Y + findMargin
+		if room.Height > 0 && y+findHeight > room.Y+room.Height {
+			y = room.Y + max(room.Height-findHeight, 0)
+		}
+		l.bounds = gfx.Rect{X: x, Y: y, Width: width, Height: findHeight}
+		l.compact = true
+		inner := max(width-2*pad, 0)
+		closeW := min(btn, max(float32(16), inner/3))
+		if inner < closeW+gap+1 {
+			closeW = max(inner-gap-1, 0)
+		}
+		closeH := min(btn, findHeight-8)
+		l.close = gfx.Rect{X: x + width - pad - closeW, Y: y + (findHeight-closeH)/2, Width: closeW, Height: closeH}
+		fieldRight := l.close.X - gap
+		if closeW == 0 {
+			fieldRight = x + width - pad
+		}
+		l.field = gfx.Rect{X: x + pad, Y: y, Width: max(fieldRight-(x+pad), 0), Height: findHeight}
+		return l
+	}
+	narrow := room.Width < findNarrow
+	width := min(findWidth, max(room.Width-2*findMargin, 0))
+	x, y := room.X+findMargin, room.Y+findMargin
+	if !narrow {
+		if right := room.X + room.Width - width - findMargin; right >= room.X {
+			x = right
+		}
+	}
+	height := findHeight
+	if narrow {
+		height += findScopeHeight
+	}
+	l.bounds = gfx.Rect{X: x, Y: y, Width: width, Height: height}
+	row := gfx.Rect{X: x, Y: y, Width: width, Height: findHeight}
+	l.close = gfx.Rect{X: row.X + row.Width - padNormal - btn, Y: row.Y + (findHeight-btn)/2, Width: btn, Height: btn}
+	l.next = gfx.Rect{X: l.close.X - gap - btn, Y: l.close.Y, Width: btn, Height: btn}
+	l.prev = gfx.Rect{X: l.next.X - gap - btn, Y: l.close.Y, Width: btn, Height: btn}
+	l.showButtons = true
+	field := gfx.Rect{X: row.X + padNormal, Y: row.Y, Height: findHeight}
+	if narrow {
+		field.Width = max(l.prev.X-gap-field.X, 0)
+		l.showScope = true
+		scope := gfx.Rect{X: x, Y: y + findHeight, Width: width, Height: findScopeHeight}
+		left := gfx.Rect{X: scope.X + padNormal, Y: scope.Y, Width: max(scope.Width-2*padNormal, 0), Height: scope.Height}
+		sw := min(scopeStatusW, max(left.Width-gap, 0))
+		l.scopeLabel = gfx.Rect{X: left.X, Y: left.Y, Width: max(left.Width-sw-gap, 0), Height: left.Height}
+		l.scopeStatus = gfx.Rect{X: left.X + left.Width - sw, Y: left.Y, Width: sw, Height: left.Height}
+		l.showStatus = sw > 0
+	} else {
+		l.wide = true
+		l.status = gfx.Rect{X: l.prev.X - gap - statusW, Y: row.Y, Width: statusW, Height: findHeight}
+		field.Width = max(l.status.X-gap-field.X, 0)
+		l.showStatus = true
+	}
+	l.field = field
+	return l
 }
 
 func (w *Window) openFind() {
@@ -159,89 +249,65 @@ func (w *Window) drawPrompt(c *gfx.Canvas, size gfx.Size) {
 	if p == nil || p.kind != action.Find || p.session == nil {
 		return
 	}
-	room := w.focusedPaneRoom()
-	wide := room.Width >= findNarrow
-	width := min(findWidth, max(room.Width-2*findMargin, 0))
-	x, y := room.X+findMargin, room.Y+findMargin
-	if wide {
-		if right := room.X + room.Width - width - findMargin; right >= room.X {
-			x = right
-		}
-	}
-	height := findHeight
-	if !wide {
-		height += findScopeHeight
-	}
-	p.bounds = gfx.Rect{X: x, Y: y, Width: width, Height: height}
+	l := layoutFind(w.focusedPaneRoom())
+	p.bounds = l.bounds
+	p.field = l.field
 	t := w.chrome()
 	c.PushLayer(layOverlay)
 	defer c.PopLayer()
-	c.Rounded(p.bounds, 8, t.card)
-	c.RoundedBorder(p.bounds, 8, 1, t.border, t.card)
+	c.Rounded(l.bounds, 8, t.card)
+	c.RoundedBorder(l.bounds, 8, 1, t.border, t.card)
 
-	// The top row: field, (wide) status, previous, next, close.
-	row := gfx.Rect{X: p.bounds.X, Y: p.bounds.Y, Width: p.bounds.Width, Height: findHeight}
-	const btn, gap, pad, statusW = float32(28), float32(6), float32(8), float32(90)
-	closeRect := gfx.Rect{X: row.X + row.Width - pad - btn, Y: row.Y + (findHeight-btn)/2, Width: btn, Height: btn}
-	nextRect := gfx.Rect{X: closeRect.X - gap - btn, Y: closeRect.Y, Width: btn, Height: btn}
-	prevRect := gfx.Rect{X: nextRect.X - gap - btn, Y: closeRect.Y, Width: btn, Height: btn}
 	text := p.query + "│"
 	if p.query == "" {
 		text = locales.Find()
 	}
-	field := gfx.Rect{X: row.X + pad, Y: row.Y, Width: prevRect.X - gap - (row.X + pad), Height: findHeight}
-	n, total, busy := p.session.Matches()
-	if busy {
+	// Session.Frame already advances the search before the terminal paints; the
+	// prompt only reads its status and asks for the next frame while scanning.
+	st := p.session.SearchStatus()
+	if st.Searching {
 		c.RequestFrame()
 	}
-	status := promptStatus(p.query, n, total, busy)
-	statusRect := gfx.Rect{}
-	if wide {
-		statusRect = gfx.Rect{X: field.X + field.Width + gap, Y: row.Y, Width: statusW, Height: findHeight}
-		field.Width -= statusW + gap
+	status := promptStatus(p.query, st.Selected, st.Total, st.Searching)
+	if l.field.Width > 0 {
+		c.Clip(l.field)
+		c.Label(text, l.field, gfx.TextStyle{Size: 14, Color: t.text})
+		c.Unclip()
 	}
-	p.field = field
-	c.Clip(field)
-	c.Label(text, field, gfx.TextStyle{Size: 14, Color: t.text})
-	c.Unclip()
-	if wide && status != "" {
-		c.HitWithOptions(controlID(10), statusRect, status, gfx.HitOptions{Role: gfx.RoleStatus, SkipFocus: true})
-		c.LabelCenter(status, statusRect, gfx.TextStyle{Size: 11, Color: t.muted})
+	if l.wide && status != "" && l.status.Width > 0 {
+		c.HitWithOptions(controlID(10), l.status, status, gfx.HitOptions{Role: gfx.RoleStatus, SkipFocus: true})
+		c.LabelCenter(status, l.status, gfx.TextStyle{Size: 11, Color: t.muted})
 	}
-	prevLabel, nextLabel := locales.FindPrevious(), locales.FindNext()
-	if button(c, t, controlID(2), prevRect, prevLabel, "↑") {
-		p.session.NextMatch(true)
-		c.RequestFrame()
+	if l.showButtons {
+		prevLabel, nextLabel := locales.FindPrevious(), locales.FindNext()
+		if button(c, t, controlID(2), l.prev, prevLabel, "↑") {
+			p.session.NextMatch(true)
+			c.RequestFrame()
+		}
+		if button(c, t, controlID(3), l.next, nextLabel, "↓") {
+			p.session.NextMatch(false)
+			c.RequestFrame()
+		}
 	}
-	if button(c, t, controlID(3), nextRect, nextLabel, "↓") {
-		p.session.NextMatch(false)
-		c.RequestFrame()
-	}
-	if button(c, t, controlID(1), closeRect, locales.Close(), "×") {
+	if button(c, t, controlID(1), l.close, locales.Close(), "×") {
 		w.dismiss()
 		c.RequestFrame()
 		return
 	}
-	if wide {
+	if !l.showScope {
 		return
 	}
 	// Narrow panes name the pane they search and show the status under the
 	// field, as legacy does when the row has no room for both.
-	scope := gfx.Rect{X: p.bounds.X, Y: row.Y + findHeight, Width: p.bounds.Width, Height: findScopeHeight}
 	title := strings.TrimSpace(p.session.Title())
 	if title == "" {
 		title = locales.Pane()
 	}
-	left := gfx.Rect{X: scope.X + pad, Y: scope.Y, Width: max(scope.Width-2*pad, 0), Height: scope.Height}
 	scopeText := locales.FindInPane(title)
-	scopeRect := left
-	if status != "" {
-		statusW := float32(110)
-		scopeRect.Width = max(left.Width-statusW-gap, 0)
-		statusRect = gfx.Rect{X: left.X + left.Width - statusW, Y: left.Y, Width: statusW, Height: left.Height}
-		c.HitWithOptions(controlID(12), statusRect, status, gfx.HitOptions{Role: gfx.RoleStatus, SkipFocus: true})
-		c.LabelCenter(status, statusRect, gfx.TextStyle{Size: 11, Color: t.muted})
+	if l.showStatus && status != "" && l.scopeStatus.Width > 0 {
+		c.HitWithOptions(controlID(12), l.scopeStatus, status, gfx.HitOptions{Role: gfx.RoleStatus, SkipFocus: true})
+		c.LabelCenter(status, l.scopeStatus, gfx.TextStyle{Size: 11, Color: t.muted})
 	}
-	c.HitWithOptions(controlID(11), scopeRect, scopeText, gfx.HitOptions{Role: gfx.RoleStatus, SkipFocus: true})
-	c.LabelOrEllipsis(scopeText, scopeRect, gfx.TextStyle{Size: 11, Color: t.muted})
+	c.HitWithOptions(controlID(11), l.scopeLabel, scopeText, gfx.HitOptions{Role: gfx.RoleStatus, SkipFocus: true})
+	c.LabelOrEllipsis(scopeText, l.scopeLabel, gfx.TextStyle{Size: 11, Color: t.muted})
 }

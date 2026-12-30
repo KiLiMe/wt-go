@@ -102,14 +102,50 @@ func (s *Session) showSelectedMatch() {
 	}
 	a, b := match.Ends()
 	_, rows := s.screen.Size()
-	_, y0, ok0 := s.screen.ViewportPoint(a)
-	_, y1, ok1 := s.screen.ViewportPoint(b)
-	if ok0 && ok1 && y0 < rows && y1 < rows {
+	_, y0, ok0 := s.viewportCell(a)
+	_, y1, ok1 := s.viewportCell(b)
+	if ok0 && ok1 && y0 >= 0 && y0 < rows && y1 >= 0 && y1 < rows {
 		return
 	}
 	if row, ok := s.screen.ScreenRow(a); ok {
 		s.screen.ScrollToRow(row - rows/2)
 	}
+}
+
+// viewportCell returns a cell's column and viewport row even when the cell is
+// above or below the viewport. ViewportPoint stops at the active screen page
+// and reports shown=false outside it; screen coordinates plus the scrollbar's
+// viewport origin cover scrollback endpoints of wrapped matches too.
+func (s *Session) viewportCell(ref *vt.GridRef) (x, y int, ok bool) {
+	if x, y, shown := s.screen.ViewportPoint(ref); shown {
+		return x, y, true
+	}
+	// The screen coordinate carries the row across scrollback; its column is
+	// not the viewport column, and callers only use x when the cell itself is
+	// shown, so an outside cell only needs the row.
+	row, found := s.screen.ScreenRow(ref)
+	if !found {
+		return 0, 0, false
+	}
+	return 0, row - int(s.screen.Scrollbar().Offset), true
+}
+
+func sameSelection(a, b *vt.Selection) bool {
+	a0, a1 := a.Ends()
+	b0, b1 := b.Ends()
+	return *a0 == *b0 && *a1 == *b1
+}
+
+// expandWideRow widens a match's visible row to cover both halves of a wide
+// character when its edge lands on one.
+func (s *Session) expandWideRow(y, x0, x1, cols int) (int, int) {
+	if x1 < cols-1 && s.screen.CellWide(x1, y) == vt.WideChar {
+		x1++
+	}
+	if x0 > 0 && s.screen.CellWide(x0, y) == vt.SpacerTail {
+		x0--
+	}
+	return x0, x1
 }
 
 // driveSearch advances the search for a frame and refreshes its status,
@@ -178,54 +214,54 @@ func (s *Session) SearchSpans(cols, rows int) []SearchSpan {
 	}
 	s.search.Feed()
 	s.searchBuf = s.search.ViewportMatches(s.searchBuf)
-	cells := func(m *vt.Selection) (x0, y0, x1, y1 int, shows bool) {
-		a, b := m.Ends()
-		x0, y0, ok0 := s.screen.ViewportPoint(a)
-		x1, y1, ok1 := s.screen.ViewportPoint(b)
-		switch {
-		case !ok0 && !ok1:
-			return 0, 0, 0, 0, false
-		case !ok0:
-			x0, y0 = 0, 0
-		case !ok1:
-			x1, y1 = cols-1, rows-1
-		}
-		return x0, y0, x1, y1, y0 < rows
-	}
-	var sel [4]int
-	selOK := false
+	var selectedMatch *vt.Selection
 	if m, ok := s.search.SelectedMatch(); ok {
-		x0, y0, x1, y1, shows := cells(&m)
-		if shows {
-			sel, selOK = [4]int{x0, y0, x1, y1}, true
+		selectedMatch = &m
+	}
+	appendClipped := func(m *vt.Selection) {
+		a, b := m.Ends()
+		x0, y0, ok0 := s.viewportCell(a)
+		x1, y1, ok1 := s.viewportCell(b)
+		if !ok0 || !ok1 {
+			return
+		}
+		if y0 > y1 || (y0 == y1 && x0 > x1) {
+			x0, y0, x1, y1 = x1, y1, x0, y0
+		}
+		if y0 == y1 {
+			if y0 < 0 || y0 >= rows {
+				return
+			}
+			rx0, rx1 := max(x0, 0), min(x1, cols-1)
+			if rx0 > rx1 {
+				return
+			}
+			rx0, rx1 = s.expandWideRow(y0, rx0, rx1, cols)
+			s.searchSpans = append(s.searchSpans, SearchSpan{Row: y0, X0: rx0, X1: rx1, Selected: selectedMatch != nil && sameSelection(m, selectedMatch)})
+			return
+		}
+		top, bottom := max(y0, 0), min(y1, rows-1)
+		if top > bottom {
+			return
+		}
+		selected := selectedMatch != nil && sameSelection(m, selectedMatch)
+		for y := top; y <= bottom; y++ {
+			rowX0, rowX1 := 0, cols-1
+			if y == y0 {
+				rowX0 = max(x0, 0)
+			}
+			if y == y1 {
+				rowX1 = min(x1, cols-1)
+			}
+			if rowX0 > rowX1 {
+				continue
+			}
+			rowX0, rowX1 = s.expandWideRow(y, rowX0, rowX1, cols)
+			s.searchSpans = append(s.searchSpans, SearchSpan{Row: y, X0: rowX0, X1: rowX1, Selected: selected})
 		}
 	}
 	for i := range s.searchBuf {
-		x0, y0, x1, y1, shows := cells(&s.searchBuf[i])
-		if !shows {
-			continue
-		}
-		x0, x1 = max(0, min(x0, cols-1)), max(0, min(x1, cols-1))
-		y0, y1 = max(0, min(y0, rows-1)), max(0, min(y1, rows-1))
-		selected := selOK && sel == [4]int{x0, y0, x1, y1}
-		for y := y0; y <= y1; y++ {
-			rowX0, rowX1 := 0, cols-1
-			if y == y0 {
-				rowX0 = x0
-			}
-			if y == y1 {
-				rowX1 = x1
-			}
-			// A match ending on the first half of a wide character covers its
-			// spacer tail too, so the highlight spans both columns.
-			if rowX1 < cols-1 && s.screen.CellWide(rowX1, y) == vt.WideChar {
-				rowX1++
-			}
-			if rowX0 > 0 && s.screen.CellWide(rowX0, y) == vt.SpacerTail {
-				rowX0--
-			}
-			s.searchSpans = append(s.searchSpans, SearchSpan{Row: y, X0: rowX0, X1: rowX1, Selected: selected})
-		}
+		appendClipped(&s.searchBuf[i])
 	}
 	return s.searchSpans
 }

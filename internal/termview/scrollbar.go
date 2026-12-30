@@ -28,6 +28,10 @@ func scrollbarThumb(pane gfx.Rect, sb vt.Scrollbar) (gfx.Rect, bool) {
 		return gfx.Rect{}, false
 	}
 	inner := max(pane.Height-2*scrollbarInset, 0)
+	if inner <= 0 {
+		// A pane shorter than the 2 DIP insets has no track to put a thumb on.
+		return gfx.Rect{}, false
+	}
 	thumbLen := min(max(inner*float32(sb.Len)/float32(sb.Total), scrollbarMinThumb), inner)
 	travel := inner - thumbLen
 	at := float32(0)

@@ -49,6 +49,7 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	}
 	w.syncModalContext()
 	w.syncTitle()
+	promptOpen := w.prompt != nil && w.syncPromptTarget()
 	w.lastFocused = c.Focused()
 	if w.showingSettings() && !w.hasOverlay() && isSettingsControlID(w.lastFocused) {
 		w.lastSettingsFocus = w.lastFocused
@@ -89,7 +90,7 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	if w.menu {
 		w.profileMenu(c, size)
 	}
-	if w.prompt != nil && w.syncPromptTarget() {
+	if promptOpen && w.prompt != nil {
 		w.drawPrompt(c, size)
 	}
 	if w.tabMenu != nil {

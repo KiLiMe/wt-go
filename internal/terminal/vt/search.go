@@ -149,9 +149,15 @@ func (s *Search) ViewportMatches(buf []Selection) []Selection {
 }
 
 // ViewportPoint returns the column and the row of the viewport of a cell,
-// and reports whether the viewport shows it.
+// and reports whether the viewport shows it. A cell on the screen below or
+// above the current viewport keeps its coordinate but reports shown=false.
 func (t *Terminal) ViewportPoint(ref *GridRef) (x, y int, shown bool) {
-	return t.pointOf(ref, pointViewport)
+	x, y, found := t.pointOf(ref, pointViewport)
+	if !found {
+		return x, y, false
+	}
+	cols, rows := t.Size()
+	return x, y, x >= 0 && x < cols && y >= 0 && y < rows
 }
 
 // ScreenRow returns the row of a cell among those of the screen and its
