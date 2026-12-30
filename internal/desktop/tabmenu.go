@@ -156,6 +156,7 @@ func (w *Window) closeOtherTabs(keep int) {
 	if keep < 0 || keep >= len(w.tabs.Tabs) {
 		return
 	}
+	w.cancelTabDrag()
 	dropped := w.tabs.Keep(keep)
 	for _, tab := range dropped {
 		if tab == w.settingsTab {

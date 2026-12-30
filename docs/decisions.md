@@ -100,9 +100,9 @@
 | ADR-92 | 剪贴板 `ask` 预览取请求时文本、允许时重读当前剪贴板；Kitty list-only 空剪贴板返回空成功列表；队列上限 16 | 有效 |
 | ADR-93 | 终端菜单不硬编码快捷键列；Paste 禁用态取打开时快照、执行时重读剪贴板 | 有效 |
 | ADR-94 | `paddingColor` 相邻同色反色格合并后按主版规则可延伸（`cursor=false`） | 有效 |
-| ADR-95 | 标签条按 legacy 几何拆为布局/绘制/交互/滚动：溢出才有箭头与全部标签按钮，`DeltaX` 优先否则 `DeltaY`，Ctrl+滚轮按旧 handler 仍横向滚动且不乘 `scrollMultiplier`；仅标签本体可拖（6 DIP 阈值、插入指示、边缘自动滚动、拖出取消），松手走 `pane.Set.Move` 语义 | 有效 |
-| ADR-96 | 溢出时「全部标签页」列表作为模态浮层：含视野外与设置标签，顺序字母模糊稳定排序、换行全名、选中行滚入视野；进入 `modalToken`/`modalKeys`，关闭清 `w.focus` | 有效 |
-| ADR-97 | `modalKeyID` 保留命名键修饰符（plain Tab 与 Ctrl+Tab 分离）；`modalToken.active()` 只比较实际上下文字段，`hasModalContext()` 不因序列号永久为真 | 有效 |
+| ADR-95 | 标签条按 legacy 几何拆为布局/绘制/交互/滚动：`dragRoom=56`（设置按钮在右端 30，左留20拖窗空白）、最小窗口 483 DIP，更窄时隐藏滚动控制并保留部分可见标签且固定控件不重叠；溢出才有箭头与全部标签按钮，`DeltaX` 优先否则 `DeltaY`，Ctrl+滚轮按旧 handler 仍横向滚动且不乘 `scrollMultiplier`；仅标签本体可拖（6 DIP 阈值、插入指示、边缘自动滚动并更新 drop、极限不再调度帧、拖出/集合变更/浮层取消），松手走 `pane.Set.Move` 语义；非活动预设图标 alpha0.85、关闭按钮仅活动/悬停显示并留占位、活动终端标签名用终端前景色 | 有效 |
+| ADR-96 | 溢出时「全部标签页」列表作为模态浮层：含视野外与设置标签，顺序字母模糊稳定排序、换行全名、选中行滚入视野，仅文本实际变化重置选择/滚动；进入 `modalToken`/`modalKeys`，关闭清 `w.focus` 并在设置页恢复打开前/最后设置控件焦点 | 有效 |
+| ADR-97 | `modalKeyID` 保留命名键修饰符（plain Tab 与 Ctrl+Tab 分离）；`modalSwallow` 以同 base key/text 且当前修饰符为记录修饰符子集匹配（松开 Shift/Ctrl 仍吞，新增修饰符不误吞）；`modalToken.active()` 只比较实际上下文字段，`hasModalContext()` 不因序列号永久为真 | 有效 |
 
 ---
 

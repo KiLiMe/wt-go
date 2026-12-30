@@ -411,6 +411,8 @@ func (w *Window) closeSettingsState() {
 	}
 	w.prefs = nil
 	w.settingsTab = nil
+	w.lastSettingsFocus = gfx.ID{}
+	w.focusRestore = gfx.ID{}
 }
 
 // closePreferences leaves the settings page, restoring the file's settings

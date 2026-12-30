@@ -18,6 +18,8 @@ var (
 // menu: only one of them may hold the keyboard, and whatever opens next closes
 // the one before it.
 func (w *Window) closeExclusive() {
+	w.cancelTabDrag()
+	w.focusRestore = gfx.ID{}
 	w.focus = 0
 	w.pal = nil
 	w.tabsList = nil

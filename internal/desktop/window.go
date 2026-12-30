@@ -58,6 +58,9 @@ type Window struct {
 	tabStrip               tabStripState
 	stripGeom              stripGeometry
 	tabDrag                *tabDragState
+	lastFocused            gfx.ID
+	lastSettingsFocus      gfx.ID
+	focusRestore           gfx.ID
 	showFrames             bool
 	shownTitle             string
 	meter                  frameMeter
@@ -134,6 +137,7 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 
 // insertTab puts a tab where the settings say new tabs go, and shows it.
 func (w *Window) insertTab(tab *pane.Tab) {
+	w.cancelTabDrag()
 	if w.settings.NewTabPosition == "first" {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
@@ -245,7 +249,7 @@ func (w *Window) Config() app.Config {
 		ClearColor:     app.Color{},
 		Transparent:    true,
 		WindowControls: w.captionStyle,
-		MinWidth:       320, MinHeight: 180,
+		MinWidth:       minWindowWidth, MinHeight: 180,
 		Invalidator:    &w.inv,
 		OnCloseRequest: w.requestClose, OnWake: w.wake,
 		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged,
@@ -374,6 +378,7 @@ func (w *Window) closeTab(i int) {
 	if i < 0 || i >= len(w.tabs.Tabs) {
 		return
 	}
+	w.cancelTabDrag()
 	w.dismiss()
 	tab := w.tabs.Tabs[i]
 	w.tabs.Remove(i)
@@ -489,7 +494,7 @@ func (w *Window) rawText(ctx app.TextInputContext) *app.TextInput {
 }
 
 func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
-	if w.about != nil || w.renaming != nil || w.question != nil {
+	if w.about != nil || w.renaming != nil || w.question != nil || w.tabMenu != nil || w.termMenu != nil {
 		return gfx.EventResult{Handled: true}
 	}
 	if w.pal != nil {

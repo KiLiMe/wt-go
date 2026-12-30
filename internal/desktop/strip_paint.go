@@ -55,6 +55,8 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 	id, closeID := w.tabControlIDs(tab)
 	name := w.tabName(tab)
 	active := tg.index == g.active
+	closeHovered := c.Hovered() == closeID
+	tabHovered := c.Hovered() == id || closeHovered
 	r := tg.rect
 
 	c.HitWithOptions(id, vis, name, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
@@ -62,7 +64,7 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 		activeBg := w.fade(gfx.RGB24(w.colors.Background))
 		c.Rounded(r, 8, activeBg)
 		c.Fill(gfx.Rect{X: r.X, Y: r.Y + 17, Width: r.Width, Height: 13}, activeBg)
-	} else if c.Hovered() == id {
+	} else if tabHovered {
 		c.Rounded(r, 6, t.hover)
 	}
 	if c.Clicked(id) {
@@ -96,7 +98,11 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 			c.Rounded(markRect, 5, bg)
 			c.DrawIcon(icons.Settings3Line, gfx.Rect{X: markRect.X + 3, Y: markRect.Y + 3, Width: 10, Height: 10}, t.accentText)
 		} else {
-			drawMark(c, markRect, tab.Icon, tab.Color, t, w.commandFor(tab.ProfileID))
+			alpha := float32(1)
+			if !active {
+				alpha = .85
+			}
+			drawMarkAlpha(c, markRect, tab.Icon, tab.Color, t, w.commandFor(tab.ProfileID), alpha)
 		}
 	}
 	if r.Width > 68 {
@@ -104,15 +110,21 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 		ink := t.muted
 		if active {
 			weight = 700
-			ink = t.text
+			if w.isSettingsTab(tab) {
+				ink = t.text
+			} else {
+				ink = w.fade(gfx.RGB24(w.colors.Foreground))
+			}
 		}
 		c.LabelOrEllipsis(name, gfx.Rect{X: r.X + 32, Y: r.Y, Width: r.Width - 68, Height: r.Height}, gfx.TextStyle{Size: 13, Weight: weight, Color: ink})
 	}
 
-	if r.Width >= 54 {
+	// The close button only shows for the active or hovered tab; its room
+	// stays reserved by the name width so tabs never change width.
+	if r.Width >= 54 && (active || tabHovered) {
 		if visClose := intersectRect(tg.close, g.viewport); visClose.Width > 0 {
 			c.HitWithOptions(closeID, visClose, locales.CloseTab(), gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
-			if c.Hovered() == closeID {
+			if closeHovered {
 				c.Rounded(tg.close, 4, t.hover)
 			}
 			c.DrawIcon(icons.CloseLine, gfx.Rect{X: tg.close.X + 5, Y: tg.close.Y + 5, Width: 16, Height: 16}, t.text)
@@ -137,7 +149,7 @@ func (w *Window) stripIconButton(c *gfx.Canvas, t chrome, id gfx.ID, r gfx.Rect,
 }
 
 func (w *Window) drawStripControls(c *gfx.Canvas, t chrome, g *stripGeometry) {
-	if g.scrolls {
+	if g.scrollControls {
 		leftInk, rightInk := t.text, t.text
 		if w.tabStrip.scroll <= 0.01 {
 			leftInk = t.muted.WithAlpha(.45)
@@ -155,7 +167,7 @@ func (w *Window) drawStripControls(c *gfx.Canvas, t chrome, g *stripGeometry) {
 		}
 		c.Fill(gfx.Rect{X: g.dividerAboveTabs, Y: 15, Width: 1, Height: 16}, t.line)
 		if w.stripIconButton(c, t, controlID(303), g.allTabs, locales.AllTabs(), icons.ArrowDownSLine, t.text) {
-			w.openTabsList()
+			w.openTabsListAt(c.Focused())
 			c.RequestFrame()
 		}
 	}
@@ -164,7 +176,7 @@ func (w *Window) drawStripControls(c *gfx.Canvas, t chrome, g *stripGeometry) {
 	// even when hidden (beside the active last tab) so the buttons after the
 	// tabs never move as the active tab changes.
 	front := len(w.tabs.Tabs) > 0 && g.active == len(w.tabs.Tabs)-1
-	if g.scrolls || !front {
+	if g.scrollControls || !front {
 		c.Fill(gfx.Rect{X: g.dividerBelowTabs, Y: 15, Width: 1, Height: 16}, t.line)
 	}
 	if w.stripIconButton(c, t, gfx.Item(1), g.newTab, locales.NewTab(), icons.AddLine, t.text) {

@@ -44,6 +44,10 @@ func button(c *gfx.Canvas, t chrome, id gfx.ID, b gfx.Rect, label, glyph string)
 func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	w.syncModalContext()
 	w.syncTitle()
+	w.lastFocused = c.Focused()
+	if w.showingSettings() && !w.hasOverlay() && isSettingsControlID(w.lastFocused) {
+		w.lastSettingsFocus = w.lastFocused
+	}
 	if t := w.settings.Theme; t == "" || t == "system" {
 		// Follow the desktop's light or dark look while the appearance changes
 		// under the window.
@@ -108,6 +112,12 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	}
 	if w.question != nil {
 		w.drawQuestion(c, size)
+	}
+	if !w.focusRestore.IsZero() && !w.hasOverlay() {
+		if w.showingSettings() && isSettingsControlID(w.focusRestore) {
+			c.RequestFocusOnce(w.focusRestore)
+		}
+		w.focusRestore = gfx.ID{}
 	}
 	w.drawFrames(c, size)
 	if w.err != nil {

@@ -33,6 +33,8 @@ func (w *Window) openFind() {
 // dismiss closes the transient overlays: the find bar (clearing its
 // highlight), the profile menu, the palette and the tab menu.
 func (w *Window) dismiss() {
+	w.cancelTabDrag()
+	w.focusRestore = gfx.ID{}
 	if p := w.prompt; p != nil && p.kind == action.Find {
 		p.session.Find("")
 	}

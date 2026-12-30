@@ -24,14 +24,16 @@ const (
 func tabsListID(name string) gfx.ID { return scopedID(tabsListScope, name) }
 
 type tabsListState struct {
-	editor    *text.Editor
-	selected  int
-	scroll    float32
-	maxScroll float32
-	reveal    bool
-	bounds    gfx.Rect
-	field     gfx.Rect
-	list      gfx.Rect
+	editor       *text.Editor
+	selected     int
+	scroll       float32
+	maxScroll    float32
+	reveal       bool
+	focusBefore  gfx.ID
+	fromSettings bool
+	bounds       gfx.Rect
+	field        gfx.Rect
+	list         gfx.Rect
 }
 
 // matchTabs selects a filter's tabs by their index, using the legacy MatchTabs
@@ -75,14 +77,41 @@ func (w *Window) tabsListMatched(l *tabsListState) []int {
 	return matchTabs(l.editor.String(), names)
 }
 
-func (w *Window) openTabsList() {
+func isSettingsControlID(id gfx.ID) bool {
+	scope := id.Scope()
+	return scope == prefsCtlScope || scope == popupScope || scope == navScope
+}
+
+// openTabsList remembers the Viva focus that the list must hand back when it
+// closes, because settings has no panes tree to request focus for its fields.
+func (w *Window) openTabsList() { w.openTabsListAt(w.lastFocused) }
+
+func (w *Window) openTabsListAt(focus gfx.ID) {
+	fromSettings := w.showingSettings()
+	if fromSettings && isSettingsControlID(focus) {
+		w.lastSettingsFocus = focus
+	}
 	w.closeExclusive()
 	w.dismiss()
-	w.tabsList = &tabsListState{editor: text.NewEditor("")}
+	w.focusRestore = gfx.ID{}
+	w.tabsList = &tabsListState{editor: text.NewEditor(""), focusBefore: focus, fromSettings: fromSettings}
 	w.inv.Invalidate()
 }
 
 func (w *Window) closeTabsList() {
+	l := w.tabsList
+	if l != nil {
+		restore := gfx.ID{}
+		if l.fromSettings {
+			restore = l.focusBefore
+		}
+		if !isSettingsControlID(restore) {
+			restore = w.lastSettingsFocus
+		}
+		if isSettingsControlID(restore) {
+			w.focusRestore = restore
+		}
+	}
 	w.tabsList = nil
 	w.focus = 0
 	w.inv.Invalidate()
@@ -99,10 +128,15 @@ func (w *Window) tabsListText() *app.TextInput {
 		Color:    w.chrome().text,
 		State:    app.TextStateOf(l.editor),
 		OnEvent: func(e app.TextEvent) (app.TextState, error) {
+			before := l.editor.String()
 			e.Apply(l.editor)
-			l.selected = 0
-			l.scroll = 0
-			l.reveal = true
+			// Selection moves and IME unmark events touch the editor but do
+			// not change the filter; legacy only resets on Changed().
+			if l.editor.String() != before {
+				l.selected = 0
+				l.scroll = 0
+				l.reveal = true
+			}
 			w.inv.Invalidate()
 			return app.TextStateOf(l.editor), nil
 		},

@@ -163,8 +163,8 @@ func TestStripTabWidthsAndOverflowThreshold(t *testing.T) {
 	if g.newTab.X != g.allTabs.Right()+stripDividerRoom+stripButtonsGap {
 		t.Fatalf("new tab = %v after All tabs %v", g.newTab, g.allTabs)
 	}
-	if g.profiles.Right() != g.contentRight || g.settings.X-g.contentRight != 7 {
-		t.Fatalf("controls end %v contentRight %v settings %v", g.profiles.Right(), g.contentRight, g.settings)
+	if g.profiles.Right() != g.contentRight || g.settings.X-g.contentRight != stripDragGap {
+		t.Fatalf("controls end %v contentRight %v settings %v drag gap %v", g.profiles.Right(), g.contentRight, g.settings, g.settings.X-g.contentRight)
 	}
 	if g.leftArrow.Y != 9 || g.newTab.Y != 9 || g.settings.Y != 10 {
 		t.Fatalf("button Y positions left=%v new=%v settings=%v", g.leftArrow.Y, g.newTab.Y, g.settings.Y)

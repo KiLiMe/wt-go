@@ -327,6 +327,15 @@ func (w *Window) drawPopup(c *gfx.Canvas, size gfx.Size, t chrome) {
 // color wears the quiet square (border face, text mark), so clearing the color
 // never falls back to the shell's default color.
 func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command string) {
+	drawMarkAlpha(c, r, icon, color, t, command, 1)
+}
+
+// drawMarkAlpha draws a profile mark with the legacy alpha: inactive tab
+// marks dim to 0.85, while menu and settings previews use 1.
+func drawMarkAlpha(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command string, alpha float32) {
+	if alpha <= 0 {
+		alpha = 1
+	}
 	mark := icon
 	if mark == "" {
 		mark = profile.IconFor(store.Profile{Command: command, Icon: icon})
@@ -337,6 +346,9 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command s
 			face = gfx.RGB24(palette.Mark(color, 0xcccccc))
 			ink = readableOn(face, t.background, t.text)
 		}
+		if alpha < 1 {
+			face = face.WithAlpha(face.Alpha * alpha)
+		}
 		c.Rounded(r, r.Width*.3, face)
 		c.LabelCenter(glyph, r, gfx.TextStyle{Size: min(r.Height-2, r.Width*.72), Color: ink})
 		return
@@ -345,7 +357,7 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command s
 		if ic, ok := icons.Preset(key); ok {
 			// The preset brings its own face and mark colors; DrawIcon's tint
 			// only contributes alpha to layered icons.
-			c.DrawIcon(ic, r, gfx.RGBA(255, 255, 255, 1))
+			c.DrawIcon(ic, r, gfx.RGBA(255, 255, 255, alpha))
 			return
 		}
 	}
@@ -355,6 +367,9 @@ func drawMark(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, command s
 	if color != "" {
 		face = gfx.RGB24(palette.Mark(color, 0xcccccc))
 		ink = readableOn(face, t.background, t.text)
+	}
+	if alpha < 1 {
+		face = face.WithAlpha(face.Alpha * alpha)
 	}
 	c.Rounded(r, r.Width*.3, face)
 	size := r.Width * .62

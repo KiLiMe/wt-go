@@ -39,6 +39,10 @@ type tabDragState struct {
 
 func (w *Window) revealTab() { w.tabStrip.reveal = tabRevealFrames }
 
+// cancelTabDrag drops any in-flight drag before tabs change or an overlay
+// takes the pointer, so a later release cannot reorder the wrong tabs.
+func (w *Window) cancelTabDrag() { w.tabDrag = nil }
+
 // scrollTabs moves the strip viewport by DIPs and clamps the offset. Manual
 // scrolling ends any active reveal so the view does not snap back.
 func (w *Window) scrollTabs(by float32) {
@@ -58,6 +62,7 @@ func (w *Window) scrollTabs(by float32) {
 // moveTab reorders the tab at from to to and brings it in front, matching the
 // legacy pane.Set.Move used by MoveTab.
 func (w *Window) moveTab(from, to int) {
+	w.cancelTabDrag()
 	n := len(w.tabs.Tabs)
 	if from < 0 || from >= n || to < 0 || to >= n || from == to {
 		return
@@ -80,16 +85,28 @@ func (w *Window) beginTabDrag(i int, id gfx.ID, ev gfx.PointerEvent) {
 }
 
 func tabEdgeDir(g *stripGeometry, x float32) int {
-	if !g.scrolls {
+	if !g.scrolls || g.viewport.Width <= 0 {
 		return 0
 	}
-	if x < g.viewport.X+tabScrollEdge {
+	edge := min(float32(tabScrollEdge), max(g.viewport.Width/3, 1))
+	if x < g.viewport.X+edge {
 		return -1
 	}
-	if x > g.viewport.Right()-tabScrollEdge {
+	if x > g.viewport.Right()-edge {
 		return 1
 	}
 	return 0
+}
+
+// canScrollTabsEdge reports whether the viewport can move further toward dir.
+func (w *Window) canScrollTabsEdge(dir int) bool {
+	switch {
+	case dir < 0:
+		return w.tabStrip.scroll > 0.01
+	case dir > 0:
+		return w.tabStrip.scroll < w.tabStrip.maxScroll-0.01
+	}
+	return false
 }
 
 // scrollTabsAtEdge checks the pointer position against the viewport edge and
@@ -183,7 +200,7 @@ func (w *Window) handleTabDrag(c *gfx.Canvas, g *stripGeometry) {
 			c.RequestFrame()
 			return
 		}
-		if g.scrolls && w.scrollTabsAtEdge(g, ev.X, tabScrollStep) {
+		if g.scrolls && w.canScrollTabsEdge(tabEdgeDir(g, ev.X)) && w.scrollTabsAtEdge(g, ev.X, tabScrollStep) {
 			*g = w.layoutStrip(c, g.width)
 			d.autoNext = c.Now() + tabAutoInterval
 		}
@@ -215,23 +232,36 @@ func (w *Window) handleTabDrag(c *gfx.Canvas, g *stripGeometry) {
 }
 
 // autoScrollDrag continues scrolling while a drag rests in the edge band.
+// Frames are scheduled only while the viewport can still move that way.
 func (w *Window) autoScrollDrag(c *gfx.Canvas, g *stripGeometry) {
 	d := w.tabDrag
 	if d == nil || !d.moved || d.canceled || !g.scrolls {
 		return
 	}
-	if tabEdgeDir(g, d.x) == 0 {
+	dir := tabEdgeDir(g, d.x)
+	if dir == 0 || !w.canScrollTabsEdge(dir) {
 		d.autoNext = 0
 		return
 	}
 	now := c.Now()
 	if now >= d.autoNext {
-		if w.scrollTabsAtEdge(g, d.x, tabAutoStep) {
-			c.RequestFrame()
+		if !w.scrollTabsAtEdge(g, d.x, tabAutoStep) {
+			d.autoNext = 0
+			return
 		}
+		*g = w.layoutStrip(c, g.width)
+		d.drop = tabDropIndex(g, d.x)
+		c.RequestFrame()
 		d.autoNext = now + tabAutoInterval
 	}
-	c.RequestFrameIn(d.autoNext - now)
+	dir = tabEdgeDir(g, d.x)
+	if dir == 0 || !w.canScrollTabsEdge(dir) {
+		d.autoNext = 0
+		return
+	}
+	if wait := d.autoNext - now; wait > 0 {
+		c.RequestFrameIn(wait)
+	}
 }
 
 func absF(v float32) float32 {

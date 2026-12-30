@@ -174,7 +174,13 @@ func (w *Window) recordModalKeyEvent(e gfx.KeyEvent) {
 		return
 	}
 	if e.Release {
-		delete(w.activeModalKeys, id)
+		// A modifier may be released before the key itself; treat the release
+		// as the same held key when its modifiers are a subset of the press.
+		for stored := range w.activeModalKeys {
+			if stored.key == id.key && stored.text == id.text && id.mods&^stored.mods == 0 {
+				delete(w.activeModalKeys, stored)
+			}
+		}
 		return
 	}
 	w.addActiveKey(id)
@@ -193,16 +199,25 @@ func (w *Window) modalSwallow(e gfx.KeyEvent) bool {
 	if !ok {
 		return false
 	}
-	if _, held := w.swallowModalKeys[id]; !held {
+	// The same physical key held while a modifier is released changes e's
+	// modifiers but not its base key. Current modifiers being a subset of the
+	// stored ones keeps that repeat swallowed; adding a modifier (plain Tab to
+	// Ctrl+Tab) is not a subset and stays live for global shortcuts.
+	matched := false
+	for stored := range w.swallowModalKeys {
+		if stored.key != id.key || stored.text != id.text {
+			continue
+		}
+		if id.mods&^stored.mods != 0 {
+			continue
+		}
+		matched = true
+		if e.Release || !e.Repeat {
+			delete(w.swallowModalKeys, stored)
+		}
+	}
+	if !matched {
 		return false
 	}
-	if e.Release {
-		delete(w.swallowModalKeys, id)
-		return true
-	}
-	if e.Repeat {
-		return true
-	}
-	delete(w.swallowModalKeys, id)
-	return false
+	return e.Release || e.Repeat
 }

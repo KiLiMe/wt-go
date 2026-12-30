@@ -24,6 +24,12 @@ const (
 	stripButtonsWidth   float32 = 2*stripButtonSize + 2*stripDividerRoom + 3*stripButtonsGap
 	scrollControlsWidth float32 = 2*stepWidth + stripDividerRoom + stripButtonSize
 	settingsButtonWidth float32 = 30
+	// dragRoom matches legacy tabs_geometry.go. The Viva settings button sits
+	// inside its right end, leaving a fixed 20 DIP blank drag area beside the
+	// strip buttons; the total right reservation is still 56 DIP.
+	dragRoom       float32 = 56
+	stripDragGap   float32 = dragRoom - settingsButtonWidth - 6
+	minWindowWidth         = int(stripGutter + minTabWidth + dragRoom + stripButtonsWidth + scrollControlsWidth + 3*46)
 )
 
 type stripTabGeom struct {
@@ -42,6 +48,7 @@ type stripGeometry struct {
 	viewport                   gfx.Rect
 	tabs                       []stripTabGeom
 	scrolls                    bool
+	scrollControls             bool
 	scroll, maxScroll          float32
 	leftArrow, rightArrow      gfx.Rect
 	allTabs                    gfx.Rect
@@ -101,7 +108,9 @@ func (w *Window) layoutStrip(c *gfx.Canvas, width float32) stripGeometry {
 	g := stripGeometry{width: width, active: w.tabs.Active}
 	g.contentLeft = insetLeft + stripGutter
 	g.settings = gfx.Rect{X: width - insetRight - 6 - settingsButtonWidth, Y: 10, Width: settingsButtonWidth, Height: 26}
-	g.contentRight = g.settings.X - 7
+	// The reserved dragRoom begins at the strip's right content edge and ends
+	// at the window-control inset, with the settings button at its right end.
+	g.contentRight = width - insetRight - dragRoom
 	if g.contentRight < g.contentLeft {
 		g.contentRight = g.contentLeft
 	}
@@ -112,15 +121,26 @@ func (w *Window) layoutStrip(c *gfx.Canvas, width float32) stripGeometry {
 	scrolls := n > 0 && total > avail+0.01
 	var viewportW float32
 	if scrolls {
-		viewportW = max(0, avail-scrollControlsWidth)
-		widths, total = w.tabStripWidths(c, viewportW)
 		g.scrolls = true
-		g.viewport = gfx.Rect{X: g.contentLeft + stepWidth, Y: 8, Width: viewportW, Height: tabHeight}
-		g.leftArrow = gfx.Rect{X: g.contentLeft, Y: 9, Width: stepWidth, Height: 28}
-		g.rightArrow = gfx.Rect{X: g.viewport.Right(), Y: 9, Width: stepWidth, Height: 28}
-		g.allTabs = gfx.Rect{X: g.rightArrow.Right() + stripDividerRoom, Y: 9, Width: stripButtonSize, Height: stripButtonSize}
-		g.stripButtonsX = g.allTabs.Right()
-		g.dividerAboveTabs = g.rightArrow.Right() + 4
+		if avail >= scrollControlsWidth+1 {
+			g.scrollControls = true
+			viewportW = avail - scrollControlsWidth
+			widths, total = w.tabStripWidths(c, viewportW)
+			g.viewport = gfx.Rect{X: g.contentLeft + stepWidth, Y: 8, Width: viewportW, Height: tabHeight}
+			g.leftArrow = gfx.Rect{X: g.contentLeft, Y: 9, Width: stepWidth, Height: 28}
+			g.rightArrow = gfx.Rect{X: g.viewport.Right(), Y: 9, Width: stepWidth, Height: 28}
+			g.allTabs = gfx.Rect{X: g.rightArrow.Right() + stripDividerRoom, Y: 9, Width: stripButtonSize, Height: stripButtonSize}
+			g.stripButtonsX = g.allTabs.Right()
+			g.dividerAboveTabs = g.rightArrow.Right() + 4
+		} else {
+			// Narrower than the usable minimum: keep the fixed buttons anchored
+			// right and show a clipped viewport instead of overlapping controls
+			// or collapsing the viewport to zero.
+			viewportW = avail
+			g.stripButtonsX = g.contentRight - stripButtonsWidth
+			widths, total = w.tabStripWidths(c, viewportW)
+			g.viewport = gfx.Rect{X: g.contentLeft, Y: 8, Width: viewportW, Height: tabHeight}
+		}
 		g.maxScroll = max(0, total-viewportW)
 	} else {
 		g.viewport = gfx.Rect{X: g.contentLeft, Y: 8, Width: max(total, 0), Height: tabHeight}
