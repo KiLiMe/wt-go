@@ -70,12 +70,24 @@ func TestWindow(t *testing.T) {
 	check(s.Type("got=left"))
 	check(s.Frame())
 	check(s.Frame())
-	if w.prompt == nil || left.Session.Selection() != "got=left" {
-		t.Fatalf("prompt %+v match %q", w.prompt, left.Session.Selection())
+	if w.prompt == nil || w.prompt.query != "got=left" {
+		t.Fatalf("prompt %+v", w.prompt)
+	}
+	if st := left.Session.SearchStatus(); st.Total == 0 || st.Selected == 0 {
+		t.Fatalf("search status = %+v, want match for got=left", st)
+	}
+	if sel := left.Session.Selection(); sel != "" {
+		t.Fatalf("search created terminal selection %q", sel)
 	}
 	check(s.Keys("esc"))
 	if w.prompt != nil {
 		t.Fatal("dismiss find")
+	}
+	if st := left.Session.SearchStatus(); st.Total != 0 || st.Text != "" {
+		t.Fatalf("find status survived close: %+v", st)
+	}
+	if spans := left.Session.SearchSpans(50, 9); len(spans) != 0 {
+		t.Fatalf("find highlights survived close: %+v", spans)
 	}
 	s.Driver().SetClipboard("one\ntwo")
 	check(s.Keys("cmd+v"))

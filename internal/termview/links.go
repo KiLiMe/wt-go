@@ -190,7 +190,7 @@ func looksLikePath(word string) bool {
 // A point in the pane's padding is outside the grid: rounding it into cell 0
 // would let a click on empty space open the first word of the row.
 func (v *View) mouseLink(x, y float32, mods gfx.Modifiers) linkHit {
-	if v.cellW <= 0 || v.cellH <= 0 {
+	if v.cellW <= 0 || v.cellH <= 0 || v.overScrollbar(x, y) {
 		return linkHit{}
 	}
 	dx, dy := x-v.bounds.X, y-v.bounds.Y
@@ -208,7 +208,8 @@ func (v *View) mouseLink(x, y float32, mods gfx.Modifiers) linkHit {
 
 func (v *View) updateHover(cols, rows int) {
 	v.hoverActive = false
-	if !v.pointerIn || v.cellW <= 0 || v.cellH <= 0 {
+	v.barHover = v.pointerIn && v.overScrollbar(v.pointerX, v.pointerY)
+	if !v.pointerIn || v.cellW <= 0 || v.cellH <= 0 || v.barHover {
 		return
 	}
 	x := v.pointerX - v.bounds.X
@@ -253,6 +254,9 @@ func (v *View) Directory() string { return v.directory() }
 // program asked for with OSC 22, or the arrow/I-beam the pointer setting names.
 // Mouse reporting owns the pointer until Shift returns it for selection.
 func (v *View) Cursor() gfx.PointerCursor {
+	if v.barHeld || (v.pointerIn && v.overScrollbar(v.pointerX, v.pointerY)) {
+		return gfx.PointerCursorDefault
+	}
 	if v.hoverActive {
 		return gfx.PointerCursorHand
 	}

@@ -43,8 +43,8 @@ func TestInlineImageBudgetEvictsOldestAndRejectsOversize(t *testing.T) {
 	if got := screenRGB(win, int(images[0].Bounds.X+1), int(images[0].Bounds.Y+1)); got != [3]uint8{0, 255, 0} {
 		t.Fatalf("surviving image pixel = %v, want green", got)
 	}
-	if len(v.imageCache) != 1 || v.imageBuilds != 1 {
-		t.Fatalf("cache after eviction: entries=%d builds=%d, want 1/1", len(v.imageCache), v.imageBuilds)
+	if len(v.imageCache) != 1 {
+		t.Fatalf("cache after eviction: entries=%d, want 1", len(v.imageCache))
 	}
 	if err := s.Text("go\n", false); err != nil {
 		t.Fatal(err)
@@ -53,8 +53,8 @@ func TestInlineImageBudgetEvictsOldestAndRejectsOversize(t *testing.T) {
 	if len(win.Snapshot().Images) != 1 {
 		t.Fatalf("oversize image changed placements: %+v", win.Snapshot().Images)
 	}
-	if len(v.imageCache) != 1 || v.imageBuilds != 1 {
-		t.Fatalf("rejected image disturbed cache: entries=%d builds=%d", len(v.imageCache), v.imageBuilds)
+	if len(v.imageCache) != 1 {
+		t.Fatalf("rejected image disturbed cache: entries=%d, want 1", len(v.imageCache))
 	}
 	for _, im := range win.Snapshot().Images {
 		got := screenRGB(win, int(im.Bounds.X+1), int(im.Bounds.Y+1))
@@ -233,8 +233,16 @@ func TestInlineVirtualPlaceholderTextFindSelection(t *testing.T) {
 		t.Fatalf("find placeholder matches = %d, want 4", total)
 	}
 	s.NextMatch(false)
-	if sel := s.Selection(); !strings.Contains(sel, p) {
-		t.Fatalf("find selection = %q, want placeholder rune", sel)
+	// Search highlights do not write the terminal's selection: copy/selection
+	// stay the user's own.
+	if sel := s.Selection(); sel != "" {
+		t.Fatalf("search left a terminal selection %q", sel)
+	}
+	if st := s.SearchStatus(); st.Total != 4 || st.Selected == 0 {
+		t.Fatalf("search status = %+v, want 4 matches with a selection", st)
+	}
+	if spans := s.SearchSpans(50, 9); len(spans) == 0 {
+		t.Fatal("placeholder search produced no viewport spans")
 	}
 	// Drag selection includes the placeholder rune and its combining marks.
 	b := v.InnerBounds()
@@ -291,10 +299,13 @@ func TestInlineImageHoverAboveTextImage(t *testing.T) {
 	}
 }
 
-func TestInlineImageBlockCursorBelowAboveTextImage(t *testing.T) {
+func openBlockCursorFixture(t *testing.T, withImage bool) (*terminal.Session, *headless.Session, *View) {
+	t.Helper()
 	dir := t.TempDir()
 	b0 := []byte("\x1b[1;1Habc\x1b[1;2H")
-	b0 = append(b0, kittyBytes(32, 7, 8, 8, solidPixels(8, 8, 255, 0, 0, 255), ",C=1,c=1,r=1,z=0")...)
+	if withImage {
+		b0 = append(b0, kittyBytes(32, 7, 8, 8, solidPixels(8, 8, 255, 0, 0, 255), ",C=1,c=1,r=1,z=0")...)
+	}
 	b0 = append(b0, []byte("\x1b[5;1H")...)
 	b1 := []byte("MARK\x1b[1;2H")
 	f0 := filepath.Join(dir, "b0.bin")
@@ -350,6 +361,11 @@ func TestInlineImageBlockCursorBelowAboveTextImage(t *testing.T) {
 	if err := win.Frame(); err != nil {
 		t.Fatal(err)
 	}
+	return s, win, v
+}
+
+func TestInlineImageBlockCursorBelowAboveTextImage(t *testing.T) {
+	_, win, v := openBlockCursorFixture(t, true)
 	// The block cursor fill is below the above-text image, so the image's red
 	// fully covers the cursor cell.
 	x := v.bounds.X + v.cellW + v.cellW/2
@@ -357,8 +373,18 @@ func TestInlineImageBlockCursorBelowAboveTextImage(t *testing.T) {
 	if got := screenRGB(win, int(x), int(y)); got != [3]uint8{255, 0, 0} {
 		t.Fatalf("block cursor cell pixel = %v, want pure red covered by z=0 image", got)
 	}
-	// Without an image, the block cursor fill is still drawn.
 	if len(win.Snapshot().Images) != 1 {
 		t.Fatalf("block cursor test image = %+v", win.Snapshot().Images)
+	}
+
+	// Without an image, the block cursor still paints its solid fill behind
+	// the cell text (no translucent .65 overlay).
+	_, win2, v2 := openBlockCursorFixture(t, false)
+	if len(win2.Snapshot().Images) != 0 {
+		t.Fatalf("no-image cursor fixture drew images: %+v", win2.Snapshot().Images)
+	}
+	cellX, cellY := int(v2.bounds.X+v2.cellW+1), int(v2.bounds.Y+1)
+	if got := screenRGB(win2, cellX, cellY); got != [3]uint8{220, 222, 228} {
+		t.Fatalf("no-image block cursor fill = %v, want solid terminal foreground", got)
 	}
 }

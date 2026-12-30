@@ -42,6 +42,11 @@ func button(c *gfx.Canvas, t chrome, id gfx.ID, b gfx.Rect, label, glyph string)
 }
 
 func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
+	// Viva delays OnPointer's exit while a press is held, but leaving the
+	// window still ends a scrollbar drag; the hover target is already zero.
+	if c.Hovered().IsZero() {
+		w.cancelScrollbarDrags()
+	}
 	w.syncModalContext()
 	w.syncTitle()
 	w.lastFocused = c.Focused()
@@ -84,12 +89,8 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	if w.menu {
 		w.profileMenu(c, size)
 	}
-	if w.prompt != nil {
-		if w.active() == nil || w.active().Session != w.prompt.session {
-			w.dismiss()
-		} else {
-			w.drawPrompt(c, size)
-		}
+	if w.prompt != nil && w.syncPromptTarget() {
+		w.drawPrompt(c, size)
 	}
 	if w.tabMenu != nil {
 		w.drawTabMenu(c, size)
@@ -131,7 +132,7 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 
 // terminalPointer handles the mouse in a terminal pane: right-click actions,
 // copy-on-select, and then the session's own pointer handling.
-func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
+func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) bool {
 	// The menu policy owns both ends of a secondary click: opening the menu on
 	// press and swallowing the release, so a program tracking the mouse never
 	// receives a right-click it would act on.
@@ -140,7 +141,7 @@ func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
 		if e.Kind == gfx.PointerDown {
 			w.openTerminalMenu(v, e.X, e.Y)
 		}
-		return
+		return false
 	}
 	if e.Kind == gfx.PointerDown && e.Button == gfx.PointerButtonSecondary {
 		handled := true
@@ -171,15 +172,18 @@ func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) {
 			}
 		}
 		if handled {
-			return
+			return false
 		}
 	}
-	v.Pointer(e)
+	if v.Pointer(e) {
+		return true
+	}
 	if e.Kind == gfx.PointerUp && e.Button == gfx.PointerButtonPrimary && w.settings.CopyOnSelect {
 		if text := v.SelectionText(); text != "" {
 			_ = app.SetClipboardText(text)
 		}
 	}
+	return false
 }
 
 func (w *Window) copySelection(v *termview.View) {
@@ -248,7 +252,9 @@ func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {
 			if e.Kind == gfx.PointerDown {
 				t.Focus = n
 			}
-			w.terminalPointer(v, e)
+			if w.terminalPointer(v, e) {
+				c.Consume()
+			}
 			c.RequestFrame()
 		}
 		if c.Clicked(id) || c.Pressed() == id {

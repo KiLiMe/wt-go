@@ -97,15 +97,25 @@ func modifiers(m gfx.Modifiers) (mods vt.Mods) {
 	return mods
 }
 
-func (v *View) Pointer(e gfx.PointerEvent) {
+// Pointer routes one pointer event to the view. It reports true when the
+// scrollbar consumed the event, so a caller can consume the Viva pointer pass
+// and keep the event from becoming a click.
+func (v *View) Pointer(e gfx.PointerEvent) bool {
 	v.pointerX, v.pointerY = e.X, e.Y
 	v.pointerMods = e.Modifiers
 	if e.Kind == gfx.PointerExit {
-		v.pointerIn = false
-		v.hoverActive = false
-		return
+		v.CancelPointer()
+		return false
 	}
 	v.pointerIn = true
+	if e.Kind == gfx.PointerDown {
+		v.barSwallowRelease = false
+	}
+	if v.scrollbarPointer(e) {
+		v.hoverActive = false
+		v.pressed = false
+		return true
+	}
 	switch e.Kind {
 	case gfx.PointerDown:
 		if e.Button == gfx.PointerButtonPrimary {
@@ -117,7 +127,7 @@ func (v *View) Pointer(e gfx.PointerEvent) {
 			v.moved = true
 		}
 	case gfx.PointerUp:
-		if e.Button == gfx.PointerButtonPrimary && v.pressed && !v.moved && v.Links.Open {
+		if e.Button == gfx.PointerButtonPrimary && v.pressed && !v.moved && v.Links.Open && !v.overScrollbar(e.X, e.Y) {
 			if hit := v.mouseLink(e.X, e.Y, e.Modifiers); hit.ok && v.OnOpenLink != nil {
 				v.OnOpenLink(hit.kind, hit.text, v.directory())
 			}
@@ -135,7 +145,7 @@ func (v *View) Pointer(e gfx.PointerEvent) {
 	case gfx.PointerUp:
 		action = vt.MouseRelease
 	default:
-		return
+		return false
 	}
 	button := vt.ButtonNone
 	switch e.Button {
@@ -148,7 +158,54 @@ func (v *View) Pointer(e gfx.PointerEvent) {
 	}
 	s := v.renderScale()
 	v.err = v.Session.Pointer(action, button, modifiers(e.Modifiers), (e.X-v.bounds.X)*s, (e.Y-v.bounds.Y)*s)
+	v.syncAutoscroll()
+	return false
 }
+
+// HoverPointer records pointer hover coordinates reported by the window's
+// global pointer hook without sending a pointer event to the program. The next
+// paint updates link hover, scrollbar hover and the pointer shape.
+func (v *View) HoverPointer(e gfx.PointerEvent) {
+	v.pointerX, v.pointerY = e.X, e.Y
+	v.pointerMods = e.Modifiers
+	if e.Kind == gfx.PointerExit {
+		v.pointerIn = false
+		v.hoverActive = false
+		v.barHover = false
+		return
+	}
+	v.pointerIn = true
+	v.barHover = v.overScrollbar(e.X, e.Y)
+}
+
+// CancelPointer ends scrollbar dragging, selection autoscroll and the current
+// pointer gesture without touching the selection the user already made.
+func (v *View) CancelPointer() {
+	v.cancelScrollbarDrag()
+	v.stopAutoscroll()
+	v.pressed, v.moved = false, false
+	v.pointerIn = false
+	v.hoverActive = false
+	if v.Session != nil {
+		v.Session.CancelPointer()
+	}
+}
+
+// ClearHover drops hover-only pointer state, reporting whether anything
+// changed. It is used when the pointer moves off the terminal without a press.
+func (v *View) ClearHover() bool {
+	changed := v.pointerIn || v.hoverActive || v.barHover
+	v.pointerIn = false
+	v.hoverActive = false
+	v.barHover = false
+	return changed
+}
+
+// ScrollbarHeld reports whether the primary button is dragging the scrollbar.
+func (v *View) ScrollbarHeld() bool { return v.barHeld }
+
+// CancelScrollbarDrag ends a scrollbar drag without touching a selection drag.
+func (v *View) CancelScrollbarDrag() { v.cancelScrollbarDrag() }
 
 func abs32(v float32) float32 {
 	if v < 0 {

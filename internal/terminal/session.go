@@ -18,10 +18,17 @@ import (
 // the PTY apply backpressure without holding a lock across a native call.
 type Session struct {
 	search             *vt.Search
+	searchStatus       SearchStatus
+	searchPick         bool
+	searchBuf          []vt.Selection
+	searchSpans        []SearchSpan
 	started            time.Time
 	gesture            *vt.Gesture
 	mouse              *vt.MouseEncoder
 	selecting          bool
+	extending          bool
+	selectingRect      bool
+	pointerX, pointerY float32
 	pressed            int
 	process            *pty.PTY
 	screen             *vt.Terminal
@@ -192,9 +199,7 @@ func (s *Session) close() {
 		s.scheduleKill()
 		s.workers.Wait()
 	}
-	if s.search != nil {
-		s.search.Free()
-	}
+	s.endSearch()
 	if s.mouse != nil {
 		s.mouse.Free()
 	}
@@ -292,6 +297,14 @@ func (s *Session) Key(k vt.KeyEvent) error {
 
 func (s *Session) Scroll(rows int) { s.screen.ScrollBy(rows) }
 
+// Scrollbar reports where the viewport is in the screen and its scrollback.
+func (s *Session) Scrollbar() vt.Scrollbar {
+	if s.screen == nil {
+		return vt.Scrollbar{}
+	}
+	return s.screen.Scrollbar()
+}
+
 // closed reports whether the session was closed or its process exited.
 func (s *Session) closed() bool {
 	select {
@@ -361,6 +374,7 @@ func (s *Session) Drain() {
 
 func (s *Session) Frame() (*vt.RenderState, error) {
 	s.Drain()
+	s.driveSearch()
 	return s.frame, s.frame.Update(s.screen)
 }
 

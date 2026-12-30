@@ -5,6 +5,7 @@ package termview
 import (
 	"errors"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,7 +127,7 @@ func TestInlineImageHiDPIGridClip(t *testing.T) {
 	raw := append([]byte("\x1b[1;1H"), kittyBytes(32, 7, 2, 2, solidPixels(2, 2, 0, 0, 255, 255), ",C=1,c=999,r=999")...)
 	for _, scale := range []float64{1.25, 2} {
 		v := &View{FontSize: 15}
-		s, win := openImageSessionAt(t, v, 400, 200, scale, raw)
+		s, win := openImageSessionAt(t, v, 400, 200, scale, raw, []byte("\x1b[1;1H"))
 		awaitImageText(t, s, win, "READY0")
 		im := win.Snapshot().Images[0]
 		cols, rows := s.Size()
@@ -146,16 +147,36 @@ func TestInlineImageHiDPIGridClip(t *testing.T) {
 		if got := at(insideX, insideY); !isBluePixel(got) {
 			t.Fatalf("scale %v inside grid pixel = %v, want blue", scale, got)
 		}
-		right := int((grid.X+grid.Width)*float32(scale)) + 2
-		bottom := int((grid.Y+grid.Height)*float32(scale)) + 2
-		if right < shot.Bounds().Dx() {
-			if got := at(right, insideY); isBluePixel(got) {
-				t.Fatalf("scale %v image painted into right remainder at x=%d: %v (grid=%+v)", scale, right, got, grid)
+		// P3-1: Viva's DrawBitmapRegion rounds the clipped label to logical
+		// pixels at fractional scales, so up to one device pixel past the edge
+		// can bleed; everything beyond that boundary row/column must stay
+		// clear. Sample inside, at the boundary, and just past it.
+		rightEnd := (grid.X + grid.Width) * float32(scale)
+		bottomEnd := (grid.Y + grid.Height) * float32(scale)
+		right := int(math.Floor(float64(rightEnd))) - 2
+		bottom := int(math.Floor(float64(bottomEnd))) - 2
+		if right >= 0 && right < shot.Bounds().Dx() {
+			if got := at(right, insideY); !isBluePixel(got) {
+				t.Fatalf("scale %v pixel inside right edge = %v, want blue", scale, got)
 			}
 		}
-		if bottom < shot.Bounds().Dy() {
-			if got := at(insideX, bottom); isBluePixel(got) {
-				t.Fatalf("scale %v image painted into bottom remainder at y=%d: %v (grid=%+v)", scale, bottom, got, grid)
+		if bottom >= 0 && bottom < shot.Bounds().Dy() {
+			if got := at(insideX, bottom); !isBluePixel(got) {
+				t.Fatalf("scale %v pixel inside bottom edge = %v, want blue", scale, got)
+			}
+		}
+		right = int(math.Ceil(float64(rightEnd)))
+		bottom = int(math.Ceil(float64(bottomEnd)))
+		for i := 1; i <= 3; i++ {
+			if x := right + i; x < shot.Bounds().Dx() {
+				if got := at(x, insideY); isBluePixel(got) {
+					t.Fatalf("scale %v image bled past the 1px limit at x=%d: %v (grid=%+v)", scale, x, got, grid)
+				}
+			}
+			if y := bottom + i; y < shot.Bounds().Dy() {
+				if got := at(insideX, y); isBluePixel(got) {
+					t.Fatalf("scale %v image bled past the 1px limit at y=%d: %v (grid=%+v)", scale, y, got, grid)
+				}
 			}
 		}
 		win.Close()
@@ -302,4 +323,23 @@ func TestViewPointerAndWheelUseDevicePixels(t *testing.T) {
 		t.Fatal(err)
 	}
 	await("1b 5b 3c 36 34 3b 35 3b 33 4d")
+}
+
+func TestValidScaleGuardsNonFinite(t *testing.T) {
+	for _, scale := range []float32{0, -1, float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
+		if got := validScale(scale); got != 1 {
+			t.Errorf("validScale(%v) = %v, want 1", scale, got)
+		}
+		v := &View{scale: scale, cellW: 7.5, cellH: 22}
+		if got := v.renderScale(); got != 1 {
+			t.Errorf("renderScale(%v) = %v, want 1", scale, got)
+		}
+		cw, ch := v.cellPixels()
+		if cw != 8 || ch != 22 {
+			t.Errorf("cellPixels(%v) = %d,%d, want 8,22", scale, cw, ch)
+		}
+	}
+	if got := validScale(1.25); got != 1.25 {
+		t.Errorf("validScale(1.25) = %v", got)
+	}
 }

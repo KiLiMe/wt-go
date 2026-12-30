@@ -19,6 +19,7 @@ var (
 // the one before it.
 func (w *Window) closeExclusive() {
 	w.cancelTabDrag()
+	w.cancelTerminalPointerInteractions()
 	w.focusRestore = gfx.ID{}
 	w.focus = 0
 	w.pal = nil

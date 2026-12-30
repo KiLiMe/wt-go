@@ -49,6 +49,7 @@ type View struct {
 	OnOpenLink func(kind, link, dir string)
 
 	bounds             gfx.Rect
+	paneBounds         gfx.Rect
 	cursor             gfx.Rect
 	wheel              float32
 	err                error
@@ -65,6 +66,12 @@ type View struct {
 	hoverStart         int
 	hoverEnd           int
 	hoverActive        bool
+	barHeld            bool
+	barSwallowRelease  bool
+	barGrab            float32
+	barHover           bool
+	ticking            bool
+	tickAt             time.Duration
 
 	// Cursor blink state. blinkStart is on the frame clock, so a static
 	// canvas without a clock never advances and never asks for frames.
@@ -98,6 +105,7 @@ func (v *View) Scroll(e gfx.ScrollEvent) gfx.EventResult {
 	if n != 0 {
 		s := v.renderScale()
 		v.err = v.Session.Wheel(n, modifiers(e.Modifiers), (e.X-v.bounds.X)*s, (e.Y-v.bounds.Y)*s)
+		v.syncAutoscroll()
 	}
 	return gfx.EventResult{Handled: true, Repaint: n != 0}
 }
@@ -108,7 +116,9 @@ func (v *View) paint(c *gfx.Canvas, size gfx.Size) {
 	c.HitWithOptions(id, bounds, "Terminal", gfx.HitOptions{Role: gfx.RoleTerminal, Cursor: v.Cursor()})
 	c.RequestFocusOnce(id)
 	if e, ok := c.PointerOn(id); ok {
-		v.Pointer(e)
+		if v.Pointer(e) {
+			c.Consume()
+		}
 		c.RequestFrame()
 	}
 	v.Paint(c, bounds, true)
@@ -152,6 +162,7 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		return
 	}
 	v.bounds = inner
+	v.paneBounds = bounds
 	c.Clip(bounds)
 	defer c.Unclip()
 	w, h := c.MonoCellSize(v.FontSize, v.Face)
@@ -159,14 +170,11 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		h = max(1, float32(math.Round(float64(v.FontSize*v.LineHeight))))
 	}
 	v.cellW, v.cellH = w, h
-	scale := c.SnapScale()
-	if scale <= 0 {
-		scale = 1
-	}
-	v.scale = scale
+	v.scale = validScale(c.SnapScale())
 	cols, rows := max(1, int(inner.Width/w)), max(1, int(inner.Height/h))
 	cw, ch := v.cellPixels()
 	err := v.Session.Resize(cols, rows, cw, ch)
+	v.advanceAutoscroll(c, focused)
 	frame, frameErr := v.Session.Frame()
 	if err == nil {
 		err = frameErr
@@ -188,14 +196,18 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 	}
 }
 
-// renderScale is the canvas display scale, defaulting to 1 when the canvas
-// has no pixel scale (or before the first paint).
-func (v *View) renderScale() float32 {
-	if v.scale <= 0 {
+// validScale keeps a finite positive display scale, falling back to 1 for
+// zero, negative, NaN or infinite values.
+func validScale(scale float32) float32 {
+	if !(scale > 0) || math.IsNaN(float64(scale)) || math.IsInf(float64(scale), 0) {
 		return 1
 	}
-	return v.scale
+	return scale
 }
+
+// renderScale is the canvas display scale, defaulting to 1 when the canvas
+// has no pixel scale (or before the first paint).
+func (v *View) renderScale() float32 { return validScale(v.scale) }
 
 // cellPixels is the device-pixel cell size handed to Ghostty, the PTY and
 // the mouse encoder; Viva lays cells out in logical pixels.

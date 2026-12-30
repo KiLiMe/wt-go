@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/vivaui/viva/gfx"
+
+	"wtgo/internal/termview"
 )
 
 const (
@@ -59,17 +61,116 @@ func (w *Window) windowActivated() { w.windowInactive = false }
 
 func (w *Window) windowDeactivated() gfx.EventResult {
 	w.windowInactive = true
-	return w.cancelTabDragForWindow()
+	w.cancelTerminalPointerInteractions()
+	res := w.cancelTabDragForWindow()
+	res.Repaint = true
+	return res
 }
 
-func (w *Window) windowFocusLost() gfx.EventResult { return w.cancelTabDragForWindow() }
+func (w *Window) windowFocusLost() gfx.EventResult {
+	w.cancelTerminalPointerInteractions()
+	res := w.cancelTabDragForWindow()
+	res.Repaint = true
+	return res
+}
+
+// cancelTerminalPointerInteractions stops active scrollbar drags, selection
+// drags and autoscroll ticks in every terminal view.
+func (w *Window) cancelTerminalPointerInteractions() {
+	for _, tab := range w.tabs.Tabs {
+		for _, v := range w.views.All(tab) {
+			if v != nil {
+				v.CancelPointer()
+			}
+		}
+	}
+}
+
+// cancelScrollbarDrags ends any held scrollbar when the pointer leaves the
+// window; a selection drag outside the window keeps its autoscroll.
+func (w *Window) cancelScrollbarDrags() {
+	for _, tab := range w.tabs.Tabs {
+		for _, v := range w.views.All(tab) {
+			if v != nil && v.ScrollbarHeld() {
+				v.CancelScrollbarDrag()
+			}
+		}
+	}
+}
+
+// clearViewHover clears hover coordinates after the pointer leaves the
+// terminal area for another control, reporting whether anything changed.
+func (w *Window) clearViewHover() bool { return w.clearOtherViewHover(nil) }
+
+// clearOtherViewHover clears hover on every view except keep, so split panes
+// do not keep a stale thumb or link hover when the pointer moves to a sibling.
+func (w *Window) clearOtherViewHover(keep *termview.View) bool {
+	changed := false
+	for _, tab := range w.tabs.Tabs {
+		for _, v := range w.views.All(tab) {
+			if v != nil && v != keep && v.ClearHover() {
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+// viewForTarget finds the visible terminal view a Viva pointer event targets.
+func (w *Window) viewForTarget(target gfx.ID) *termview.View {
+	if target.IsZero() {
+		return nil
+	}
+	tab, ok := w.tabs.Front()
+	if !ok || w.isSettingsTab(tab) || w.hasOverlay() {
+		return nil
+	}
+	for _, n := range tab.Panes() {
+		if terminalID(n.ID) == target {
+			return w.views.Get(n.ID)
+		}
+	}
+	return nil
+}
+
+func pointerOutsideWindow(ev gfx.PointerEvent) bool {
+	if ev.Viewport.Width > 0 && (ev.X < 0 || ev.X >= ev.Viewport.Width) {
+		return true
+	}
+	return ev.Viewport.Height > 0 && (ev.Y < 0 || ev.Y >= ev.Viewport.Height)
+}
 
 // windowPointer observes application-level pointer events. Viva reports a
 // platform pointer cancel and the press it ends as a zero-target PointerExit
-// through this hook before the control pass, so cancel there as well.
+// through this hook before the control pass, so cancel there as well. Moves
+// over a terminal are forwarded as hover coordinates so the scrollbar and
+// link hover follow a pointer that is not dragging.
 func (w *Window) windowPointer(ev gfx.PointerEvent) gfx.EventResult {
 	if ev.Kind == gfx.PointerExit {
-		return w.cancelTabDragForWindow()
+		w.cancelTerminalPointerInteractions()
+		res := w.cancelTabDragForWindow()
+		res.Repaint = true
+		return res
+	}
+	if ev.Kind != gfx.PointerMove {
+		return gfx.EventResult{}
+	}
+	if ev.Captured {
+		// A scrollbar drag belongs to the window: leaving it ends the drag,
+		// while selection autoscroll continues past the edge.
+		if v := w.viewForTarget(ev.Target); v != nil && v.ScrollbarHeld() && pointerOutsideWindow(ev) {
+			v.CancelScrollbarDrag()
+			return gfx.EventResult{Repaint: true}
+		}
+		return gfx.EventResult{}
+	}
+	if v := w.viewForTarget(ev.Target); v != nil {
+		w.clearOtherViewHover(v)
+		v.HoverPointer(ev)
+		return gfx.EventResult{Repaint: true}
+	}
+	if w.clearViewHover() {
+		return gfx.EventResult{Repaint: true}
 	}
 	return gfx.EventResult{}
 }

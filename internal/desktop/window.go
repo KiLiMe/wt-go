@@ -139,6 +139,7 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 // insertTab puts a tab where the settings say new tabs go, and shows it.
 func (w *Window) insertTab(tab *pane.Tab) {
 	w.cancelTabDrag()
+	w.cancelTerminalPointerInteractions()
 	if w.settings.NewTabPosition == "first" {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
@@ -163,6 +164,7 @@ func (w *Window) activateTab(i int) {
 		w.revealTab()
 		return
 	}
+	w.cancelTerminalPointerInteractions()
 	w.tabs.Active = i
 	w.focus = 0
 	w.revealTab()

@@ -3,6 +3,7 @@ package termview
 import (
 	"github.com/vivaui/viva/gfx"
 
+	"wtgo/internal/terminal"
 	"wtgo/internal/terminal/vt"
 )
 
@@ -142,9 +143,46 @@ func (v *View) drawBackgrounds(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colo
 	}
 }
 
+// cursorBlock describes the cell under a filled block cursor so text drawn
+// there uses the cursor's text color instead of the cell's.
+type cursorBlock struct {
+	active      bool
+	row, x0, x1 int
+	fg, bg      vt.RGB
+}
+
+// wideCellAt reports whether the cell at x of row is the first half of a
+// wide character.
+func wideCellAt(r *vt.RenderState, row, x int) bool {
+	r.Rows()
+	for y := 0; r.NextRow(); y++ {
+		if y != row {
+			continue
+		}
+		cells := r.RowCells()
+		return x >= 0 && x < len(cells) && cells[x].Wide == vt.WideChar
+	}
+	return false
+}
+
+// cursorGeometry returns the cursor's logical rectangle and cells, widening
+// for a wide character and moving off its tail half as Ghostty does.
+func cursorGeometry(r *vt.RenderState, cur vt.Cursor, bounds gfx.Rect, w, h float32) (gfx.Rect, int, int, int) {
+	x := cur.X
+	if cur.WideTail && x > 0 {
+		x--
+	}
+	x1 := x
+	if wideCellAt(r, cur.Y, x) {
+		x1 = x + 1
+	}
+	return gfx.Rect{X: bounds.X + float32(x)*w, Y: bounds.Y + float32(cur.Y)*h, Width: w * float32(x1-x+1), Height: h}, cur.Y, x, x1
+}
+
 // drawTexts draws cell text, underlines and strikethrough between the
-// below-text and above-text image layers.
-func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bounds gfx.Rect, cols, rows int, w, h, size float32, selection uint32) {
+// below-text and above-text image layers. Search match text uses the match's
+// text color, and a block cursor's cell uses the cursor's text color.
+func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bounds gfx.Rect, cols, rows int, w, h, size float32, selection uint32, spans []terminal.SearchSpan, cursor cursorBlock) {
 	var marks []rune
 	r.Rows()
 	for y := 0; r.NextRow() && y < rows; y++ {
@@ -166,6 +204,13 @@ func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bo
 				bg = selectedBG(selection)
 				fg = vt.RGB{R: 255, G: 255, B: 255}
 			}
+			if sp, ok := searchSpanAt(spans, y, x); ok {
+				bg, fg = searchRGB(sp.Selected)
+			}
+			glyphFG, glyphBG := fg, bg
+			if cursor.active && y == cursor.row && x >= cursor.x0 && x <= cursor.x1 {
+				glyphFG, glyphBG = cursor.fg, cursor.bg
+			}
 			if style.Invisible {
 				continue
 			}
@@ -176,8 +221,8 @@ func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bo
 					marks = r.CellGraphemes(x, marks[:0])
 					text = string(marks)
 				}
-				ts := gfx.TextStyle{Mono: true, MonoFace: v.Face, Weight: v.Weight, Size: size, Color: v.fade(color(fg)), Italic: style.Italic}
-				ts.Color = v.fade(adjustContrast(ts.Color, v.fade(color(bg)), v.MinimumContrast))
+				ts := gfx.TextStyle{Mono: true, MonoFace: v.Face, Weight: v.Weight, Size: size, Color: v.fade(color(glyphFG)), Italic: style.Italic}
+				ts.Color = v.fade(adjustContrast(ts.Color, v.fade(color(glyphBG)), v.MinimumContrast))
 				if style.Bold {
 					ts.Weight = min(900, max(700, v.Weight+300))
 				}
@@ -221,17 +266,16 @@ func cursorInk(colors *vt.Colors) vt.RGB {
 	return colors.Foreground
 }
 
-// drawBlockCursor draws the block fill before above-text images, matching
-// Ghostty, so images at z>=0 cover the cursor.
+// drawBlockCursor fills the block cursor behind cell text, as Ghostty does;
+// the text is drawn on top in the cursor's text color.
 func (v *View) drawBlockCursor(c *gfx.Canvas, bar gfx.Rect, colors *vt.Colors) {
-	ink := cursorInk(colors)
-	c.Fill(bar, v.fade(gfx.RGBA(ink.R, ink.G, ink.B, .65)))
+	c.Fill(bar, v.fade(color(cursorInk(colors))))
 }
 
 // drawCursor draws the non-block cursor styles after the above-text images
 // and link hover, as Ghostty does.
-func (v *View) drawCursor(c *gfx.Canvas, bar gfx.Rect, cur vt.Cursor, colors *vt.Colors) {
-	switch cur.Style {
+func (v *View) drawCursor(c *gfx.Canvas, bar gfx.Rect, style vt.CursorStyle, colors *vt.Colors) {
+	switch style {
 	case vt.CursorUnderline:
 		bar.Y += bar.Height - 2
 		bar.Height = 2
@@ -239,19 +283,18 @@ func (v *View) drawCursor(c *gfx.Canvas, bar gfx.Rect, cur vt.Cursor, colors *vt
 		bar.Width = 2
 	}
 	ink := cursorInk(colors)
-	switch cur.Style {
+	switch style {
 	case vt.CursorBlockHollow:
 		c.Border(bar, 1, v.fade(color(ink)), gfx.RGBA(0, 0, 0, 0))
-	case vt.CursorBlock:
-		v.drawBlockCursor(c, bar, colors)
 	default:
 		c.Fill(bar, v.fade(color(ink)))
 	}
 }
 
 // draw draws the frame in Ghostty's layer order: background and padding,
-// images below backgrounds, cell backgrounds, images below text, text and
-// decorations, images above text, then the cursor.
+// images below backgrounds, cell backgrounds and selection, search match
+// highlights, images below text, block cursor fill, text and decorations,
+// images above text, link hover, non-block cursor, then the scrollbar.
 func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, h float32, focused bool) gfx.Rect {
 	size, selection := v.FontSize, v.Selection
 	colors := r.Colors()
@@ -272,16 +315,22 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	if len(v.virtual) > 0 {
 		v.collectHolders(r, cols, rows)
 	}
+	cursor, cRow, cX0, cX1 := cursorGeometry(r, cur, bounds, w, h)
+	var spans []terminal.SearchSpan
+	if v.Session != nil {
+		spans = v.Session.SearchSpans(cols, rows)
+	}
 	grid := gfx.Rect{X: bounds.X, Y: bounds.Y, Width: float32(cols) * w, Height: float32(rows) * h}
 	v.drawImages(c, imageLayerBelowBackground, grid)
 
 	v.drawBackgrounds(c, r, &colors, bounds, cols, rows, w, h, selection)
+	v.drawSearchHighlights(c, spans, bounds, w, h)
 	v.drawImages(c, imageLayerBelowText, grid)
 
-	showCursor := focused && cur.Visible && cur.InView
+	showCursor := cur.Visible && cur.InView
 	v.blinkHidden = false
 	v.blinkPending = false
-	if showCursor && cur.Blinking && c.WindowActive() && c.HasClock() && !v.Session.Ended() {
+	if showCursor && focused && cur.Blinking && c.WindowActive() && c.HasClock() && !v.Session.Ended() {
 		if !v.blinkFocused {
 			v.blinkFocused = true
 			v.blinkStart = c.Now()
@@ -295,15 +344,24 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	} else {
 		v.blinkFocused = false
 	}
-
-	v.drawTexts(c, r, &colors, bounds, cols, rows, w, h, size, selection)
-	if showCursor && cur.Style == vt.CursorBlock {
-		v.drawBlockCursor(c, cursor, &colors)
+	style := cur.Style
+	if !focused && style == vt.CursorBlock {
+		style = vt.CursorBlockHollow
 	}
+	block := cursorBlock{}
+	if showCursor && style == vt.CursorBlock {
+		v.drawBlockCursor(c, cursor, &colors)
+		block = cursorBlock{active: true, row: cRow, x0: cX0, x1: cX1, fg: colors.Background, bg: cursorInk(&colors)}
+	}
+
+	v.drawTexts(c, r, &colors, bounds, cols, rows, w, h, size, selection, spans, block)
 	v.drawImages(c, imageLayerAboveText, grid)
 	v.drawHover(c, bounds, cols, rows, w, h)
-	if showCursor && cur.Style != vt.CursorBlock {
-		v.drawCursor(c, cursor, cur, &colors)
+	if showCursor && style != vt.CursorBlock {
+		v.drawCursor(c, cursor, style, &colors)
+	}
+	if v.Session != nil {
+		v.drawScrollbar(c, pane, &colors)
 	}
 	return cursor
 }

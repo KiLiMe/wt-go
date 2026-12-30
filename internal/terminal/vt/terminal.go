@@ -559,6 +559,20 @@ func (t *Terminal) CellAt(x, y int) (GridRef, bool) {
 	return ref, terminalGridRef(t.h, p, &ref) == 0
 }
 
+// CellWide returns how wide the cell at column x of row y of the viewport is:
+// Narrow, WideChar, or a spacer half.
+func (t *Terminal) CellWide(x, y int) Wide {
+	ref, found := t.CellAt(x, y)
+	if !found {
+		return Narrow
+	}
+	var raw uint64
+	if !ok(call(fnGridRefCell, uintptr(unsafe.Pointer(&ref)), uintptr(unsafe.Pointer(&raw)))) {
+		return Narrow
+	}
+	return Wide(cell.wide.of(raw))
+}
+
 // SetResizePullBack sets whether growing the screen pulls rows back from
 // the scrollback, which a pseudo-terminal keeping its own screen, as
 // Windows' ConPTY, cannot follow.
