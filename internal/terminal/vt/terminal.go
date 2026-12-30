@@ -204,9 +204,9 @@ func NewTerminal(cols, rows int, effects Effects) (*Terminal, error) {
 	t.setValue(optDeviceAttributes, cbDeviceAttributes)
 	t.setValue(optDesktopNotification, cbDesktopNotification)
 	t.setValue(optProgressReport, cbProgressReport)
-	// Images of the Kitty graphics protocol are refused until SetImageLimit
-	// takes them, so that programs fall back to something else.
-	t.SetImageLimit(0)
+	// Match the desktop session's default budget so direct users of the VT
+	// layer see Kitty graphics unless they lower the limit themselves.
+	t.SetImageLimit(DefaultImageLimit)
 	return t, nil
 }
 

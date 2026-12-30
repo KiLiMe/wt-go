@@ -102,6 +102,7 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	if err != nil {
 		return nil, err
 	}
+	s.screen.SetImageLimit(vt.DefaultImageLimit)
 	defer func() {
 		if err != nil {
 			s.Close()
@@ -382,6 +383,38 @@ func (s *Session) Pwd() string           { return s.screen.Pwd() }
 func (s *Session) MouseShape() int       { return s.screen.MouseShape() }
 func (s *Session) MouseShapeAsked() bool { return s.screen.MouseShapeAsked() }
 func (s *Session) MouseTracking() bool   { return s.screen.MouseTracking() }
+
+// Placements calls fn with each Kitty graphics placement that shows on the
+// current screen.
+func (s *Session) Placements(fn func(vt.Placement)) {
+	if s.screen != nil {
+		s.screen.Placements(fn)
+	}
+}
+
+// Image returns a Kitty graphics image's pixels, copied.
+func (s *Session) Image(id uint32) (vt.Image, bool) {
+	if s.screen == nil {
+		return vt.Image{}, false
+	}
+	return s.screen.Image(id)
+}
+
+// SetImageLimit sets the Kitty graphics memory budget, zero refusing images.
+func (s *Session) SetImageLimit(bytes uint64) {
+	if s.screen != nil {
+		s.screen.SetImageLimit(bytes)
+	}
+}
+
+// ImageGeneration returns the generation of a Kitty graphics image, zero when
+// it is absent or its pixels have not arrived.
+func (s *Session) ImageGeneration(id uint32) uint64 {
+	if s.screen == nil {
+		return 0
+	}
+	return s.screen.ImageGeneration(id)
+}
 
 // HyperlinkAt returns the OSC 8 URI at a cell of the viewport, or "".
 func (s *Session) HyperlinkAt(col, row int) string {

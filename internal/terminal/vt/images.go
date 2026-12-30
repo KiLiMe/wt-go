@@ -36,6 +36,10 @@ const (
 	placementSourceH = 9
 )
 
+// DefaultImageLimit is the default Kitty graphics memory budget, matching mygo's
+// plugin default (320 MiB).
+const DefaultImageLimit uint64 = 320 << 20
+
 // ImageFormat is how an image's pixels are laid out (GhosttyKittyImageFormat).
 type ImageFormat int32
 

@@ -1102,3 +1102,94 @@ func TestTabsListInactiveIconsDim(t *testing.T) {
 		t.Fatal("no solid preset pixel found in active row mark")
 	}
 }
+
+func TestStripActiveCloseColors(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := store.Default()
+	cfg.Language = "en"
+	cfg.Theme = "light"
+	cfg.ColorScheme = "Dracula"
+	cfg.TabWidth = "equal"
+	w, s := openStripWindow(t, 900, 600, cfg)
+	w.tabs.Tabs[0].Name = "PowerShell 7"
+	addDummyTabs(w, "Second")
+	if err := s.Move(450, 300); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	colors := palette.Resolve(cfg)
+	ch := resolveChrome(cfg, colors)
+	termFG := rgbOf(gfx.RGB24(colors.Foreground))
+	termBG := rgbOf(gfx.RGB24(colors.Background))
+	activeClose, ok := findNode(s, locales.CloseTab(), gfx.RoleButton, 0)
+	if !ok {
+		t.Fatal("active terminal close button missing")
+	}
+	img, err := s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regionHasPalette(t, img, activeClose.Bounds.X+5, activeClose.Bounds.Y+5, 16, 16, [][3]uint8{termFG}) {
+		t.Fatalf("active terminal close icon lacks terminal foreground %v", termFG)
+	}
+	// Hover background is 16% of the terminal foreground over the terminal tab.
+	bx, by := activeClose.Bounds.X+activeClose.Bounds.Width/2, activeClose.Bounds.Y+activeClose.Bounds.Height/2
+	if err := s.Move(bx, by); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	hoverImg, err := s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	px := hoverImg.RGBAAt(int(activeClose.Bounds.X+3), int(activeClose.Bounds.Y+13))
+	got := [3]uint8{px.R, px.G, px.B}
+	want := [3]uint8{
+		uint8(float32(termBG[0])*.84 + float32(termFG[0])*.16),
+		uint8(float32(termBG[1])*.84 + float32(termFG[1])*.16),
+		uint8(float32(termBG[2])*.84 + float32(termFG[2])*.16),
+	}
+	if !pixelMatches(got, want, 12) {
+		t.Fatalf("active terminal close hover = %v, want terminal foreground 16%% blend %v", got, want)
+	}
+	if pixelMatches(got, termBG, 4) {
+		t.Fatalf("active terminal close hover did not paint: %v", got)
+	}
+
+	// The active settings tab keeps the chrome text and hover colors instead.
+	if !w.dispatch(action.Settings, false) {
+		t.Fatal("settings did not open")
+	}
+	if err := s.Move(450, 300); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	settingsClose, ok := findNode(s, locales.CloseTab(), gfx.RoleButton, 0)
+	if !ok {
+		t.Fatal("active settings close button missing")
+	}
+	img, err = s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	themeText := rgbOf(ch.text)
+	if !regionHasPalette(t, img, settingsClose.Bounds.X+5, settingsClose.Bounds.Y+5, 16, 16, [][3]uint8{themeText}) {
+		t.Fatalf("active settings close icon lacks theme text %v", themeText)
+	}
+	if err := s.Move(settingsClose.Bounds.X+settingsClose.Bounds.Width/2, settingsClose.Bounds.Y+settingsClose.Bounds.Height/2); err != nil {
+		t.Fatal(err)
+	}
+	s.Frame()
+	hoverImg, err = s.Image()
+	if err != nil {
+		t.Fatal(err)
+	}
+	px = hoverImg.RGBAAt(int(settingsClose.Bounds.X+3), int(settingsClose.Bounds.Y+13))
+	got = [3]uint8{px.R, px.G, px.B}
+	if !pixelMatches(got, rgbOf(ch.hover), 6) {
+		t.Fatalf("active settings close hover = %v, want theme hover %v", got, rgbOf(ch.hover))
+	}
+	if pixelMatches(got, termFG, 4) {
+		t.Fatalf("active settings close hover used terminal foreground %v (got %v, theme text %v, hover %v)", termFG, got, themeText, rgbOf(ch.hover))
+	}
+}

@@ -104,6 +104,9 @@
 | ADR-96 | 溢出时「全部标签页」列表作为模态浮层：含视野外与设置标签，顺序字母模糊稳定排序、换行全名、选中行滚入视野，仅文本实际变化重置选择/滚动；进入 `modalToken`/`modalKeys`，关闭清 `w.focus` 并在设置页恢复打开前/最后设置控件焦点 | 有效 |
 | ADR-97 | `modalKeyID` 保留命名键修饰符（plain Tab 与 Ctrl+Tab 分离）；`modalSwallow` 以同 base key/text 且当前修饰符为记录修饰符子集匹配（松开 Shift/Ctrl 仍吞，新增修饰符不误吞）；`modalToken.active()` 只比较实际上下文字段，`hasModalContext()` 不因序列号永久为真 | 有效 |
 | ADR-98 | 标签拖动在窗口失活/失焦/平台 PointerCancel/捕获丢失时立即取消并停掉自动滚动帧（`OnPointer` Exit + `OnDeactivate` + `OnFocusLost` + PointerPass 捕获检查 + `autoScrollDrag` 的 `WindowActive` 检查）；活动设置标签背景改用主题背景；全部标签列表非活动图标与标签条一致用 0.85 alpha | 有效 |
+| ADR-99 | 主版 main 的 `legacy/internal/app/terminal_options.go` 从未启用 `terminal.Options.ShellIntegration`，故不移植 zsh 注入/OSC 133 提示符装饰或退出码 UI；VT 层 `RowPrompt` 的 OSC 133 语义保留供将来使用 | 有效 |
+| ADR-100 | 内联图片对齐 main：`Session` 默认 Kitty 图片预算 320 MiB（移除默认 0），支持 PNG/RGB/RGBA/GrayAlpha/Gray 转 premultiplied BGRA 并按 `ImageID+Generation` 缓存、未出现即淘汰；每代新 `Bitmap.ID`/`Version`；按 z 分三层（低于背景/低于文字/高于文字）并裁剪到 padding 内网格；虚拟 U+10EEEE 占位符按 mygo 居中缩放与行/列/ID 规则实现 | 有效 |
+| ADR-101 | 活动终端标签关闭按钮跟随终端前景色、hover 为前景 16% alpha；活动设置标签关闭按钮用窗口主题 `text`/`hover`（对齐 legacy closeButton） | 有效 |
 
 ---
 

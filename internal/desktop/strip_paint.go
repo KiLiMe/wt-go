@@ -125,14 +125,22 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 	}
 
 	// The close button only shows for the active or hovered tab; its room
-	// stays reserved by the name width so tabs never change width.
+	// stays reserved by the name width so tabs never change width. An active
+	// terminal tab takes the terminal foreground (and 16% of it for hover),
+	// while a settings tab keeps the chrome text/hover it sits on.
+	closeInk, closeHover := t.text, t.hover
+	if active && !w.isSettingsTab(tab) {
+		closeInk = w.fade(gfx.RGB24(w.colors.Foreground))
+		closeHover = closeInk
+		closeHover.Alpha *= .16
+	}
 	if r.Width >= 54 && (active || tabHovered) {
 		if visClose := intersectRect(tg.close, g.viewport); visClose.Width > 0 {
 			c.HitWithOptions(closeID, visClose, locales.CloseTab(), gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
 			if closeHovered {
-				c.Rounded(tg.close, 4, t.hover)
+				c.Rounded(tg.close, 4, closeHover)
 			}
-			c.DrawIcon(icons.CloseLine, gfx.Rect{X: tg.close.X + 5, Y: tg.close.Y + 5, Width: 16, Height: 16}, t.text)
+			c.DrawIcon(icons.CloseLine, gfx.Rect{X: tg.close.X + 5, Y: tg.close.Y + 5, Width: 16, Height: 16}, closeInk)
 			if c.Clicked(closeID) {
 				w.requestTab(tg.index)
 				c.RequestFrame()
