@@ -63,6 +63,7 @@ func (w *Window) windowDeactivated() gfx.EventResult {
 	w.windowInactive = true
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
+	w.clearPreedit()
 	res := w.cancelTabDragForWindow()
 	res.Repaint = true
 	return res
@@ -71,6 +72,7 @@ func (w *Window) windowDeactivated() gfx.EventResult {
 func (w *Window) windowFocusLost() gfx.EventResult {
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
+	w.clearPreedit()
 	res := w.cancelTabDragForWindow()
 	res.Repaint = true
 	return res
@@ -153,6 +155,10 @@ func (w *Window) windowPointer(ev gfx.PointerEvent) gfx.EventResult {
 		res := w.cancelTabDragForWindow()
 		res.Repaint = true
 		return res
+	}
+	if ev.Kind == gfx.PointerDown && w.viewForTarget(ev.Target) == nil {
+		w.clearPreedit()
+		return gfx.EventResult{}
 	}
 	if ev.Kind != gfx.PointerMove {
 		return gfx.EventResult{}

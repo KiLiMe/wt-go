@@ -66,6 +66,9 @@ type View struct {
 	textCache          []cachedTextRow
 	textBuilds         uint64
 	textOwner          uint32
+	foreground         vt.RGB
+	colorsSet          bool
+	preedit            app.TextState
 	pointerX, pointerY float32
 	pointerIn          bool
 	pointerMods        gfx.Modifiers
@@ -197,6 +200,9 @@ func (v *View) fade(c gfx.Color) gfx.Color {
 }
 
 func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
+	if !focused {
+		v.ClearPreedit()
+	}
 	if bounds.Width <= 0 || bounds.Height <= 0 {
 		return
 	}

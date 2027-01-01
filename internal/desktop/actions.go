@@ -399,6 +399,7 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 				v.Session.Close()
 			}
 			w.cancelPendingPastes()
+			w.clearPreedit()
 		}
 	case action.PaneCloseOthers:
 		if tab != nil && !w.isSettingsTab(tab) {

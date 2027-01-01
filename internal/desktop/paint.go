@@ -62,6 +62,9 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	w.syncModalContext()
 	w.syncTitle()
 	w.lastFocused = c.Focused()
+	if !w.lastFocused.IsZero() && !w.isTerminalTarget(w.lastFocused) {
+		w.clearPreedit()
+	}
 	if w.showingSettings() && !w.hasOverlay() && isSettingsControlID(w.lastFocused) {
 		w.lastSettingsFocus = w.lastFocused
 	}

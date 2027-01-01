@@ -10,16 +10,154 @@ import (
 )
 
 func (v *View) Text(app.TextInputContext) *app.TextInput {
-	if v.Session.Ended() {
+	if v.Session == nil || v.Session.Ended() {
 		return nil
 	}
-	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.EffectiveFontSize(), MonoFace: v.Face, AltSendsEscape: true, KeyReleases: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
-		if e.Kind == app.TextInsert || e.Kind == app.TextPaste {
-			v.blinkFocused = false // typing shows the cursor again
-			return app.TextState{}, v.Session.Text(e.Text, e.Kind == app.TextPaste)
+	return &app.TextInput{
+		Bounds:         v.preeditBounds(),
+		FontSize:       v.EffectiveFontSize(),
+		Weight:         v.Weight,
+		MonoFace:       v.Face,
+		Color:          v.preeditColor(),
+		State:          v.preedit,
+		CopyOverride:   true,
+		CopyText:       v.Session.Selection,
+		AltSendsEscape: true,
+		KeyReleases:    true,
+		OnEvent:        v.textEvent,
+	}
+}
+
+// ClearPreedit drops an input-method composition when the terminal loses focus
+// or leaves the input target, so returning later cannot resurrect stale text.
+func (v *View) ClearPreedit() {
+	v.preedit = app.TextState{}
+}
+
+// preeditColor is the terminal's current default foreground, faded with the
+// view's opacity so a composition matches committed grid text. Viva's
+// TextInput has no background or selection-color field; its terminal preedit
+// surface draws only glyphs and the composition underline over the grid.
+func (v *View) preeditColor() gfx.Color {
+	fg := v.foreground
+	if !v.colorsSet {
+		fg = vt.RGB{R: 220, G: 222, B: 228}
+		if v.Session != nil {
+			if defaults := v.Session.DefaultColors(); defaults.HasForeground {
+				fg = defaults.Foreground
+			}
 		}
-		return app.TextState{}, nil
-	}}
+	}
+	return v.fade(color(fg))
+}
+
+// preeditBounds starts at the cursor cell and spans the remaining row of the
+// pane, avoiding the scrollbar track when scrollback is present. Viva's
+// terminal preedit draws on the grid cells and clips to Bounds, so a one-cell
+// box would cut off multi-character compositions. X/Y and Height stay at the
+// cursor cell, which is also where the native candidate window is anchored.
+func (v *View) preeditBounds() gfx.Rect {
+	cw, ch := v.cellW, v.cellH
+	if cw <= 0 {
+		cw = v.cursor.Width
+	}
+	if cw <= 0 {
+		cw = 1
+	}
+	if ch <= 0 {
+		ch = v.cursor.Height
+	}
+	if ch <= 0 {
+		ch = 16
+	}
+	x, y := v.cursor.X, v.cursor.Y
+	h := v.cursor.Height
+	if h <= 0 {
+		h = ch
+	}
+	inner := v.bounds
+	pane := v.paneBounds
+	if pane.Width <= 0 || pane.Height <= 0 {
+		pane = inner
+	}
+	if inner.Width <= 0 || inner.Height <= 0 {
+		inner = pane
+	}
+	if inner.Width > 0 {
+		if x < inner.X {
+			x = inner.X
+		}
+		if maxX := inner.X + inner.Width - cw; x > maxX {
+			x = max(inner.X, maxX)
+		}
+	}
+	if inner.Height > 0 {
+		if y < inner.Y {
+			y = inner.Y
+		}
+		if maxY := inner.Y + inner.Height - h; y > maxY {
+			y = max(inner.Y, maxY)
+		}
+	}
+	right := inner.X + inner.Width
+	if cols := int(inner.Width / cw); cols > 0 {
+		// The text grid uses whole cells; leftover DIPs after the last column
+		// are not part of the terminal's row.
+		right = inner.X + float32(cols)*cw
+	}
+	if right <= inner.X {
+		return gfx.Rect{X: x, Y: y, Width: cw, Height: h}
+	}
+	if v.Session != nil && scrollbarScrolls(v.Session.Scrollbar()) && pane.Width > 0 {
+		if barLeft := pane.X + pane.Width - scrollbarTrackWidth; barLeft < right {
+			right = barLeft
+		}
+	}
+	if pane.Width > 0 {
+		if paneRight := pane.X + pane.Width; right > paneRight {
+			right = paneRight
+		}
+	}
+	// A cursor already under a wide bar or at the last pane column still needs
+	// its cell (Viva rejects a zero-width editor); never exceed the inner box.
+	minRight := x + cw
+	if right < minRight {
+		right = minRight
+	}
+	if maxRight := inner.X + inner.Width; right > maxRight {
+		right = max(minRight, maxRight)
+	}
+	return gfx.Rect{X: x, Y: y, Width: max(cw, right-x), Height: h}
+}
+
+func (v *View) textEvent(e app.TextEvent) (app.TextState, error) {
+	switch e.Kind {
+	case app.TextInsert, app.TextPaste:
+		v.blinkFocused = false // typing shows the cursor again
+		v.ClearPreedit()
+		return app.TextState{}, v.Session.Text(e.Text, e.Kind == app.TextPaste)
+	case app.TextSetMarked:
+		end := utf8.RuneCountInString(e.Text)
+		if end == 0 {
+			v.ClearPreedit()
+			return v.preedit, nil
+		}
+		// A terminal preedit has no caret or selection; keeping Selection at
+		// zero also keeps Windows IMM32's candidate cell at the cursor (its
+		// alignedCaretX uses the selection end) instead of at the end of the
+		// composition.
+		v.preedit = app.TextState{
+			Value:       e.Text,
+			Composition: app.TextRange{Start: 0, End: end},
+			Composing:   true,
+		}
+		return v.preedit, nil
+	case app.TextUnmark, app.TextCancelComposition:
+		v.ClearPreedit()
+		return v.preedit, nil
+	default:
+		return v.preedit, nil
+	}
 }
 
 var keys = map[gfx.Key]vt.Key{

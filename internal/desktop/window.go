@@ -168,6 +168,7 @@ func (w *Window) insertTab(tab *pane.Tab) {
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
 	w.cancelPendingPastes()
+	w.clearPreedit()
 	if w.settings.NewTabPosition == "first" {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
@@ -195,6 +196,7 @@ func (w *Window) activateTab(i int) {
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
 	w.cancelPendingPastes()
+	w.clearPreedit()
 	w.tabs.Active = i
 	w.focus = 0
 	w.revealTab()
@@ -421,6 +423,7 @@ func (w *Window) split(dir layout.Dir) error {
 	}
 	w.clearHeldKeys()
 	w.cancelPendingPastes()
+	w.clearPreedit()
 	return nil
 }
 
@@ -436,6 +439,7 @@ func (w *Window) closeTab(i int) {
 	if wasActive {
 		w.clearHeldKeys()
 		w.cancelPendingPastes()
+		w.clearPreedit()
 	}
 	if tab == w.settingsTab {
 		w.closeSettingsState()
@@ -467,6 +471,34 @@ func (w *Window) Close() {
 	}
 }
 
+// isTerminalTarget reports whether id is a terminal pane hit in any tab.
+func (w *Window) isTerminalTarget(id gfx.ID) bool {
+	if id.IsZero() {
+		return false
+	}
+	for _, tab := range w.tabs.Tabs {
+		for _, n := range tab.Panes() {
+			if terminalID(n.ID) == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// clearPreedit ends input-method compositions on every terminal view when the
+// terminal loses its keyboard context (non-terminal text provider, focus loss,
+// tab/pane change, or a click on another control).
+func (w *Window) clearPreedit() {
+	for _, tab := range w.tabs.Tabs {
+		for _, v := range w.views.All(tab) {
+			if v != nil {
+				v.ClearPreedit()
+			}
+		}
+	}
+}
+
 func (w *Window) active() *termview.View {
 	if t, ok := w.tabs.Front(); ok && t.Focus != nil {
 		return w.views.Get(t.Focus.ID)
@@ -494,6 +526,7 @@ func (w *Window) focusPane(tab *pane.Tab, node *pane.Node) {
 	if tab == nil || node == nil || tab.Focus == node {
 		return
 	}
+	w.clearPreedit()
 	tab.Focus = node
 	w.clearHeldKeys()
 	w.cancelPendingPastes()
@@ -510,6 +543,7 @@ func (w *Window) movePaneFocus(tab *pane.Tab, dir pane.Direction) {
 	if tab.Focus != before {
 		w.clearHeldKeys()
 		w.cancelPendingPastes()
+		w.clearPreedit()
 	}
 }
 
@@ -550,25 +584,33 @@ func (w *Window) text(ctx app.TextInputContext) *app.TextInput {
 }
 
 func (w *Window) rawText(ctx app.TextInputContext) *app.TextInput {
+	// Any non-terminal native text provider takes the keyboard away from the
+	// terminal: drop its composition before returning the provider's own state.
 	if w.about != nil || w.renaming != nil || w.question != nil {
+		w.clearPreedit()
 		if w.renaming != nil {
 			return w.renameText()
 		}
 		return nil
 	}
 	if w.pal != nil {
+		w.clearPreedit()
 		return w.paletteText()
 	}
 	if w.tabsList != nil {
+		w.clearPreedit()
 		return w.tabsListText()
 	}
 	if w.showingSettings() {
+		w.clearPreedit()
 		return w.preferencesText(ctx)
 	}
 	if w.menu || w.tabMenu != nil || w.termMenu != nil {
+		w.clearPreedit()
 		return nil
 	}
 	if w.prompt != nil {
+		w.clearPreedit()
 		return w.promptText()
 	}
 	if v := w.active(); v != nil {

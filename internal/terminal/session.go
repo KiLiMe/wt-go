@@ -324,6 +324,15 @@ func (s *Session) Key(k vt.KeyEvent) error {
 
 func (s *Session) Scroll(rows int) { s.screen.ScrollBy(rows) }
 
+// DefaultColors returns the terminal's configured default colors (before any
+// program-set OSC overrides), which a view can use before its first paint.
+func (s *Session) DefaultColors() vt.TermColors {
+	if s.screen == nil {
+		return vt.TermColors{}
+	}
+	return s.screen.Colors(true)
+}
+
 // Scrollbar reports where the viewport is in the screen and its scrollback.
 func (s *Session) Scrollbar() vt.Scrollbar {
 	if s.screen == nil {

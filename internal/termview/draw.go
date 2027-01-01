@@ -279,6 +279,7 @@ func (v *View) drawCursor(c *gfx.Canvas, bar gfx.Rect, style vt.CursorStyle, col
 func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, h float32, focused bool) gfx.Rect {
 	size, selection := v.EffectiveFontSize(), v.Selection
 	colors := r.Colors()
+	v.foreground, v.colorsSet = colors.Foreground, true
 	c.Fill(bounds, v.fade(color(colors.Background)))
 	cur := r.Cursor()
 	cursor := gfx.Rect{X: bounds.X + float32(cur.X)*w, Y: bounds.Y + float32(cur.Y)*h, Width: w, Height: h}
