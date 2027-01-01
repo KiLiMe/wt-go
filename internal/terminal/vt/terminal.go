@@ -588,29 +588,46 @@ func (t *Terminal) SetResizePullBack(v bool) {
 // RowText returns the text of row y of the viewport, and the column of
 // each of its runes.
 func (t *Terminal) RowText(y int) (text []rune, cols []int) {
+	text, cols, _ = t.RowTextCells(y)
+	return text, cols
+}
+
+// RowTextCells is RowText with the cell width of each rune (2 for a wide
+// character; placeholder width follows its cell). Trailing empty padding cells
+// are omitted while actual space glyphs and interior empty cells stay as spaces.
+func (t *Terminal) RowTextCells(y int) (text []rune, cols []int, widths []int) {
 	c, _ := t.Size()
 	var buf [16]uint32
+	var synthetic []bool
 	for x := range c {
 		ref, found := t.CellAt(x, y)
 		if !found {
 			break
 		}
+		width := 1
 		var raw uint64
 		if ok(call(fnGridRefCell, uintptr(unsafe.Pointer(&ref)), uintptr(unsafe.Pointer(&raw)))) {
-			if w := Wide(cell.wide.of(raw)); w == SpacerTail || w == SpacerHead {
+			switch Wide(cell.wide.of(raw)) {
+			case SpacerTail, SpacerHead:
 				continue
+			case WideChar:
+				width = 2
 			}
 		}
 		var n uintptr
 		if !ok(call(fnGridRefGraphemes, uintptr(unsafe.Pointer(&ref)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), uintptr(unsafe.Pointer(&n)))) || n == 0 {
-			text, cols = append(text, ' '), append(cols, x)
+			text, cols, widths, synthetic = append(text, ' '), append(cols, x), append(widths, width), append(synthetic, true)
 			continue
 		}
 		for _, r := range buf[:n] {
-			text, cols = append(text, rune(r)), append(cols, x)
+			text, cols, widths, synthetic = append(text, rune(r)), append(cols, x), append(widths, width), append(synthetic, false)
 		}
 	}
-	return text, cols
+	end := len(text)
+	for end > 0 && synthetic[end-1] {
+		end--
+	}
+	return text[:end], cols[:end], widths[:end]
 }
 
 // RowPrompt is how a row belongs to a shell's prompt, which the shell

@@ -8,9 +8,10 @@ import (
 	"unicode/utf8"
 )
 
-// urlPattern finds URLs programs print as text. A URL ends at the first
-// non-ASCII character, so CJK prose following one with no space is not eaten.
-var urlPattern = regexp.MustCompile(`(?i)(?:(?:https?|ftp|file)://|mailto:)[^\s"'<>\x60\x00-\x1f\x7f-\x{10ffff}]+`)
+// urlPattern finds URLs programs print as text. Its explicit printable ASCII
+// class excludes whitespace, double quote, single quote, angle brackets and
+// backtick, and stops before non-ASCII prose following a URL with no space.
+var urlPattern = regexp.MustCompile(`(?i)(?:(?:https?|ftp|file)://|mailto:)[\x21\x23-\x26\x28-\x3b\x3d\x3f-\x5f\x61-\x7e]+`)
 
 // proseDelimiters end a path printed in Chinese or Japanese prose, which puts
 // no space around it; a quoted path may hold them.
@@ -41,15 +42,34 @@ var quotedPlace = regexp.MustCompile(`^:\d+(?::\d+)?`)
 // (GitHub).
 var pathPlace = regexp.MustCompile(`:(\d+)(?::(\d+))?:?$|\((\d+)(?:,(\d+))?\)$|#L(\d+)(?:C(\d+))?$`)
 
+func derivedWidths(cols []int) []int {
+	widths := make([]int, len(cols))
+	for i := range cols {
+		widths[i] = 1
+		if i+1 < len(cols) && cols[i+1] > cols[i] {
+			widths[i] = cols[i+1] - cols[i]
+		}
+	}
+	return widths
+}
+
 func runeSpan(cols []int, target, start, end int) (int, int, bool) {
-	if start < 0 || end <= start || end > len(cols) {
+	return runeSpanWide(cols, derivedWidths(cols), target, start, end)
+}
+
+// runeSpanWide maps a rune interval to the linear cell span it covers,
+// including the tail columns of wide characters, and reports whether target
+// (also a linear cell index) falls inside it.
+func runeSpanWide(cols, widths []int, target, start, end int) (int, int, bool) {
+	if start < 0 || end <= start || end > len(cols) || len(widths) != len(cols) {
 		return 0, 0, false
 	}
 	c0 := cols[start]
-	c1 := cols[end-1]
-	// A wide cell covers the column next to its rune's start.
-	if end < len(cols) && cols[end] > c1+1 {
-		c1 = cols[end] - 1
+	c1 := cols[start] + max(widths[start], 1) - 1
+	for i := start + 1; i < end; i++ {
+		if hi := cols[i] + max(widths[i], 1) - 1; hi > c1 {
+			c1 = hi
+		}
 	}
 	if target >= c0 && target <= c1 {
 		return c0, c1, true
@@ -60,6 +80,10 @@ func runeSpan(cols []int, target, start, end int) (int, int, bool) {
 // urlAtRow returns the URL at column target of a row, with punctuation that
 // ends the sentence rather than the URL trimmed off.
 func urlAtRow(text []rune, cols []int, target int) (linkHit, bool) {
+	return urlAtLine(text, cols, derivedWidths(cols), target)
+}
+
+func urlAtLine(text []rune, cols, widths []int, target int) (linkHit, bool) {
 	s := string(text)
 	for _, m := range urlPattern.FindAllStringIndex(s, -1) {
 		u := trimURL(s[m[0]:m[1]])
@@ -68,7 +92,7 @@ func urlAtRow(text []rune, cols []int, target int) (linkHit, bool) {
 		}
 		start := utf8.RuneCountInString(s[:m[0]])
 		end := start + utf8.RuneCountInString(u)
-		if c0, c1, ok := runeSpan(cols, target, start, end); ok {
+		if c0, c1, ok := runeSpanWide(cols, widths, target, start, end); ok {
 			return linkHit{kind: "url", text: u, start: c0, end: c1, ok: true}, true
 		}
 	}
@@ -99,6 +123,10 @@ func trimURL(u string) string {
 // paths with spaces, paths embedded in an option or punctuation, and the
 // :line(:col) place compilers append.
 func pathAtRow(text []rune, cols []int, target int) (linkHit, bool) {
+	return pathAtLine(text, cols, derivedWidths(cols), target)
+}
+
+func pathAtLine(text []rune, cols, widths []int, target int) (linkHit, bool) {
 	s := string(text)
 	span := func(a, b int) (int, int, bool) {
 		if b <= a {
@@ -106,7 +134,7 @@ func pathAtRow(text []rune, cols []int, target int) (linkHit, bool) {
 		}
 		start := utf8.RuneCountInString(s[:a])
 		end := start + utf8.RuneCountInString(s[a:b])
-		return runeSpan(cols, target, start, end)
+		return runeSpanWide(cols, widths, target, start, end)
 	}
 	// A quoted path first, as it may hold spaces and what the tokens below
 	// would split on.

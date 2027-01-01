@@ -218,16 +218,26 @@ func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bo
 // drawHover draws the link hover underline after the above-text images, as
 // Ghostty does, so a z>=0 image cannot hide it.
 func (v *View) drawHover(c *gfx.Canvas, bounds gfx.Rect, cols, rows int, w, h float32) {
-	if !v.hoverActive || v.hoverRow < 0 || v.hoverRow >= rows {
+	if !v.hoverActive {
 		return
 	}
-	x0, x1 := max(v.hoverStart, 0), min(v.hoverEnd, cols-1)
-	if x0 > x1 {
-		return
+	ink := v.fade(gfx.RGB(0x4d, 0xa6, 0xff))
+	segments := v.hoverSegments
+	if len(segments) == 0 && v.hoverRow >= 0 && v.hoverRow < rows {
+		segments = []linkSegment{{row: v.hoverRow, x0: v.hoverStart, x1: v.hoverEnd}}
 	}
-	rect := gfx.Rect{X: bounds.X + w*float32(x0), Y: bounds.Y + h*float32(v.hoverRow), Width: w * float32(x1-x0+1), Height: h}
-	line := gfx.Rect{X: rect.X, Y: rect.Y + h - 2, Width: rect.Width, Height: 1}
-	c.Fill(line, v.fade(gfx.RGB(0x4d, 0xa6, 0xff)))
+	for _, seg := range segments {
+		if seg.row < 0 || seg.row >= rows {
+			continue
+		}
+		x0, x1 := max(seg.x0, 0), min(seg.x1, cols-1)
+		if x0 > x1 {
+			continue
+		}
+		rect := gfx.Rect{X: bounds.X + w*float32(x0), Y: bounds.Y + h*float32(seg.row), Width: w * float32(x1-x0+1), Height: h}
+		line := gfx.Rect{X: rect.X, Y: rect.Y + h - 2, Width: rect.Width, Height: 1}
+		c.Fill(line, ink)
+	}
 }
 
 func cursorInk(colors *vt.Colors) vt.RGB {

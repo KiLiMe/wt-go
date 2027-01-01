@@ -3,23 +3,88 @@ package termview
 import (
 	"net/url"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/vivaui/viva/gfx"
 )
 
-var (
-	urlExpr   = regexp.MustCompile(`(?i)(?:https?|ftp)://[^\s"'<>]+|mailto:[^\s"'<>]+`)
-	tokenExpr = regexp.MustCompile(`\S+`)
-)
+type linkSegment struct {
+	row, x0, x1 int
+}
 
 type linkHit struct {
 	kind, text string
-	start, end int // columns, inclusive
+	// start/end are the inclusive columns of the hit on the row that was
+	// probed; segments holds every row span of a soft-wrapped link.
+	start, end int
+	segments   []linkSegment
 	ok         bool
+}
+
+// wrapBounds returns the logical line's visible rows around row: contiguous
+// rows joined by soft wraps, clamped to the viewport.
+func (v *View) wrapBounds(row, rows int) (top, bottom int) {
+	top, bottom = row, row
+	for top > 0 && v.Session.RowWrapped(top-1) {
+		top--
+	}
+	for bottom < rows-1 && v.Session.RowWrapped(bottom) {
+		bottom++
+	}
+	return top, bottom
+}
+
+// logicalRowText joins the wrapped rows top..bottom into one logical line,
+// mapping every rune to a linear viewport cell (row*cols + column) and its
+// cell width.
+func (v *View) logicalRowText(top, bottom, cols int) (linearCols, widths []int, runes []rune) {
+	for r := top; r <= bottom; r++ {
+		rt, rc, rw := v.Session.RowTextCells(r)
+		runes = append(runes, rt...)
+		for i, c := range rc {
+			linearCols = append(linearCols, r*cols+c)
+			w := 1
+			if i < len(rw) {
+				w = rw[i]
+			}
+			widths = append(widths, w)
+		}
+	}
+	return linearCols, widths, runes
+}
+
+func linearSegments(first, last, cols int) []linkSegment {
+	if cols <= 0 || last < first {
+		return nil
+	}
+	r0, r1 := first/cols, last/cols
+	segs := make([]linkSegment, 0, r1-r0+1)
+	for r := r0; r <= r1; r++ {
+		x0, x1 := 0, cols-1
+		if r == r0 {
+			x0 = first % cols
+		}
+		if r == r1 {
+			x1 = last % cols
+		}
+		segs = append(segs, linkSegment{row: r, x0: x0, x1: x1})
+	}
+	return segs
+}
+
+// segmentHit turns a linear cell hit (a..b inclusive) into one segment per
+// visible row and records the probed row's columns in start/end.
+func segmentHit(hit linkHit, a, b, cols, row int) linkHit {
+	hit.segments = linearSegments(a, b, cols)
+	for _, seg := range hit.segments {
+		if seg.row == row {
+			hit.start, hit.end = seg.x0, seg.x1
+			break
+		}
+	}
+	hit.ok = true
+	return hit
 }
 
 // linkAt returns the link under a viewport cell, when the switches and the
@@ -39,76 +104,58 @@ func (v *View) linkAt(col, row int, mods gfx.Modifiers, cols, rows int) linkHit 
 	if col < 0 || col >= cols || row < 0 || row >= rows {
 		return linkHit{}
 	}
+	top, bottom := v.wrapBounds(row, rows)
 	if v.Links.Program {
 		if uri := v.Session.HyperlinkAt(col, row); uri != "" {
-			start, end := col, col
-			for x := col - 1; x >= 0 && v.Session.HyperlinkAt(x, row) == uri; x-- {
-				start = x
+			at := func(i int) bool {
+				r, c := i/cols, i%cols
+				return r >= top && r <= bottom && v.Session.HyperlinkAt(c, r) == uri
 			}
-			for x := col + 1; x < cols && v.Session.HyperlinkAt(x, row) == uri; x++ {
-				end = x
+			a, b := row*cols+col, row*cols+col+1
+			for a > top*cols {
+				prev := a - 1
+				if prev/cols != a/cols && !v.Session.RowWrapped(prev/cols) {
+					break
+				}
+				if !at(prev) {
+					break
+				}
+				a--
 			}
-			return linkHit{kind: "program", text: uri, start: start, end: end, ok: true}
+			for b <= (bottom+1)*cols {
+				if b/cols > bottom {
+					break
+				}
+				if b/cols != (b-1)/cols && !v.Session.RowWrapped((b-1)/cols) {
+					break
+				}
+				if !at(b) {
+					break
+				}
+				b++
+			}
+			return segmentHit(linkHit{kind: "program", text: uri}, a, b-1, cols, row)
 		}
 	}
 	if !v.Links.URL && !v.Links.Path {
 		return linkHit{}
 	}
-	text, colsOf := v.Session.RowText(row)
-	if len(text) == 0 || len(colsOf) == 0 {
+	linearCols, widths, text := v.logicalRowText(top, bottom, cols)
+	if len(text) == 0 || len(linearCols) == 0 {
 		return linkHit{}
 	}
+	target := row*cols + col
 	if v.Links.URL {
-		if hit, ok := urlAtRow(text, colsOf, col); ok {
-			return hit
+		if hit, ok := urlAtLine(text, linearCols, widths, target); ok {
+			return segmentHit(hit, hit.start, hit.end, cols, row)
 		}
 	}
 	if v.Links.Path {
-		if hit, ok := pathAtRow(text, colsOf, col); ok {
-			return hit
+		if hit, ok := pathAtLine(text, linearCols, widths, target); ok {
+			return segmentHit(hit, hit.start, hit.end, cols, row)
 		}
 	}
 	return linkHit{}
-}
-
-func matchRow(runes []rune, cols []int, target int, expr *regexp.Regexp, accept func(string) bool) (linkHit, bool) {
-	var b strings.Builder
-	byteRunes := make([]int, 0, len(runes))
-	for i, r := range runes {
-		var buf [4]byte
-		n := utf8.EncodeRune(buf[:], r)
-		for j := 0; j < n; j++ {
-			byteRunes = append(byteRunes, i)
-		}
-		b.Write(buf[:n])
-	}
-	for _, loc := range expr.FindAllStringIndex(b.String(), -1) {
-		if len(byteRunes) == 0 || loc[0] >= len(byteRunes) || loc[1] <= loc[0] {
-			continue
-		}
-		start, end := byteRunes[loc[0]], byteRunes[min(loc[1]-1, len(byteRunes)-1)]
-		token := string(runes[start : end+1])
-		// Trim punctuation around a word without losing a :line suffix.
-		for len(token) > 0 && strings.ContainsAny(token[:1], "([{<'\"") {
-			start++
-			token = string(runes[start : end+1])
-		}
-		for len(token) > 0 && strings.ContainsAny(token[len(token)-1:], ".,;!?)]}>'\"") {
-			end--
-			token = string(runes[start : end+1])
-		}
-		if start > end || !accept(token) {
-			continue
-		}
-		if start >= len(cols) || end >= len(cols) {
-			continue
-		}
-		c0, c1 := cols[start], cols[end]
-		if target >= c0 && target <= c1 {
-			return linkHit{text: token, start: c0, end: c1, ok: true}, true
-		}
-	}
-	return linkHit{}, false
 }
 
 // PathWithoutPlace is a printed path with the ":line" or ":line:col" that
@@ -208,8 +255,9 @@ func (v *View) mouseLink(x, y float32, mods gfx.Modifiers) linkHit {
 
 func (v *View) updateHover(cols, rows int) {
 	v.hoverActive = false
+	v.hoverSegments = v.hoverSegments[:0]
 	v.barHover = v.pointerIn && v.overScrollbar(v.pointerX, v.pointerY)
-	if !v.pointerIn || v.cellW <= 0 || v.cellH <= 0 || v.barHover {
+	if !v.pointerIn || v.cellW <= 0 || v.cellH <= 0 || v.barHover || v.pressed && v.moved {
 		return
 	}
 	x := v.pointerX - v.bounds.X
@@ -224,7 +272,14 @@ func (v *View) updateHover(cols, rows int) {
 	}
 	v.hoverActive = true
 	v.hoverKind, v.hoverText = hit.kind, hit.text
-	v.hoverStart, v.hoverEnd, v.hoverRow = hit.start, hit.end, row
+	v.hoverSegments = append(v.hoverSegments[:0], hit.segments...)
+	v.hoverRow, v.hoverStart, v.hoverEnd = row, hit.start, hit.end
+	for _, seg := range hit.segments {
+		if seg.row == row {
+			v.hoverRow, v.hoverStart, v.hoverEnd = seg.row, seg.x0, seg.x1
+			break
+		}
+	}
 }
 
 // directory is where a relative printed path resolves: the shell's reported

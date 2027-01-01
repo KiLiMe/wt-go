@@ -54,33 +54,67 @@ func TestLooksLikePath(t *testing.T) {
 	}
 }
 
-func TestMatchRowKeepsPlaceForDisplay(t *testing.T) {
-	runes := []rune("at main.go:12:3 here")
-	cols := make([]int, len(runes))
+func productionURLHit(row, at string) (linkHit, bool) {
+	text := []rune(row)
+	cols := make([]int, len(text))
+	widths := make([]int, len(text))
 	for i := range cols {
-		cols[i] = i
+		cols[i], widths[i] = i, 1
 	}
-	hit, ok := matchRow(runes, cols, 4, tokenExpr, looksLikePath)
-	if !ok || hit.text != "main.go:12:3" {
-		t.Fatalf("hit = %+v ok=%v, want original word with place", hit, ok)
+	byteAt := strings.Index(row, at)
+	if byteAt < 0 {
+		panic("missing target " + at + " in " + row)
+	}
+	target := len([]rune(row[:byteAt]))
+	return urlAtLine(text, cols, widths, target)
+}
+
+func TestURLAtLineProduction(t *testing.T) {
+	const want = "https://example.com/a"
+	for _, tc := range []struct {
+		row, at, want string
+	}{
+		{`"https://example.com/a"`, "example", want},
+		{`'https://example.com/a'`, "example", want},
+		{`<https://example.com/a>`, "example", want},
+		{"`https://example.com/a`", "example", want},
+		{"https://example.com/a.", "example", want},
+		{"see (http://x.org/y), now", "x.org", "http://x.org/y"},
+		{"https://u:p@example.com:8080/a_b~c%20d?x=1&y=2#frag;z,w!v$*q(r)[s]-./", "example", "https://u:p@example.com:8080/a_b~c%20d?x=1&y=2#frag;z,w!v$*q(r)[s]-./"},
+		{"https://[::1]:8080/a", "::1", "https://[::1]:8080/a"},
+		{"HTTPS://Example.COM/A", "Example", "HTTPS://Example.COM/A"},
+		{"file:///tmp/a", "tmp", "file:///tmp/a"},
+		{"mailto:me@example.com", "me@", "mailto:me@example.com"},
+		{"https://example.com/a中文", "example", "https://example.com/a"},
+		{"https://例子.测试/a", "https", ""},
+	} {
+		hit, ok := productionURLHit(tc.row, tc.at)
+		if tc.want == "" {
+			if ok {
+				t.Errorf("urlAtLine(%q) = %+v, want no URL", tc.row, hit)
+			}
+			continue
+		}
+		if !ok || hit.text != tc.want {
+			t.Errorf("urlAtLine(%q at %q) = %+v ok=%v, want %q", tc.row, tc.at, hit, ok, tc.want)
+		}
+		if strings.ContainsAny(hit.text, "\"'<>\x60") {
+			t.Errorf("urlAtLine(%q) included wrapper character: %q", tc.row, hit.text)
+		}
 	}
 }
 
-func TestMatchRow(t *testing.T) {
-	runes := []rune("see https://example.com/a and /tmp/x.txt now")
-	cols := make([]int, len(runes))
+func TestPathAtRowProduction(t *testing.T) {
+	const row = "see main.go:12:3 now"
+	text := []rune(row)
+	cols := make([]int, len(text))
+	widths := make([]int, len(text))
 	for i := range cols {
-		cols[i] = i
+		cols[i], widths[i] = i, 1
 	}
-	if _, ok := matchRow(runes, cols, 6, urlExpr, func(string) bool { return true }); !ok {
-		t.Fatal("url not found")
-	}
-	hit, ok := matchRow(runes, cols, 31, tokenExpr, looksLikePath)
-	if !ok || hit.text != "/tmp/x.txt" {
-		t.Fatalf("path hit = %+v ok=%v", hit, ok)
-	}
-	if _, ok := matchRow(runes, cols, 2, tokenExpr, looksLikePath); ok {
-		t.Fatal("plain word matched a path")
+	hit, ok := pathAtLine(text, cols, widths, 6)
+	if !ok || hit.text != "main.go:12:3" {
+		t.Fatalf("pathAtLine = %+v ok=%v, want main.go:12:3", hit, ok)
 	}
 }
 

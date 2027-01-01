@@ -78,6 +78,7 @@ type View struct {
 	hoverRow           int
 	hoverStart         int
 	hoverEnd           int
+	hoverSegments      []linkSegment
 	hoverActive        bool
 	barHeld            bool
 	barSwallowRelease  bool

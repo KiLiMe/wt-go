@@ -254,6 +254,7 @@ func (v *View) Pointer(e gfx.PointerEvent) bool {
 	}
 	if v.scrollbarPointer(e) {
 		v.hoverActive = false
+		v.hoverSegments = nil
 		v.pressed = false
 		return true
 	}
@@ -312,6 +313,7 @@ func (v *View) HoverPointer(e gfx.PointerEvent) {
 	if e.Kind == gfx.PointerExit {
 		v.pointerIn = false
 		v.hoverActive = false
+		v.hoverSegments = nil
 		v.barHover = false
 		return
 	}
@@ -327,6 +329,7 @@ func (v *View) CancelPointer() {
 	v.pressed, v.moved = false, false
 	v.pointerIn = false
 	v.hoverActive = false
+	v.hoverSegments = nil
 	if v.Session != nil {
 		v.Session.CancelPointer()
 	}
@@ -338,6 +341,7 @@ func (v *View) ClearHover() bool {
 	changed := v.pointerIn || v.hoverActive || v.barHover
 	v.pointerIn = false
 	v.hoverActive = false
+	v.hoverSegments = nil
 	v.barHover = false
 	return changed
 }

@@ -474,3 +474,13 @@ func (s *Session) HyperlinkAt(col, row int) string {
 // RowText returns the text and column positions of a viewport row, for link
 // detection in the view.
 func (s *Session) RowText(row int) ([]rune, []int) { return s.screen.RowText(row) }
+
+// RowTextCells returns a row's text, columns and cell widths (2 for a wide
+// character; placeholder width follows its cell) for cross-wrap link matching.
+func (s *Session) RowTextCells(row int) ([]rune, []int, []int) { return s.screen.RowTextCells(row) }
+
+// RowWrapped reports whether a viewport row soft-wraps into the next.
+func (s *Session) RowWrapped(row int) bool {
+	_, wrap := s.screen.Row(row)
+	return wrap
+}
