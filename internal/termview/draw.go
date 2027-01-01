@@ -180,67 +180,38 @@ func cursorGeometry(r *vt.RenderState, cur vt.Cursor, bounds gfx.Rect, w, h floa
 }
 
 // drawTexts draws cell text, underlines and strikethrough between the
-// below-text and above-text image layers. Search match text uses the match's
-// text color, and a block cursor's cell uses the cursor's text color.
+// below-text and above-text image layers. Each row is one LabelRuns line
+// with a stable row identity; per-row runs/decorations are cached by every
+// state that can change them. Search match text uses the match's text color,
+// and a block cursor's cell uses the cursor's text color.
 func (v *View) drawTexts(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bounds gfx.Rect, cols, rows int, w, h, size float32, selection uint32, spans []terminal.SearchSpan, cursor cursorBlock) {
-	var marks []rune
+	if len(v.textCache) != rows {
+		v.textCache = make([]cachedTextRow, rows)
+	}
+	var seen map[uint64]struct{}
 	r.Rows()
 	for y := 0; r.NextRow() && y < rows; y++ {
 		start, end, selected := r.RowSelection()
 		cells := r.RowCells()
-		for x := 0; x < len(cells) && x < cols; x++ {
-			cell := cells[x]
-			if cell.Wide == vt.SpacerTail || cell.Wide == vt.SpacerHead {
-				continue
-			}
-			width := 1
-			if cell.Wide == vt.WideChar {
-				width = 2
-			}
-			rect := gfx.Rect{X: bounds.X + w*float32(x), Y: bounds.Y + h*float32(y), Width: w * float32(width), Height: h}
-			style := cellStyleAt(r, cell, x)
-			fg, bg, _ := cellColors(style, cell, colors)
-			if selected && x >= start && x <= end {
-				bg = selectedBG(selection)
-				fg = vt.RGB{R: 255, G: 255, B: 255}
-			}
-			if sp, ok := searchSpanAt(spans, y, x); ok {
-				bg, fg = searchRGB(sp.Selected)
-			}
-			glyphFG, glyphBG := fg, bg
-			if cursor.active && y == cursor.row && x >= cursor.x0 && x <= cursor.x1 {
-				glyphFG, glyphBG = cursor.fg, cursor.bg
-			}
-			if style.Invisible {
-				continue
-			}
-			placeholder := cell.Codepoint == placeholderRune
-			if cell.Codepoint != 0 && cell.Codepoint != ' ' && !placeholder {
-				text := string(cell.Codepoint)
-				if cell.Grapheme {
-					marks = r.CellGraphemes(x, marks[:0])
-					text = string(marks)
-				}
-				ts := gfx.TextStyle{Mono: true, MonoFace: v.Face, Weight: v.Weight, Size: size, Color: v.fade(color(glyphFG)), Italic: style.Italic}
-				ts.Color = v.fade(adjustContrast(ts.Color, v.fade(color(glyphBG)), v.MinimumContrast))
-				if style.Bold {
-					ts.Weight = min(900, max(700, v.Weight+300))
-				}
-				c.Label(text, rect, ts)
-			}
-			if style.Underline != 0 || style.Strikethrough {
-				line := rect
-				line.Height = 1
-				if style.Underline != 0 {
-					line.Y += h - 2
-					c.Fill(line, v.fade(color(resolve(style.UnderlineColor, &colors.Palette, fg))))
-				}
-				if style.Strikethrough {
-					line.Y = rect.Y + h/2
-					c.Fill(line, v.fade(color(fg)))
-				}
-			}
+		key := v.hashTextRow(colors, cells, cols, y, w, h, size, selection, spans, cursor, start, end, selected, r)
+		entry := &v.textCache[y]
+		if !entry.valid || entry.key != key {
+			entry.line = v.buildTextRow(colors, cells, cols, y, selection, spans, cursor, start, end, selected, r)
+			entry.key = key
+			entry.valid = true
+			v.textBuilds++
 		}
+		line := &entry.line
+		rowRect := gfx.Rect{X: bounds.X, Y: bounds.Y + h*float32(y), Width: w * float32(cols), Height: h}
+		if line.hasText && len(line.runs) > 0 {
+			if seen == nil {
+				seen = make(map[uint64]struct{})
+			}
+			id := textIdentityItem(r.RowID().Key(), y, seen)
+			ts := gfx.TextStyle{Mono: true, MonoFace: v.Face, Weight: v.Weight, Size: size, Color: line.runs[0].Color}
+			c.LabelRunsWithIdentity(gfx.TextIdentity{Owner: v.textIdentityOwner(), Item: id}, line.value, rowRect, ts, w, line.runs)
+		}
+		v.drawDecos(c, line, bounds, w, h, size, rowRect.Y, v.scale)
 	}
 }
 

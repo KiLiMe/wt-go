@@ -75,8 +75,18 @@ func (v *View) takeWheelRows(acc *float32, rows float32) int {
 // the next paint, rather than reusing the previous frame's cursor height.
 func (v *View) scrollCellHeight() float32 {
 	size := v.EffectiveFontSize()
-	if v.cellH > 0 && v.renderedFontSize == size {
+	if v.LineHeight > 0 {
+		return max(1, float32(math.Round(float64(size*v.LineHeight))))
+	}
+	if v.cellH > 0 && v.LineHeight == 0 && v.renderedLineHeight == 0 &&
+		v.renderedFontSize == size && v.renderedFace == v.Face && v.renderedWeight == v.Weight {
 		return v.cellH
+	}
+	// With no line-height override, a changed face/weight needs a new paint
+	// to measure the font; before that use the latest cursor row height rather
+	// than the cached cell height of the old metrics.
+	if v.cursor.Height > 0 {
+		return v.cursor.Height
 	}
 	if v.cellH <= 0 && v.cursor.Height > 0 {
 		return v.cursor.Height

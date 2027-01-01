@@ -59,7 +59,13 @@ type View struct {
 	err                error
 	cellW, cellH       float32
 	renderedFontSize   float32
+	renderedLineHeight float32
+	renderedFace       gfx.MonoFace
+	renderedWeight     float32
 	scale              float32
+	textCache          []cachedTextRow
+	textBuilds         uint64
+	textOwner          uint32
 	pointerX, pointerY float32
 	pointerIn          bool
 	pointerMods        gfx.Modifiers
@@ -209,6 +215,9 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 	defer c.Unclip()
 	fontSize := v.EffectiveFontSize()
 	v.renderedFontSize = fontSize
+	v.renderedLineHeight = v.LineHeight
+	v.renderedFace = v.Face
+	v.renderedWeight = v.Weight
 	w, h := c.MonoCellSize(fontSize, v.Face)
 	if v.LineHeight > 0 {
 		h = max(1, float32(math.Round(float64(fontSize*v.LineHeight))))

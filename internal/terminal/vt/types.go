@@ -246,6 +246,19 @@ type deviceAttributes struct {
 // GhosttyRenderStateRowId).
 type RowID struct{ bits [2]uint64 }
 
+// Key mixes a row's identity into one value for renderers that keep per-row
+// text caches or stable text identities across frames. It is not a unique
+// identifier; callers only use it as a cache/retention hint.
+func (id RowID) Key() uint64 {
+	x := id.bits[0] ^ (id.bits[1] + 0x9e3779b97f4a7c15 + (id.bits[0] << 6) + (id.bits[0] >> 2))
+	x ^= x >> 30
+	x *= 0xbf58476d1ce4e5b9
+	x ^= x >> 27
+	x *= 0x94d049bb133111eb
+	x ^= x >> 31
+	return x
+}
+
 func layouts() map[string]layout {
 	var (
 		ri  renderInfo

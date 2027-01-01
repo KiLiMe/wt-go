@@ -135,4 +135,28 @@ func TestScrollCellHeightTracksEffectiveFont(t *testing.T) {
 	if got := v.scrollCellHeight(); got != 20 {
 		t.Fatalf("zoomed cell height = %v, want 20", got)
 	}
+	// A changed line height is applied immediately instead of reusing the
+	// previous painted cell height.
+	v.LineHeight = 1.5
+	if got := v.scrollCellHeight(); got != 26 { // round(17*1.5)=25.5 -> 26
+		t.Fatalf("line-height cell height = %v, want 26", got)
+	}
+	// With no line-height override the rendered metrics are only reused when
+	// face, weight and font size all still match.
+	v2 := &View{FontSize: 16, Weight: 400, Face: gfx.MonoSystem, cellH: 19, cursor: gfx.Rect{Height: 22}, renderedFontSize: 16, renderedWeight: 400, renderedFace: gfx.MonoSystem}
+	if got := v2.scrollCellHeight(); got != 19 {
+		t.Fatalf("matching metric cell height = %v, want 19", got)
+	}
+	// A changed face or weight with LineHeight==0 does not reuse the cached
+	// cell height of the old metrics; it uses the latest cursor row height
+	// until the next paint measures the new font.
+	v2.Face = gfx.MonoClassic
+	if got := v2.scrollCellHeight(); got != 22 {
+		t.Fatalf("changed face height = %v, want 22", got)
+	}
+	v2.Face = gfx.MonoSystem
+	v2.Weight = 700
+	if got := v2.scrollCellHeight(); got != 22 {
+		t.Fatalf("changed weight height = %v, want 22", got)
+	}
 }
