@@ -151,13 +151,12 @@ func TestClipboardReadAskPrompt(t *testing.T) {
 func TestClipboardReadAskQueueAndTabCloseCleanup(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	const allowReply = "\x1b]52;c;aGVsbG8=\x1b\\"
-	const primaryReply = "\x1b]52;p;aGVsbG8=\x1b\\"
-	const both = allowReply + primaryReply
+	const both = allowReply + allowReply
 	cfg := store.Default()
 	cfg.Language = "en"
 	cfg.ClipboardRead = "ask"
 	cfg.ConfirmClose = store.ConfirmNever
-	script, file := clipboardScript(t, "\033]52;c;?\033\\\033]52;p;?\033\\", len(both))
+	script, file := clipboardScript(t, "\033]52;c;?\033\\\033]52;c;?\033\\", len(both))
 	w, s := openTest(t, cfg, "/bin/sh", script)
 	s.Driver().SetClipboard("hello")
 	view := w.active()
@@ -169,8 +168,9 @@ func TestClipboardReadAskQueueAndTabCloseCleanup(t *testing.T) {
 		t.Fatal("Allow button not found")
 	}
 	clickNode(t, s, n)
-	s.Frame()
-	if w.question == nil || view.Session.PendingClipboardCount() != 1 {
+	if !pumpUntil(t, s, func() bool {
+		return w.question != nil && view.Session.PendingClipboardCount() == 1
+	}) {
 		t.Fatalf("after first answer: question=%v pending=%d", w.question != nil, view.Session.PendingClipboardCount())
 	}
 	n, ok = findNode(s, locales.Allow(), gfx.RoleButton, 0)

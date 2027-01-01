@@ -218,6 +218,7 @@ func (w *Window) moveTab(from, to int) {
 		// Moving another tab in front changes the active terminal; moving the
 		// active tab keeps the same terminal and its held keys stay paired.
 		w.clearHeldKeys()
+		w.cancelPendingPastes()
 		w.focus = 0
 	}
 	w.revealTab()

@@ -166,6 +166,8 @@ func (w *Window) closeOtherTabs(keep int) {
 		w.cancelClipboardQuestion(tab)
 		for _, id := range tab.IDs() {
 			if v := w.views.Take(id); v != nil {
+				w.cancelClipboardSession(v.Session)
+				w.forgetSessionClipboard(v.Session)
 				v.Session.Close()
 			}
 		}

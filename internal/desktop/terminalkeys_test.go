@@ -147,7 +147,10 @@ func TestTerminalShortcutPasteAndMultilineGuard(t *testing.T) {
 	if err := s.Keys("ctrl+shift+v"); err != nil {
 		t.Fatal(err)
 	}
-	if w.question == nil || w.question.title != locales.ConfirmPasteTitle() {
+	if !pumpUntil(t, s, func() bool { return w.question != nil }) {
+		t.Fatal("multiline paste confirmation did not open")
+	}
+	if w.question.title != locales.ConfirmPasteTitle() {
 		t.Fatalf("multiline paste confirmation = %+v", w.question)
 	}
 	if strings.Contains(view.Session.Contents(), "got=one") {

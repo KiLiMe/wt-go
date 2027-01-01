@@ -394,8 +394,11 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 			id, _ := tab.Close()
 			w.clearHeldKeys()
 			if v := w.views.Take(id); v != nil {
+				w.cancelClipboardSession(v.Session)
+				w.forgetSessionClipboard(v.Session)
 				v.Session.Close()
 			}
+			w.cancelPendingPastes()
 		}
 	case action.PaneCloseOthers:
 		if tab != nil && !w.isSettingsTab(tab) {
@@ -405,6 +408,8 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 					// so its held key tracking stays paired.
 					id, _ := tab.CloseAt(n)
 					if v := w.views.Take(id); v != nil {
+						w.cancelClipboardSession(v.Session)
+						w.forgetSessionClipboard(v.Session)
 						v.Session.Close()
 					}
 				}

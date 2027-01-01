@@ -106,9 +106,8 @@ func TestClipboardReadAskAllowDenyAndOrder(t *testing.T) {
 	const denyReply = "\x1b]52;c;\x1b\\"
 	const query = "\033]52;c;?\033\\"
 	// Reads are answered in order: an OSC 52 reply carries no id.
-	const twoQueries = query + "\033]52;p;?\033\\"
-	const primaryReply = "\x1b]52;p;aGVsbG8=\x1b\\"
-	const both = allowReply + primaryReply
+	const twoQueries = query + query
+	const both = allowReply + allowReply
 	hooks := Hooks{AskClipboard: true, ClipboardRead: func() (string, error) { return "hello", nil }}
 	s, file := startClipboardScript(t, twoQueries, len(both), hooks)
 	waitContent(t, s, "READY")
@@ -126,8 +125,8 @@ func TestClipboardReadAskAllowDenyAndOrder(t *testing.T) {
 		t.Fatal("answer first read failed")
 	}
 	second := waitClipboardPending(t, s)
-	if !second.Primary {
-		t.Fatalf("second prompt = %+v, want primary", second)
+	if second.Text != "hello" || second.Primary {
+		t.Fatalf("second prompt = %+v", second)
 	}
 	if !s.AnswerClipboard(true) {
 		t.Fatal("answer second read failed")

@@ -52,17 +52,26 @@ type Session struct {
 	askClipboard  bool
 	clipboardDeny bool
 	clipboardRead func() (string, error)
-	clipMu        sync.Mutex
-	clipQueue     []clipboardRequest
-	clipClosed    bool
+	// clipboardReadAsync, when set, answers program reads after a background
+	// read completes; done must run on the session's owner thread.
+	clipboardReadAsync func(func(string, error))
+	clipMu             sync.Mutex
+	clipQueue          []*clipboardRequest
+	clipPreviewQueue   []*clipboardRequest
+	clipPreviewBusy    bool
+	clipClosed         bool
 }
 
 // Hooks are the embedder's answers to what the terminal asks of the desktop:
 // clipboard reads and writes, and the title changing. A nil hook refuses the
 // request that would need it.
 type Hooks struct {
-	ClipboardRead  func() (string, error)
-	ClipboardWrite func(string) bool
+	ClipboardRead func() (string, error)
+	// ClipboardReadAsync, when set, takes precedence over ClipboardRead for
+	// program reads. It starts a read and returns immediately; done must be
+	// called once on the thread that owns the Session with the text or error.
+	ClipboardReadAsync func(func(string, error))
+	ClipboardWrite     func(string) bool
 	// AskClipboard defers clipboard reads to PendingClipboard instead of
 	// answering them with ClipboardRead, so the window can ask the user.
 	AskClipboard bool
@@ -95,7 +104,7 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	}
 	env, terminfo := terminalEnvironment(o.Env)
 	o.Env = env
-	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer, closeGrace: 2 * time.Second, askClipboard: hooks.AskClipboard, clipboardDeny: hooks.ClipboardDeny, clipboardRead: hooks.ClipboardRead}
+	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer, closeGrace: 2 * time.Second, askClipboard: hooks.AskClipboard, clipboardDeny: hooks.ClipboardDeny, clipboardRead: hooks.ClipboardRead, clipboardReadAsync: hooks.ClipboardReadAsync}
 	effects := vt.Effects{Size: func() (int, int, int, int) { return s.cols, s.rows, s.cw, s.ch }}
 	if pty.PassesReplies() {
 		effects.WritePTY = func(p []byte) { s.send(p) }
@@ -104,6 +113,11 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 		effects.TitleChanged = hooks.OnTitle
 	}
 	effects.Clipboard = func(text string, primary bool) bool {
+		// The legacy terminal refused primary writes; never let one overwrite
+		// the ordinary clipboard or reach the embedder's write hook.
+		if primary {
+			return false
+		}
 		return hooks.ClipboardWrite != nil && hooks.ClipboardWrite(text)
 	}
 	effects.ClipboardRead = s.readClipboard
@@ -378,6 +392,9 @@ func (s *Session) Drain() {
 				break
 			}
 			s.screen.Write(p)
+			// Deferred replies are safe to write only after Write returns
+			// and the library has captured their refusal.
+			s.armClipboard()
 			continue
 		default:
 		}

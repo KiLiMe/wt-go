@@ -3,7 +3,6 @@ package desktop
 import (
 	"time"
 
-	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
 	"vivaterm/internal/icons"
@@ -194,7 +193,7 @@ func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) bool {
 	}
 	if e.Kind == gfx.PointerUp && e.Button == gfx.PointerButtonPrimary && w.settings.CopyOnSelect {
 		if text := v.SelectionText(); text != "" {
-			_ = app.SetClipboardText(text)
+			_ = w.setClipboardText(text)
 		}
 	}
 	return false
@@ -202,7 +201,7 @@ func (w *Window) terminalPointer(v *termview.View, e gfx.PointerEvent) bool {
 
 func (w *Window) copySelection(v *termview.View) {
 	if text := v.SelectionText(); text != "" {
-		_ = app.SetClipboardText(text)
+		_ = w.setClipboardText(text)
 	}
 }
 
@@ -210,14 +209,36 @@ func (w *Window) pasteClipboard(v *termview.View) {
 	w.pasteCurrentClipboard(v.Session)
 }
 
-// pasteCurrentClipboard reads the clipboard at the moment of the paste, so a
-// menu opened earlier does not paste a stale snapshot.
+// pasteCurrentClipboard reads the clipboard asynchronously at the moment of
+// the paste, so a menu opened earlier does not paste a stale snapshot. A
+// newer paste for the same session supersedes an earlier pending read, and
+// closing the tab or window cancels the pending work.
 func (w *Window) pasteCurrentClipboard(s *terminal.Session) {
-	text, err := app.ClipboardText()
-	if err != nil || text == "" {
+	if s == nil || !w.hasSession(s) {
 		return
 	}
-	w.pasteText(s, text)
+	// Right-click focuses the pane before its action, so the target must be
+	// the active terminal when the paste starts. Context switches cancel the
+	// pending token as well; checking again on completion keeps a late result
+	// from pasting into a background tab or pane.
+	if v := w.active(); v == nil || v.Session != s {
+		return
+	}
+	token := w.beginPaste(s)
+	w.readClipboardAsyncDrop(func(text string, err error) {
+		if !w.takePaste(s, token) {
+			return
+		}
+		if err != nil || text == "" || !w.hasSession(s) {
+			return
+		}
+		if v := w.active(); v == nil || v.Session != s {
+			return
+		}
+		w.pasteText(s, text)
+	}, func() {
+		w.dropPaste(s, token)
+	})
 }
 
 func (w *Window) pasteText(s *terminal.Session, text string) {

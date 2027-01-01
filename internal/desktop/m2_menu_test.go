@@ -36,6 +36,17 @@ func clickMenuItem(t *testing.T, w *Window, s *headless.Session, label string) {
 	clickNode(t, s, n)
 }
 
+// waitTerminalMenuSnapshot waits for the menu's asynchronous open-time
+// clipboard read, which sets Paste's disabled state without blocking paint.
+func waitTerminalMenuSnapshot(t *testing.T, w *Window, s *headless.Session) {
+	t.Helper()
+	if !pumpUntil(t, s, func() bool {
+		return w.termMenu != nil && w.termMenu.snapshotDone
+	}) {
+		t.Fatal("terminal menu clipboard snapshot did not arrive")
+	}
+}
+
 func shellQuotePath(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
 }
@@ -63,6 +74,7 @@ func TestTerminalContextMenuItemsAndActions(t *testing.T) {
 		if w.termMenu == nil {
 			t.Fatal("terminal menu did not open")
 		}
+		waitTerminalMenuSnapshot(t, w, s)
 	}
 	rightClickAt()
 	if n, ok := menuNode(t, s, locales.Copy()); !ok || !n.Disabled {
@@ -167,8 +179,12 @@ func TestTerminalContextMenuPasteMultilineConfirm(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Frame()
+	waitTerminalMenuSnapshot(t, w, s)
 	clickMenuItem(t, w, s, locales.Paste())
-	if w.question == nil || w.question.title != locales.ConfirmPasteTitle() {
+	if !pumpUntil(t, s, func() bool { return w.question != nil }) {
+		t.Fatal("paste confirmation did not open")
+	}
+	if w.question.title != locales.ConfirmPasteTitle() {
 		t.Fatalf("paste confirmation = %+v", w.question)
 	}
 	if strings.Contains(view.Session.Contents(), "got=one") {
@@ -236,6 +252,7 @@ func TestTerminalContextMenuKeyboardNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Frame()
+	waitTerminalMenuSnapshot(t, w, s)
 	items := w.terminalMenuItems(w.termMenu)
 	selectAll := -1
 	for i, it := range items {
@@ -469,6 +486,7 @@ func TestTerminalContextMenuPasteReadsCurrentClipboard(t *testing.T) {
 		if w.termMenu == nil {
 			t.Fatal("menu did not open")
 		}
+		waitTerminalMenuSnapshot(t, w, s)
 	}
 	s.Driver().SetClipboard("")
 	rightClick()

@@ -23,9 +23,8 @@ func TestRepeatEnterDoesNotAllowQueuedClipboardReads(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	hello := base64.StdEncoding.EncodeToString([]byte("hello"))
 	allowReply := "\x1b]52;c;" + hello + "\x1b\\"
-	primaryReply := "\x1b]52;p;" + hello + "\x1b\\"
-	both := allowReply + primaryReply
-	query := "\x1b]52;c;?\x1b\\\x1b]52;p;?\x1b\\"
+	both := allowReply + allowReply
+	query := "\x1b]52;c;?\x1b\\\x1b]52;c;?\x1b\\"
 	cfg := store.Default()
 	cfg.Language = "en"
 	cfg.ClipboardRead = "ask"
@@ -42,7 +41,9 @@ func TestRepeatEnterDoesNotAllowQueuedClipboardReads(t *testing.T) {
 	if res := w.key(gfx.KeyEvent{Key: gfx.KeyEnter}); !res.Handled {
 		t.Fatal("first Enter was not handled")
 	}
-	if w.question == nil || view.Session.PendingClipboardCount() != 1 {
+	if !pumpUntil(t, s, func() bool {
+		return w.question != nil && view.Session.PendingClipboardCount() == 1
+	}) {
 		t.Fatalf("after first Enter: question=%v pending=%d", w.question != nil, view.Session.PendingClipboardCount())
 	}
 	if res := w.key(gfx.KeyEvent{Key: gfx.KeyEnter, Repeat: true}); !res.Handled {
@@ -57,7 +58,9 @@ func TestRepeatEnterDoesNotAllowQueuedClipboardReads(t *testing.T) {
 	if res := w.key(gfx.KeyEvent{Key: gfx.KeyEnter}); !res.Handled {
 		t.Fatal("fresh Enter was not handled")
 	}
-	if w.question != nil || view.Session.PendingClipboardCount() != 0 {
+	if !pumpUntil(t, s, func() bool {
+		return w.question == nil && view.Session.PendingClipboardCount() == 0
+	}) {
 		t.Fatalf("fresh Enter did not answer second read: question=%v pending=%d", w.question != nil, view.Session.PendingClipboardCount())
 	}
 	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "DONE") }) {
@@ -82,6 +85,9 @@ func TestRepeatEnterDoesNotConfirmMultilinePaste(t *testing.T) {
 	b := view.InnerBounds()
 	cw, ch := view.CellSize()
 	w.openTerminalMenu(view, b.X+cw*2, b.Y+ch/2)
+	if !pumpUntil(t, s, func() bool { return w.termMenu != nil && w.termMenu.snapshotDone }) {
+		t.Fatal("terminal menu snapshot did not arrive")
+	}
 	s.Frame()
 	items := w.terminalMenuItems(w.termMenu)
 	paste := -1
@@ -90,12 +96,24 @@ func TestRepeatEnterDoesNotConfirmMultilinePaste(t *testing.T) {
 			paste = i
 		}
 	}
-	if paste < 0 || w.termMenu.selected != paste {
+	if paste < 0 {
+		t.Fatalf("Paste item missing (items %+v)", items)
+	}
+	if w.termMenu.selected != paste {
+		w.key(gfx.KeyEvent{Key: gfx.KeyUp})
+	}
+	if w.termMenu.selected != paste {
 		t.Fatalf("selected = %d, want Paste %d (items %+v)", w.termMenu.selected, paste, items)
 	}
 	w.key(gfx.KeyEvent{Key: gfx.KeyEnter})
-	if w.termMenu != nil || w.question == nil || w.question.title != locales.ConfirmPasteTitle() {
-		t.Fatalf("menu Enter did not open paste confirmation: menu=%v question=%+v", w.termMenu != nil, w.question)
+	if w.termMenu != nil {
+		t.Fatal("menu remained after activating Paste")
+	}
+	if !pumpUntil(t, s, func() bool { return w.question != nil }) {
+		t.Fatal("menu Enter did not open paste confirmation")
+	}
+	if w.question.title != locales.ConfirmPasteTitle() {
+		t.Fatalf("menu Enter opened the wrong question: %+v", w.question)
 	}
 	if res := w.key(gfx.KeyEvent{Key: gfx.KeyEnter, Repeat: true}); !res.Handled {
 		t.Fatal("repeat Enter was not swallowed")

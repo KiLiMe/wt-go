@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/vivaui/viva/app"
@@ -43,6 +44,7 @@ type Window struct {
 	questionNo             string
 	questionReject         func()
 	questionClipboard      *terminal.Session
+	questionPaste          *terminal.Session
 	questionSerial         uint64
 	menuSerial             uint64
 	modalOwner             modalToken
@@ -74,6 +76,7 @@ type Window struct {
 	profiles               []profile.Profile
 	device, defaultProfile profile.Profile
 	inv                    app.Invalidator
+	delivery               app.Delivery
 	room                   layout.Rect
 	focus                  pane.ID
 	// err is what the bottom bar shows: the transient error when one is
@@ -88,6 +91,18 @@ type Window struct {
 	drag           float32
 	relaunch       func() error
 	appearanceStop func()
+
+	// clipboardReader overrides the asynchronous system clipboard read in
+	// tests; nil uses app.ClipboardTextAsync on a worker goroutine.
+	clipboardReader  func(func(string, error))
+	clipboardMu      sync.Mutex
+	clipboardKnown   bool
+	clipboardHasText bool
+	clipboardSeq     uint64
+	clipboardApplied uint64
+	pasteMu          sync.Mutex
+	pasteSeq         uint64
+	pastePending     map[*terminal.Session]uint64
 }
 
 // Open opens a window at its default geometry, which is what tests and an
@@ -141,6 +156,7 @@ func (w *Window) insertTab(tab *pane.Tab) {
 	w.cancelTabDrag()
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
+	w.cancelPendingPastes()
 	if w.settings.NewTabPosition == "first" {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
@@ -167,6 +183,7 @@ func (w *Window) activateTab(i int) {
 	}
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
+	w.cancelPendingPastes()
 	w.tabs.Active = i
 	w.focus = 0
 	w.revealTab()
@@ -256,6 +273,7 @@ func (w *Window) Config() app.Config {
 		WindowControls: w.captionStyle,
 		MinWidth:       minWindowWidth, MinHeight: 180,
 		Invalidator:    &w.inv,
+		Delivery:       &w.delivery,
 		OnCloseRequest: w.requestClose, OnWake: w.wake,
 		OnPointer: w.windowPointer, OnActivate: w.windowActivated, OnDeactivate: w.windowDeactivated, OnFocusLost: w.windowFocusLost,
 		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged,
@@ -305,16 +323,27 @@ func (w *Window) startIn(p profile.Profile, dir string) (pane.ID, error) {
 		AskClipboard:  w.settings.ClipboardRead == "ask",
 		ClipboardDeny: w.settings.ClipboardRead == "deny",
 		ClipboardWrite: func(text string) bool {
-			return writeClipboard && app.SetClipboardText(text) == nil
+			return writeClipboard && w.setClipboardText(text) == nil
 		},
 	}
+	var session *terminal.Session
 	if readClipboard {
-		hooks.ClipboardRead = app.ClipboardText
+		hooks.ClipboardReadAsync = func(done func(string, error)) {
+			w.readClipboardAsyncDrop(done, func() {
+				// Delivery.Post failed on the worker goroutine: only the
+				// thread-safe queue cancellation runs here. The owner-thread
+				// callback is never called after the window loop is gone.
+				if session != nil {
+					session.AbandonClipboardReads()
+				}
+			})
+		}
 	}
 	s, err := terminal.StartWith(pty.Options{Path: path, Args: args, Dir: resolvedDir, Env: append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")}, hooks, w.inv.Invalidate)
 	if err != nil {
 		return 0, err
 	}
+	session = s
 	view := &termview.View{Session: s, StartDir: resolvedDir}
 	w.newView(view)
 	return w.views.Add(view), nil
@@ -374,11 +403,13 @@ func (w *Window) split(dir layout.Dir) error {
 	}
 	if !tab.Split(dir, id) {
 		if v := w.views.Take(id); v != nil {
+			w.forgetSessionClipboard(v.Session)
 			v.Session.Close()
 		}
 		return nil
 	}
 	w.clearHeldKeys()
+	w.cancelPendingPastes()
 	return nil
 }
 
@@ -393,6 +424,7 @@ func (w *Window) closeTab(i int) {
 	w.tabs.Remove(i)
 	if wasActive {
 		w.clearHeldKeys()
+		w.cancelPendingPastes()
 	}
 	if tab == w.settingsTab {
 		w.closeSettingsState()
@@ -400,6 +432,7 @@ func (w *Window) closeTab(i int) {
 	w.cancelClipboardQuestion(tab)
 	for _, id := range tab.IDs() {
 		if v := w.views.Take(id); v != nil {
+			w.forgetSessionClipboard(v.Session)
 			v.Session.Close()
 		}
 	}
@@ -452,6 +485,7 @@ func (w *Window) focusPane(tab *pane.Tab, node *pane.Node) {
 	}
 	tab.Focus = node
 	w.clearHeldKeys()
+	w.cancelPendingPastes()
 }
 
 // movePaneFocus applies a directional pane-focus action and clears tracking
@@ -464,6 +498,7 @@ func (w *Window) movePaneFocus(tab *pane.Tab, dir pane.Direction) {
 	tab.Move(dir, w.room)
 	if tab.Focus != before {
 		w.clearHeldKeys()
+		w.cancelPendingPastes()
 	}
 }
 

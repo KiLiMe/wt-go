@@ -79,6 +79,7 @@ func TestTerminalMenuNavigationRepeats(t *testing.T) {
 	cfg.ConfirmClose = store.ConfirmNever
 	w, s := openTest(t, cfg, "/bin/sh", "-c", "cat")
 	s.Driver().SetClipboard("x\n")
+	w.setClipboardCache(true, true)
 	view := w.active()
 	b := view.InnerBounds()
 	cw, ch := view.CellSize()
@@ -87,6 +88,7 @@ func TestTerminalMenuNavigationRepeats(t *testing.T) {
 	if w.termMenu == nil {
 		t.Fatal("terminal menu did not open")
 	}
+	waitTerminalMenuSnapshot(t, w, s)
 	items := w.terminalMenuItems(w.termMenu)
 	enabled := func(label string) int {
 		for i, it := range items {

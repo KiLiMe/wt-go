@@ -91,10 +91,10 @@ func TestWindow(t *testing.T) {
 	}
 	s.Driver().SetClipboard("one\ntwo")
 	check(s.Keys("cmd+v"))
-	check(s.Frame())
-	if w.question == nil {
+	if !pumpUntil(t, s, func() bool { return w.question != nil }) {
 		t.Fatal("multiline paste bypassed confirmation")
 	}
+	check(s.Frame())
 	check(s.Keys("esc"))
 	if w.question != nil {
 		t.Fatal("paste cancel")

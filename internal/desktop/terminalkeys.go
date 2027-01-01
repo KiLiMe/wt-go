@@ -3,7 +3,6 @@ package desktop
 import (
 	"runtime"
 
-	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 )
 
@@ -134,7 +133,7 @@ func (w *Window) terminalKey(e gfx.KeyEvent) (gfx.EventResult, bool) {
 		return gfx.EventResult{Handled: true, Repaint: true}, true
 	case terminalShortcutSelectAll:
 		if text := s.SelectAll(); text != "" && v.CopyOnSelect {
-			_ = app.SetClipboardText(text)
+			_ = w.setClipboardText(text)
 		}
 		return gfx.EventResult{Handled: true, Repaint: true}, true
 	case terminalShortcutClear:

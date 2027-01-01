@@ -46,6 +46,7 @@ func (w *Window) clearQuestion() {
 	w.questionNo = ""
 	w.questionReject = nil
 	w.questionClipboard = nil
+	w.questionPaste = nil
 }
 
 func (w *Window) answer(yes bool) {
@@ -82,6 +83,7 @@ func (w *Window) guardPaste(s *terminal.Session, text string) bool {
 			w.setError(s.Text(text, true))
 		}
 	}})
+	w.questionPaste = s
 	return true
 }
 

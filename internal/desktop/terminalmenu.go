@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
 	"vivaterm/internal/termview"
@@ -13,9 +12,11 @@ type terminalMenuState struct {
 	view *termview.View
 	// canPaste is the clipboard snapshot taken when the menu opens, so Paste's
 	// disabled state does not need a native clipboard call every painted frame.
-	// Executing Paste reads the clipboard again, seeing changes made while the
-	// menu was open.
-	canPaste bool
+	// The open-time read is asynchronous: the cached state shows on the first
+	// frame and the read's result updates it. Executing Paste reads the
+	// clipboard again, seeing changes made while the menu was open.
+	canPaste     bool
+	snapshotDone bool
 }
 
 // openTerminalMenu opens the terminal's context menu at the pointer. Only one
@@ -27,15 +28,29 @@ func (w *Window) openTerminalMenu(v *termview.View, x, y float32) {
 	w.dismiss()
 	w.closeExclusive()
 	w.clearHeldKeys()
-	text, _ := app.ClipboardText()
+	known, hasText := w.clipboardCache()
 	m := &terminalMenuState{
 		popupMenu: popupMenu{x: x, y: y, width: 196},
 		view:      v,
-		canPaste:  text != "",
+		canPaste:  known && hasText,
 	}
 	m.selected = firstMenuItem(w.terminalMenuItems(m))
 	w.termMenu = m
 	w.inv.Invalidate()
+	w.readClipboardAsync(func(text string, err error) {
+		if w.termMenu != m {
+			return
+		}
+		m.canPaste = err == nil && text != ""
+		m.snapshotDone = true
+		items := w.terminalMenuItems(m)
+		// Keep the current selection while it is still a valid enabled item;
+		// only fall back when the snapshot disabled or removed it, so Enter
+		// before and after the snapshot activates the same row.
+		if m.selected < 0 || m.selected >= len(items) || items[m.selected].label == "" || items[m.selected].disabled {
+			m.selected = firstMenuItem(items)
+		}
+	})
 }
 
 func (w *Window) closeTerminalMenu() {
@@ -60,7 +75,7 @@ func (w *Window) terminalMenuItems(m *terminalMenuState) []menuItem {
 			disabled: selected == "",
 			run: func() {
 				if text := s.Selection(); text != "" {
-					_ = app.SetClipboardText(text)
+					_ = w.setClipboardText(text)
 				}
 			},
 		},
@@ -73,7 +88,7 @@ func (w *Window) terminalMenuItems(m *terminalMenuState) []menuItem {
 			label: locales.SelectAll(),
 			run: func() {
 				if text := s.SelectAll(); text != "" && m.view.CopyOnSelect {
-					_ = app.SetClipboardText(text)
+					_ = w.setClipboardText(text)
 				}
 				w.inv.Invalidate()
 			},
