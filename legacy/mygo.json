@@ -1,6 +1,6 @@
 {
-  "name": "wt-go",
-  "identifier": "com.wtgo.desktop",
+  "name": "vivaterm",
+  "identifier": "com.kilime.vivaterm",
   "version": "0.5.1",
   "main": ".",
   "out": "build",

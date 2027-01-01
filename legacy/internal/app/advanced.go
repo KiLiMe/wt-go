@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"slices"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // AskAdvanced asks the question one of the advanced page's buttons needs

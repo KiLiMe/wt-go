@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/fault"
+	"vivaterm/internal/fault"
 )
 
 // codes is the codes checks() answers for a report, keyed by code.

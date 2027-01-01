@@ -7,11 +7,11 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/palette"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 type pageCtx struct {

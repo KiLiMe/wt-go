@@ -3,10 +3,10 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestKnownProfilesSkipsHidden covers the list the settings offer: a hidden

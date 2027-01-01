@@ -6,9 +6,9 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/theme"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/locales"
 )
 
 // Boundary: the preview at the head of the appearance page -- a terminal drawn

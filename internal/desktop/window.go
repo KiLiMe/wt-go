@@ -12,16 +12,16 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/layout"
-	"wtgo/internal/palette"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
-	"wtgo/internal/termview"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
+	"vivaterm/internal/termview"
 )
 
 type Window struct {
@@ -246,7 +246,7 @@ func (w *Window) restoreFileNote() {
 
 func (w *Window) Config() app.Config {
 	config := app.Config{
-		Title:          "wt-go",
+		Title:          "vivaterm",
 		WindowMode:     app.WindowCustomTitlebar,
 		TitlebarHeight: stripHeight,
 		ClearColor:     app.Color{},
@@ -342,7 +342,7 @@ func (w *Window) openTabIn(p profile.Profile, dir string) error {
 // line the window shows, naming the profile when it has a name.
 func (w *Window) startFailed(p profile.Profile, err error) error {
 	line := fault.Line(fault.ChildFailed, startFailed(p, err))
-	log.Printf("wt-go: %s", line)
+	log.Printf("vivaterm: %s", line)
 	return errors.New(line)
 }
 

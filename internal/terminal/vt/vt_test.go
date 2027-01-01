@@ -8,16 +8,16 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/terminal/native"
+	"vivaterm/internal/terminal/native"
 )
 
 func loadLib(t *testing.T) {
 	t.Helper()
-	if testing.Short() && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if testing.Short() && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip("requires libghostty-vt")
 	}
 	path, err := native.Find()
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

@@ -3,7 +3,7 @@ package desktop
 import (
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/pane"
+	"vivaterm/internal/pane"
 )
 
 // tabControlIDs are the hit targets of a tab's label and close button. A

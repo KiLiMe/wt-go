@@ -1,7 +1,7 @@
 package pane
 
 import (
-	"wtgo/internal/layout"
+	"vivaterm/internal/layout"
 )
 
 // Node is a pane, or the split that holds two of them.

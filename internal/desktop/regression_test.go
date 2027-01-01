@@ -12,12 +12,12 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
-	"wtgo/internal/layout"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 // TestBadSettingsCanBeSavedOver covers D1: a file that was invalid when the

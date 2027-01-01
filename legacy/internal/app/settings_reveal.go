@@ -3,7 +3,7 @@ package app
 import (
 	"time"
 
-	"wtgo/legacy/internal/ui"
+	"vivaterm/legacy/internal/ui"
 )
 
 // RevealSetting shows a page of the settings with the setting the search found

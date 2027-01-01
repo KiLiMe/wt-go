@@ -1,8 +1,8 @@
 package app
 
 import (
-	"wtgo/internal/pane"
-	"wtgo/internal/sys"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/sys"
 )
 
 // Boundary: closing every tab but one -- the single question the window asks

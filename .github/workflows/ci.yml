@@ -117,16 +117,16 @@ jobs:
         shell: pwsh
         run: |
           $want = '${{ steps.version.outputs.version }}'
-          $got = (Get-Item 'dist/windows-amd64/wt-go.exe').VersionInfo.FileVersion
+          $got = (Get-Item 'dist/windows-amd64/vivaterm.exe').VersionInfo.FileVersion
           if ($got -ne $want) {
             Write-Host "::error::the exe says '$got', viva.toml says '$want'"
             exit 1
           }
           Write-Host "  [OK] exe v$got"
-          # wt-go is a GUI binary: pwsh does not wait for it, so ask for the wait
+          # vivaterm is a GUI binary: pwsh does not wait for it, so ask for the wait
           # and for the output to land in a file instead of a pipe.
-          $out = Join-Path $env:RUNNER_TEMP 'wt-go-version.txt'
-          Start-Process -FilePath 'dist/windows-amd64/wt-go.exe' -ArgumentList 'version' `
+          $out = Join-Path $env:RUNNER_TEMP 'vivaterm-version.txt'
+          Start-Process -FilePath 'dist/windows-amd64/vivaterm.exe' -ArgumentList 'version' `
             -NoNewWindow -Wait -RedirectStandardOutput $out
           $says = (Get-Content -Raw -LiteralPath $out).Trim()
           if ($says -notlike "*packaged $got*") {
@@ -144,16 +144,16 @@ jobs:
           set -euo pipefail
           mkdir -p out
           root="$PWD"
-          zip="out/wt-go_${{ steps.version.outputs.version }}_linux-amd64_portable.zip"
+          zip="out/vivaterm_${{ steps.version.outputs.version }}_linux-amd64_portable.zip"
           # The names, not the directory: the stage also holds what install.sh
           # and the packages want, and those made the archive three times the
           # size of the Windows one. Same list as the Windows step.
           (cd dist/linux-amd64 && zip -qr "$root/$zip" \
-            wt-go libghostty-vt.so LICENSE *.txt Viva-THIRD_PARTY_NOTICES.md icon.png icon.svg data .wt-go-files)
+            vivaterm libghostty-vt.so LICENSE *.txt Viva-THIRD_PARTY_NOTICES.md icon.png icon.svg data .vivaterm-files)
           # The archive has to hold the executable and the native library, or
           # it is not portable: fail rather than publish an empty one.
           unzip -l "$zip"
-          for need in wt-go libghostty-vt.so LICENSE Viva-LICENSE.txt Viva-NOTICE.txt Viva-THIRD_PARTY_NOTICES.md Ghostty-LICENSE.txt purego-LICENSE.txt x-sys-LICENSE.txt x-sys-PATENTS.txt x-text-LICENSE.txt x-text-PATENTS.txt Go-LICENSE.txt MyGo-LICENSE.txt RemixIcon-LICENSE.txt RemixIcon-NOTICE.txt .wt-go-files; do
+          for need in vivaterm libghostty-vt.so LICENSE Viva-LICENSE.txt Viva-NOTICE.txt Viva-THIRD_PARTY_NOTICES.md Ghostty-LICENSE.txt purego-LICENSE.txt x-sys-LICENSE.txt x-sys-PATENTS.txt x-text-LICENSE.txt x-text-PATENTS.txt Go-LICENSE.txt MyGo-LICENSE.txt RemixIcon-LICENSE.txt RemixIcon-NOTICE.txt .vivaterm-files; do
             unzip -Z1 "$zip" | grep -qx "$need" || { echo "::error::$zip has no $need"; exit 1; }
           done
           # Nothing that installs the app instead of copying it, and nothing
@@ -170,9 +170,9 @@ jobs:
           $version = '${{ steps.version.outputs.version }}'
           $root = (Get-Location).Path
           $app = Join-Path $root 'dist/windows-amd64'
-          $zip = Join-Path $root "out/wt-go_${version}_windows-amd64_portable.zip"
+          $zip = Join-Path $root "out/vivaterm_${version}_windows-amd64_portable.zip"
           New-Item -ItemType Directory -Force (Join-Path $root 'out') | Out-Null
-          # -Force: the dotfile (.wt-go-files) ships too, and a bare
+          # -Force: the dotfile (.vivaterm-files) ships too, and a bare
           # `dist/windows-amd64/*` glob would drop it.
           Compress-Archive -Force -DestinationPath $zip `
             -Path (Get-ChildItem $app -Force).FullName
@@ -184,7 +184,7 @@ jobs:
           # wrote them: compare in the one form the archive means either way.
           $names = [IO.Compression.ZipFile]::OpenRead($zip).Entries | ForEach-Object { $_.FullName -replace '\\', '/' }
           # The ConPTY sits beside the exe in conpty/ (ADR-82), not flat.
-          foreach ($need in 'wt-go.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', 'Viva-LICENSE.txt', 'Viva-NOTICE.txt', 'Viva-THIRD_PARTY_NOTICES.md', 'Ghostty-LICENSE.txt', 'purego-LICENSE.txt', 'x-sys-LICENSE.txt', 'x-sys-PATENTS.txt', 'x-text-LICENSE.txt', 'x-text-PATENTS.txt', 'Go-LICENSE.txt', 'MyGo-LICENSE.txt', 'RemixIcon-LICENSE.txt', 'RemixIcon-NOTICE.txt', '.wt-go-files') {
+          foreach ($need in 'vivaterm.exe', 'ghostty-vt.dll', 'conpty/conpty.dll', 'conpty/OpenConsole.exe', 'conpty/ConPTY-LICENSE.txt', 'LICENSE', 'Viva-LICENSE.txt', 'Viva-NOTICE.txt', 'Viva-THIRD_PARTY_NOTICES.md', 'Ghostty-LICENSE.txt', 'purego-LICENSE.txt', 'x-sys-LICENSE.txt', 'x-sys-PATENTS.txt', 'x-text-LICENSE.txt', 'x-text-PATENTS.txt', 'Go-LICENSE.txt', 'MyGo-LICENSE.txt', 'RemixIcon-LICENSE.txt', 'RemixIcon-NOTICE.txt', '.vivaterm-files') {
             if ($names -notcontains $need) { Write-Error "$zip has no $need"; exit 1 }
           }
           $names
@@ -230,5 +230,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "wt-go ${GITHUB_REF_NAME#v}" \
+            --title "vivaterm ${GITHUB_REF_NAME#v}" \
             --generate-notes

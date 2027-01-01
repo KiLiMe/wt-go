@@ -10,8 +10,8 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/store"
-	"wtgo/internal/termview"
+	"vivaterm/internal/store"
+	"vivaterm/internal/termview"
 )
 
 func openDesktopAutoscroll(t *testing.T) (*Window, *headless.Session, *termview.View) {

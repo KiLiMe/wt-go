@@ -7,9 +7,9 @@ import (
 	"runtime/debug"
 	"time"
 
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 // Boundary: the loop that watches settings.json -- reading it once a second,

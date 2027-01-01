@@ -9,8 +9,8 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/text"
 
-	"wtgo/internal/icons"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/locales"
 )
 
 const (

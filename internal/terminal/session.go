@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"wtgo/internal/terminal/native"
-	"wtgo/internal/terminal/pty"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/native"
+	"vivaterm/internal/terminal/pty"
+	"vivaterm/internal/terminal/vt"
 )
 
 // Session owns the emulator on the UI thread. The bounded output queue lets

@@ -3,8 +3,8 @@ package termview
 import (
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/vt"
 )
 
 // Search highlight colors, matching legacy's theme defaults: all matches are

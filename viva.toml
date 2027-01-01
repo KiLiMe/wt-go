@@ -1,8 +1,8 @@
 [app]
-name = "wt-go"
-id = "com.wtgo.desktop"
+name = "vivaterm"
+id = "com.kilime.vivaterm"
 version = "0.5.2"
-executable = "wt-go"
+executable = "vivaterm"
 package = "."
 icon = "resources/icon.png"
 

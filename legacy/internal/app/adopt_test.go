@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
 )
 
 // TestAdopt covers the shells the window writes into the settings: a shell the

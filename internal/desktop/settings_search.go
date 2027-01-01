@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 type settingHit struct {

@@ -3,8 +3,8 @@ package app
 import (
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/pane"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/pane"
+	"vivaterm/legacy/internal/ui"
 )
 
 // OpenFind asks the terminal in front for text. Whatever other overlay was

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 // TestWatchTakesAnExternalChange covers the goroutine itself: the ticker is

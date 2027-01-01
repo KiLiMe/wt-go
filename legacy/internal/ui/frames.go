@@ -6,7 +6,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // Frames is what the window's frame rate is over the frames it last drew: the

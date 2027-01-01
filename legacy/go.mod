@@ -1,10 +1,10 @@
-module wtgo/legacy
+module vivaterm/legacy
 
 go 1.27.3
 
 require (
 	github.com/egoist/mygo v0.8.3
-	wtgo v0.0.0
+	vivaterm v0.0.0
 )
 
 require (
@@ -33,4 +33,4 @@ tool github.com/egoist/mygo/cmd/mygo
 // synced onto upstream mygo `e577a4d7` (its v0.11.1 and the fixes after it).
 replace github.com/egoist/mygo => github.com/KiLiMe/mygo v0.9.1-0.20261204082120-680cb128acef
 
-replace wtgo => ..
+replace vivaterm => ..

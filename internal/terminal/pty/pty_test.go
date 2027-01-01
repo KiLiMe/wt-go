@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/terminal/wait"
+	"vivaterm/internal/terminal/wait"
 )
 
 // readAll reads the output of p until the process exits and the output

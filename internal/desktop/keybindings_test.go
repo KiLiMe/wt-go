@@ -5,9 +5,9 @@ package desktop
 import (
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func TestSettingsKeybindings(t *testing.T) {

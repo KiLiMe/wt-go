@@ -3,7 +3,7 @@ package terminal
 import (
 	"time"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 // SearchStatus is how a search of the terminal goes: what it looks for, how

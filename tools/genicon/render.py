@@ -9,7 +9,7 @@ from resvg_py import svg_to_bytes
 
 def main() -> None:
     resources = Path(__file__).resolve().parents[2] / "resources"
-    parser = argparse.ArgumentParser(description="Render the wt-go application icon.")
+    parser = argparse.ArgumentParser(description="Render the vivaterm application icon.")
     parser.add_argument("output", nargs="?", type=Path, default=resources / "icon.png")
     output = parser.parse_args().output
     png = svg_to_bytes(

@@ -30,23 +30,23 @@ func bundledConPTYDir() string {
 
 // UseBundledConPTY points the terminal plugin at the ConPTY unpacked beside
 // the executable, so that the terminals are made in the console the report
-// names. It must run before the first terminal: the plugin reads MYGO_CONPTY
+// names. It must run before the first terminal: the plugin reads VIVATERM_CONPTY
 // once, when it makes the first one.
 //
-// A person who set MYGO_CONPTY decides, including the literal "system": that
+// A person who set VIVATERM_CONPTY decides, including the literal "system": that
 // variable is how a machine that wants Windows' own console says so, and
 // setting it here would take the choice away.
 func UseBundledConPTY() {
-	if os.Getenv("MYGO_CONPTY") != "" {
+	if os.Getenv("VIVATERM_CONPTY") != "" {
 		return
 	}
 	if dir := bundledConPTYDir(); dir != "" {
-		os.Setenv("MYGO_CONPTY", dir)
+		os.Setenv("VIVATERM_CONPTY", dir)
 		adopted = dir
 	}
 }
 
-// adopted is the directory UseBundledConPTY put in MYGO_CONPTY: the variable
+// adopted is the directory UseBundledConPTY put in VIVATERM_CONPTY: the variable
 // then names this program's own choice rather than a person's, and a report of
 // which ConPTY runs must not say someone pointed it there.
 var adopted string

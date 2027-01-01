@@ -6,9 +6,9 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // Boundary: the actions page as it is drawn -- groups, rows, the toolbar and

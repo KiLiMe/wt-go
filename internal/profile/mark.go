@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // Boundary: the mark a tab wears -- the presets the settings page offers, the

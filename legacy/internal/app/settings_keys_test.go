@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
 )
 
 // TestSetKeybinding covers recording a key: it replaces the one the action

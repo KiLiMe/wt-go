@@ -2,9 +2,9 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/internal/action"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // titleBarMenu is the menu the strip opens on a right press: the window's own

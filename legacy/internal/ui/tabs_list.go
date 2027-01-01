@@ -8,7 +8,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // tabsListWidth is how wide the list of tabs is at most: as wide as the palette,

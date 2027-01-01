@@ -2,7 +2,7 @@ package locales_test
 
 import (
 	"testing"
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 func TestPastePlural(t *testing.T) {

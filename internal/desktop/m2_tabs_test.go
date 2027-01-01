@@ -12,11 +12,11 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/action"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 const stripReadScript = `while IFS= read -r line; do printf 'got=%s\r\n' "$line"; done`
@@ -213,7 +213,7 @@ func TestStripCompactWidthsFollowNames(t *testing.T) {
 }
 
 func TestStripButtonsStayPutAcrossActiveTab(t *testing.T) {
-	names := []string{"PowerShell 7", "π - wt-go", "长一点的标签名字在这里", "pwsh"}
+	names := []string{"PowerShell 7", "π - vivaterm", "长一点的标签名字在这里", "pwsh"}
 	for _, width := range []int{520, 900, 1200} {
 		t.Run(fmt.Sprintf("w%d", width), func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())

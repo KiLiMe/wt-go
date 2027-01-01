@@ -8,9 +8,9 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 // openLink is what a click on a link in a terminal does, opened from dir. A

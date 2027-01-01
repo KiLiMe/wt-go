@@ -12,13 +12,13 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/ui"
 )
 
 // Boundary: the window itself -- what it holds, how it is made, and the thread

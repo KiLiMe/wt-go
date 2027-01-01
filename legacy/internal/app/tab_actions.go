@@ -1,9 +1,9 @@
 package app
 
 import (
-	"wtgo/internal/action"
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
+	"vivaterm/internal/action"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
 )
 
 // Boundary: one action id, done -- the switch that turns what a key binding

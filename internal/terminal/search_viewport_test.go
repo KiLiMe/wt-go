@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/terminal/native"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/native"
+	"vivaterm/internal/terminal/vt"
 )
 
 func loadSearchVT(t *testing.T) {
 	t.Helper()
 	path, err := native.Find()
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

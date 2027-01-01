@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 )
 
-// wt-go keeps its files in one directory. An installed copy puts them under
+// vivaterm keeps its files in one directory. An installed copy puts them under
 // the user's application data; a copy that has a data directory beside the
 // executable keeps them in it, so that unzipping the program somewhere else
 // carries the settings along (ADR-83).
@@ -61,7 +61,7 @@ func Portable() bool { return DataDir() != "" }
 // loose in Dir(), which is also where an upgrade finds them.
 func ConfigDir() (string, error) { return dataSubDir(configName) }
 
-// LogDir is where wt-go.log lives: data\logs in a portable copy, Dir() in an
+// LogDir is where vivaterm.log lives: data\logs in a portable copy, Dir() in an
 // installed one.
 func LogDir() (string, error) { return dataSubDir(logsName) }
 
@@ -81,7 +81,7 @@ func PortableConfigDir() string {
 	return filepath.Join(d, configName)
 }
 
-// Dir is the directory wt-go keeps its files in: a portable copy's data
+// Dir is the directory vivaterm keeps its files in: a portable copy's data
 // directory, or the place this system keeps a program's files.
 func Dir() (string, error) { return dataSubDir("") }
 

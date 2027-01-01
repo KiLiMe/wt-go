@@ -5,8 +5,8 @@ import (
 	myui "github.com/egoist/mygo/ui"
 	"strings"
 	"testing"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // TestAppearancePreviewKeepsTheHead covers the preview the appearance page

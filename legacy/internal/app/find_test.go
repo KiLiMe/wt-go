@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"wtgo/legacy/internal/ui"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestFindNeedsATerminal covers the bar the window opens: it opens on a tab

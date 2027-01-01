@@ -35,8 +35,8 @@ func TestAssetsIncludeThirdPartyLicenses(t *testing.T) {
 			}
 		}
 		if target.os == "linux" {
-			if !slices.Contains(names, "wt-go.desktop") {
-				t.Errorf("linux assets %v lack wt-go.desktop", names)
+			if !slices.Contains(names, "vivaterm.desktop") {
+				t.Errorf("linux assets %v lack vivaterm.desktop", names)
 			}
 			if slices.Contains(names, "conpty/conpty.dll") {
 				t.Errorf("linux assets %v carry Windows ConPTY", names)

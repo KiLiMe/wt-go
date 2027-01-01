@@ -3,7 +3,7 @@ package palette
 import (
 	"testing"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 func TestSchemes(t *testing.T) {

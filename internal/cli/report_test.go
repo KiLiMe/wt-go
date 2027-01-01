@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/fault"
+	"vivaterm/internal/fault"
 )
 
 func run(t *testing.T, args ...string) (out, errOut string, handled bool, code int) {
@@ -24,7 +24,7 @@ func TestNoArgumentsOpenTheWindow(t *testing.T) {
 
 func TestVersion(t *testing.T) {
 	out, _, handled, code := run(t, "version")
-	if !handled || code != 0 || !strings.HasPrefix(out, "wt-go ") {
+	if !handled || code != 0 || !strings.HasPrefix(out, "vivaterm ") {
 		t.Errorf("Run(version) = %q, %v, %d", out, handled, code)
 	}
 }
@@ -54,7 +54,7 @@ func TestDiagText(t *testing.T) {
 	if !handled || code != 0 {
 		t.Fatalf("Run(diag) = %v, %d", handled, code)
 	}
-	for _, want := range []string{"wt-go ", "settings:", "native:"} {
+	for _, want := range []string{"vivaterm ", "settings:", "native:"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("diag = %q, want %q", out, want)
 		}
@@ -96,7 +96,7 @@ func TestDiagJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &r); err != nil {
 		t.Fatalf("diag --json: %v\n%s", err, out)
 	}
-	if r.Program != "wt-go" || r.Settings.Path == "" || len(r.Checks) < 5 {
+	if r.Program != "vivaterm" || r.Settings.Path == "" || len(r.Checks) < 5 {
 		t.Errorf("report = %+v, want the program, the file and the checks", r)
 	}
 	for _, c := range r.Checks {
@@ -121,22 +121,22 @@ func TestRedact(t *testing.T) {
 		{`C:\Users\me`, `%USERPROFILE%`},
 	}
 	r := Report{
-		Executable: `C:\Users\me\AppData\Local\wt-go\wt-go.exe`,
+		Executable: `C:\Users\me\AppData\Local\vivaterm\vivaterm.exe`,
 		Settings:   SettingsReport{Path: `C:\Users\me\settings.json`},
-		Native:     NativeReport{Path: `C:\Users\me\AppData\Local\mygo\natives\x\ghostty-vt.dll`},
+		Native:     NativeReport{Path: `C:\Users\me\AppData\Local\vivaterm\natives\x\ghostty-vt.dll`},
 		Profiles:   []ProfileReport{{ID: "pwsh", Command: `C:\Users\me\pwsh.exe`}},
-		Crashes:    []CrashReport{{Path: `C:\Users\me\AppData\Local\wt-go\crash-1.log`}},
-		Log:        LogReport{Path: `C:\Users\me\AppData\Local\wt-go\wt-go.log`, Fault: `E102 at C:\Users\me\x`},
+		Crashes:    []CrashReport{{Path: `C:\Users\me\AppData\Local\vivaterm\crash-1.log`}},
+		Log:        LogReport{Path: `C:\Users\me\AppData\Local\vivaterm\vivaterm.log`, Fault: `E102 at C:\Users\me\x`},
 		Checks:     []Check{{Code: "E102", Detail: `no library under C:\Users\me`}},
 	}
 	got := r.Redact(pairs)
 	want := map[string]string{
-		"exe":      `%LOCALAPPDATA%\wt-go\wt-go.exe`,
+		"exe":      `%LOCALAPPDATA%\vivaterm\vivaterm.exe`,
 		"settings": `%USERPROFILE%\settings.json`,
-		"native":   `%LOCALAPPDATA%\mygo\natives\x\ghostty-vt.dll`,
+		"native":   `%LOCALAPPDATA%\vivaterm\natives\x\ghostty-vt.dll`,
 		"command":  `%USERPROFILE%\pwsh.exe`,
-		"crash":    `%LOCALAPPDATA%\wt-go\crash-1.log`,
-		"log":      `%LOCALAPPDATA%\wt-go\wt-go.log`,
+		"crash":    `%LOCALAPPDATA%\vivaterm\crash-1.log`,
+		"log":      `%LOCALAPPDATA%\vivaterm\vivaterm.log`,
 		"fault":    `E102 at %USERPROFILE%\x`,
 		"detail":   `no library under %USERPROFILE%`,
 	}
@@ -155,7 +155,7 @@ func TestRedact(t *testing.T) {
 		}
 	}
 	// The report it was given is not rewritten under the caller.
-	if r.Executable != `C:\Users\me\AppData\Local\wt-go\wt-go.exe` {
+	if r.Executable != `C:\Users\me\AppData\Local\vivaterm\vivaterm.exe` {
 		t.Errorf("Redact() changed the report it was given: %q", r.Executable)
 	}
 }
@@ -181,14 +181,14 @@ func TestRedactIgnoresCase(t *testing.T) {
 		{
 			name:  "a mixed case that matches nothing case-sensitively",
 			pairs: [][2]string{{`C:\Users\Foo\AppData\Local`, `%LOCALAPPDATA%`}, {`C:\Users\Foo`, `%USERPROFILE%`}},
-			in:    `c:\USERS\foo\appdata\LOCAL\wt-go\wt-go.exe`,
-			want:  `%LOCALAPPDATA%\wt-go\wt-go.exe`,
+			in:    `c:\USERS\foo\appdata\LOCAL\vivaterm\vivaterm.exe`,
+			want:  `%LOCALAPPDATA%\vivaterm\vivaterm.exe`,
 		},
 		{
 			name:  "the longer path still wins over the home it sits under",
 			pairs: [][2]string{{`C:\Users\Foo\AppData\Local`, `%LOCALAPPDATA%`}, {`C:\Users\Foo`, `%USERPROFILE%`}},
-			in:    `C:\users\foo\APPDATA\local\wt-go\wt-go.log`,
-			want:  `%LOCALAPPDATA%\wt-go\wt-go.log`,
+			in:    `C:\users\foo\APPDATA\local\vivaterm\vivaterm.log`,
+			want:  `%LOCALAPPDATA%\vivaterm\vivaterm.log`,
 		},
 		{
 			name:  "every occurrence, not only the first",
@@ -234,23 +234,23 @@ func TestRedactMixedCaseReport(t *testing.T) {
 		{`C:\Users\Foo`, `%USERPROFILE%`},
 	}
 	r := Report{
-		Executable: `c:\users\foo\APPData\local\wt-go\wt-go.exe`,
+		Executable: `c:\users\foo\APPData\local\vivaterm\vivaterm.exe`,
 		Settings:   SettingsReport{Path: `C:\Users\FOO\settings.json`, Error: `bad field at C:\Users\foo\settings.json`},
-		Native:     NativeReport{Path: `c:\USERS\Foo\AppData\Local\mygo\natives\x\ghostty-vt.dll`},
+		Native:     NativeReport{Path: `c:\USERS\Foo\AppData\Local\vivaterm\natives\x\ghostty-vt.dll`},
 		Profiles:   []ProfileReport{{ID: "pwsh", Command: `C:\USERS\foo\pwsh.exe`}},
 		Crashes:    []CrashReport{{Path: `c:\users\fo\crash-1.log`, Fault: `E101 at C:\Users\FOO\x`}},
-		Log:        LogReport{Path: `C:\Users\foo\AppData\local\wt-go\wt-go.log`, Fault: `E102 at C:\Users\Foo\x`},
+		Log:        LogReport{Path: `C:\Users\foo\AppData\local\vivaterm\vivaterm.log`, Fault: `E102 at C:\Users\Foo\x`},
 		Checks:     []Check{{Code: "E102", Detail: `no library under c:\users\fOo`}},
 	}
 	got := r.Redact(pairs)
 	want := map[string]string{
-		"exe":         `%LOCALAPPDATA%\wt-go\wt-go.exe`,
+		"exe":         `%LOCALAPPDATA%\vivaterm\vivaterm.exe`,
 		"settings":    `%USERPROFILE%\settings.json`,
 		"settingsErr": `bad field at %USERPROFILE%\settings.json`,
-		"native":      `%LOCALAPPDATA%\mygo\natives\x\ghostty-vt.dll`,
+		"native":      `%LOCALAPPDATA%\vivaterm\natives\x\ghostty-vt.dll`,
 		"command":     `%USERPROFILE%\pwsh.exe`,
 		"fault":       `E101 at %USERPROFILE%\x`,
-		"log":         `%LOCALAPPDATA%\wt-go\wt-go.log`,
+		"log":         `%LOCALAPPDATA%\vivaterm\vivaterm.log`,
 		"logFault":    `E102 at %USERPROFILE%\x`,
 		"detail":      `no library under %USERPROFILE%`,
 	}
@@ -331,7 +331,7 @@ func crashCheck(t *testing.T, r Report) Check {
 // A Go panic leaves no fault code in the log: the crash is reported by its
 // path, and the check still fails.
 func TestChecksCrashWithoutFault(t *testing.T) {
-	path := `C:\Users\me\AppData\Local\wt-go\crash-1.log`
+	path := `C:\Users\me\AppData\Local\vivaterm\crash-1.log`
 	r := Report{Crashes: []CrashReport{{Path: path}}}
 	got := crashCheck(t, r)
 	if got.OK {

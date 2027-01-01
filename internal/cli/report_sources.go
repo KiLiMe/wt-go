@@ -3,10 +3,10 @@ package cli
 import (
 	"strings"
 	"time"
-	"wtgo/internal/fault"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 func settingsReport() SettingsReport {
@@ -49,7 +49,7 @@ func readSettings() (store.Settings, error) {
 }
 
 func nativeReport() NativeReport {
-	override := strings.TrimSpace(sys.Getenv("MYGO_GHOSTTY_VT"))
+	override := strings.TrimSpace(sys.Getenv("VIVATERM_GHOSTTY_VT"))
 	path, err := sys.NativeLibrary()
 	if err != nil {
 		return NativeReport{Path: override, Env: override != ""}
@@ -124,7 +124,7 @@ func crashes() []CrashReport {
 	return out
 }
 
-// logReport is the last fault the window wrote to wt-go.log: the failures
+// logReport is the last fault the window wrote to vivaterm.log: the failures
 // that do not stop the program and so leave no crash log.
 func logReport() LogReport {
 	path, err := sys.LogPath()

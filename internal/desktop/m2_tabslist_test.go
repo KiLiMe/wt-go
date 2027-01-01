@@ -9,9 +9,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 var tabsListTestNames = []string{

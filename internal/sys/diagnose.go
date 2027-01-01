@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"wtgo/internal/terminal/native"
+	"vivaterm/internal/terminal/native"
 )
 
 // SettingsFile says what the file the settings live in is, without reading
@@ -117,24 +117,24 @@ var ErrNoConPTY = errors.New("sys: no conpty.dll beside the executable")
 // console (ADR-82).
 const conptyName = "conpty.dll"
 
-// isCrashLog reports whether name is one wt-go wrote when a window died: crash
+// isCrashLog reports whether name is one vivaterm wrote when a window died: crash
 // logs share the log extension under a prefix of their own.
 func isCrashLog(name string) bool {
 	return strings.HasPrefix(name, crashName) && strings.HasSuffix(name, logExt)
 }
 
 // ConPTYLibrary is the conpty.dll the terminal plugin would make its terminals
-// in, in the order it looks: the directory $MYGO_CONPTY names, then the conpty
+// in, in the order it looks: the directory $VIVATERM_CONPTY names, then the conpty
 // directory beside the executable, then the executable's own directory, which
 // is where a copy unpacked before the conpty directory existed keeps it; and
-// whether $MYGO_CONPTY named it. Windows' own console is no file, so this
+// whether $VIVATERM_CONPTY named it. Windows' own console is no file, so this
 // answers ErrNoConPTY for it; which of the two runs is the plugin's choice at
 // runtime, and this only says what it has to choose from.
 func ConPTYLibrary() (string, bool, error) {
 	if runtime.GOOS != "windows" {
 		return "", false, ErrNoConPTY
 	}
-	if dir := os.Getenv("MYGO_CONPTY"); dir != "" && dir != "system" && hasConPTY(dir) {
+	if dir := os.Getenv("VIVATERM_CONPTY"); dir != "" && dir != "system" && hasConPTY(dir) {
 		// adopted is this program's own pick, which the variable carries: a
 		// report says the ConPTY beside the program, not one a person chose.
 		return filepath.Join(dir, conptyName), dir != adopted, nil

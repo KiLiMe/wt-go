@@ -91,12 +91,12 @@ func ConPTY() ConPTYInfo { return chosenConPTY().info }
 // an app that ships it gets it here.
 func conpty() conPTY { return chosenConPTY().console }
 
-// chooseConPTY takes the ConPTY of MYGO_CONPTY, then the one beside the
+// chooseConPTY takes the ConPTY of VIVATERM_CONPTY, then the one beside the
 // executable, then Windows' own, and says which it took and why.
 func chooseConPTY() chosen {
-	named := os.Getenv("MYGO_CONPTY")
+	named := os.Getenv("VIVATERM_CONPTY")
 	if named == "system" {
-		return chosen{systemConPTY, ConPTYInfo{Reason: "MYGO_CONPTY=system"}}
+		return chosen{systemConPTY, ConPTYInfo{Reason: "VIVATERM_CONPTY=system"}}
 	}
 	if named != "" {
 		if c, ok := bundledConPTY(named); ok {
@@ -117,12 +117,12 @@ func chooseConPTY() chosen {
 	return chosen{systemConPTY, ConPTYInfo{Reason: whyNot(named, dir)}}
 }
 
-// whyNot says why Windows' own console is used: what MYGO_CONPTY named and
+// whyNot says why Windows' own console is used: what VIVATERM_CONPTY named and
 // could not load, before what is not beside the executable.
 func whyNot(named, dir string) string {
 	switch {
 	case named != "":
-		return "MYGO_CONPTY=" + named + " has no conpty.dll that loads"
+		return "VIVATERM_CONPTY=" + named + " has no conpty.dll that loads"
 	case dir == "":
 		return "the executable's directory is unknown"
 	}

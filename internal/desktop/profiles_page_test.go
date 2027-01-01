@@ -8,9 +8,9 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func testProfileSettings() store.Settings {

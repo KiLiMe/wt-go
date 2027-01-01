@@ -8,7 +8,7 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 func scrollbackDesktopScript(n int) string {

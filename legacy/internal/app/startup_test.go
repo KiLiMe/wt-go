@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/sys"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/sys"
 )
 
 // TestStartDirectoryPrefersTheFlag: -d is for this run only, and beats the

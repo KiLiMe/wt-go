@@ -4,11 +4,11 @@ import (
 	"errors"
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/cli"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/action"
+	"vivaterm/internal/cli"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestOneOverlayAtATime covers the overlays of the window: opening one closes

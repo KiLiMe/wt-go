@@ -1,9 +1,9 @@
 package app
 
 import (
-	"wtgo/internal/action"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // OpenPalette shows the command palette, which lists what the window does.

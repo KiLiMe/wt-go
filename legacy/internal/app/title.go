@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"wtgo/internal/pane"
-	"wtgo/locales"
+	"vivaterm/internal/pane"
+	"vivaterm/locales"
 )
 
 // title is the window's title: the name of the tab in front.

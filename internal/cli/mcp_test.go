@@ -2,22 +2,50 @@ package cli
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
-	"wtgo/internal/mcp"
-	"wtgo/internal/sys"
+	"vivaterm/internal/mcp"
+	"vivaterm/internal/sys"
 )
 
-// logTool is the wtgo_log tool of the server wt-go offers.
+// TestServerIdentity covers the names an agent sees: the server, every
+// tool it can call, and the resources it can read.
+func TestServerIdentity(t *testing.T) {
+	s := Server()
+	if s.Name != "vivaterm" {
+		t.Errorf("Server().Name = %q, want vivaterm", s.Name)
+	}
+	tools := make([]string, 0, len(s.Tools))
+	for _, tool := range s.Tools {
+		tools = append(tools, tool.Name)
+	}
+	slices.Sort(tools)
+	wantTools := []string{"vivaterm_diag", "vivaterm_log", "vivaterm_profiles", "vivaterm_settings", "vivaterm_status"}
+	if !slices.Equal(tools, wantTools) {
+		t.Errorf("Server().Tools names = %v, want %v", tools, wantTools)
+	}
+	uris := make([]string, 0, len(s.Resources))
+	for _, resource := range s.Resources {
+		uris = append(uris, resource.URI)
+	}
+	slices.Sort(uris)
+	wantURIs := []string{"vivaterm://diag", "vivaterm://status"}
+	if !slices.Equal(uris, wantURIs) {
+		t.Errorf("Server().Resources URIs = %v, want %v", uris, wantURIs)
+	}
+}
+
+// logTool is the vivaterm_log tool of the server vivaterm offers.
 func logTool(t *testing.T) mcp.Tool {
 	t.Helper()
 	for _, tool := range Server().Tools {
-		if tool.Name == "wtgo_log" {
+		if tool.Name == "vivaterm_log" {
 			return tool
 		}
 	}
-	t.Fatal("Server() has no wtgo_log")
+	t.Fatal("Server() has no vivaterm_log")
 	return mcp.Tool{}
 }
 
@@ -42,12 +70,12 @@ func join(elem ...string) string {
 	return strings.Join(elem, sep)
 }
 
-// A path the client sends is read only when it names a log wt-go wrote: the
+// A path the client sends is read only when it names a log vivaterm wrote: the
 // tool answers with the path itself, so a refusal is visible as an error.
 func TestLogToolRefusesOutsidePaths(t *testing.T) {
 	tool := logTool(t)
 	paths := []string{
-		join(sepDir(t), "wt-go.log"),
+		join(sepDir(t), "vivaterm.log"),
 		join(sepDir(t), "settings.json"),
 	}
 	if runtime.GOOS == "windows" {
@@ -56,7 +84,7 @@ func TestLogToolRefusesOutsidePaths(t *testing.T) {
 		paths = append(paths, "/etc/passwd")
 	}
 	if dir, err := sys.Dir(); err == nil {
-		paths = append(paths, join(dir, "..", "wt-go.log"))
+		paths = append(paths, join(dir, "..", "vivaterm.log"))
 	}
 	for _, p := range paths {
 		if sys.IsLogPath(p) {
@@ -67,13 +95,13 @@ func TestLogToolRefusesOutsidePaths(t *testing.T) {
 			t.Errorf("Run(%q) = %q, want a refusal", p, text)
 			continue
 		}
-		if !strings.Contains(err.Error(), "not a wt-go log") {
+		if !strings.Contains(err.Error(), "not a vivaterm log") {
 			t.Errorf("Run(%q) = %v, want the refusal to say so", p, err)
 		}
 	}
 }
 
-// A path inside the wt-go directory is read: a log that is there and not
+// A path inside the vivaterm directory is read: a log that is there and not
 // there answers with the OS error, which is what the caller has to see.
 func TestLogToolReadsLogPath(t *testing.T) {
 	dir, err := sys.CrashDir()
@@ -88,7 +116,7 @@ func TestLogToolReadsLogPath(t *testing.T) {
 	if err != nil {
 		// The file almost certainly does not exist; what matters is that the
 		// refusal was the read failing, not the path check.
-		if strings.Contains(err.Error(), "not a wt-go log") {
+		if strings.Contains(err.Error(), "not a vivaterm log") {
 			t.Errorf("Run(%q) = %v, want it to be read", p, err)
 		}
 		return

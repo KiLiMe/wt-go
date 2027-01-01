@@ -6,7 +6,7 @@ import (
 	_ "embed"
 	"strings"
 
-	"wtgo/internal/cli"
+	"vivaterm/internal/cli"
 )
 
 //go:embed viva.toml

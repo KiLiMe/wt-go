@@ -1,6 +1,6 @@
 package pane
 
-import "wtgo/internal/layout"
+import "vivaterm/internal/layout"
 
 // Place is where a pane goes.
 type Place struct {

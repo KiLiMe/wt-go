@@ -3,7 +3,7 @@ package terminal
 import (
 	"strings"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 // ClipboardPrompt is a program's deferred clipboard read, as the window shows

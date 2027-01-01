@@ -55,17 +55,17 @@ func TestLine(t *testing.T) {
 func TestFind(t *testing.T) {
 	lines := []string{
 		"2026-11-10T23:00:00+08:00",
-		"wt-go: E203 a keybinding names a key wt-go cannot read (keybinding \"ctrl++\")",
+		"vivaterm: E203 a keybinding names a key vivaterm cannot read (keybinding \"ctrl++\")",
 		"goroutine 1 [running]:",
 	}
 	got, ok := Find(lines)
-	if !ok || !strings.HasPrefix(got, "wt-go: E203") {
+	if !ok || !strings.HasPrefix(got, "vivaterm: E203") {
 		t.Errorf("Find() = %q, %v, want the fault line", got, ok)
 	}
-	if _, ok := Find([]string{"wt-go: nothing is wrong"}); ok {
+	if _, ok := Find([]string{"vivaterm: nothing is wrong"}); ok {
 		t.Error("Find() found a fault in a line that has none")
 	}
-	if _, ok := In("panic: boom\nwt-go: E302 the window stopped with a panic\n"); !ok {
+	if _, ok := In("panic: boom\nvivaterm: E302 the window stopped with a panic\n"); !ok {
 		t.Error("In() did not find the fault in a crash log")
 	}
 }

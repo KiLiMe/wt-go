@@ -11,9 +11,9 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
+	"vivaterm/internal/terminal/vt"
 )
 
 func TestLooksLikePath(t *testing.T) {
@@ -96,7 +96,7 @@ func TestLinkAt(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", tc.script}}, func() {})
-			if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+			if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 				t.Skip(err)
 			}
 			if err != nil {
@@ -141,7 +141,7 @@ func startView(t *testing.T, script string) *terminal.Session {
 func startViewWith(t *testing.T, script string, hooks terminal.Hooks) *terminal.Session {
 	t.Helper()
 	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, hooks, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

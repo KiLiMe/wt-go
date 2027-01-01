@@ -6,9 +6,9 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func (pg *pageCtx) appearancePage() {

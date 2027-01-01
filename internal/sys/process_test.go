@@ -84,9 +84,9 @@ func TestSpawned(t *testing.T) {
 	}
 	// The console the pty runs behind starts beside the program, and is not
 	// the program even when it takes the newer id.
-	before = []Proc{{Pid: 100, Parent: 1, Name: "wtgo.exe"}}
+	before = []Proc{{Pid: 100, Parent: 1, Name: "vivaterm.exe"}}
 	after = []Proc{
-		{Pid: 100, Parent: 1, Name: "wtgo.exe"},
+		{Pid: 100, Parent: 1, Name: "vivaterm.exe"},
 		{Pid: 300, Parent: 100, Name: "pwsh.exe"},
 		{Pid: 500, Parent: 100, Name: "conhost.exe"},
 	}
@@ -170,7 +170,7 @@ func TestActivity(t *testing.T) {
 // the window started runs the program again, and the child is the shell.
 func TestReexec(t *testing.T) {
 	shim := []Proc{
-		{Pid: 100, Parent: 1, Name: "wtgo.exe"},
+		{Pid: 100, Parent: 1, Name: "vivaterm.exe"},
 		{Pid: 300, Parent: 100, Name: "pwsh.exe"},
 		{Pid: 320, Parent: 300, Name: "pwsh.exe"},
 	}
@@ -182,7 +182,7 @@ func TestReexec(t *testing.T) {
 		t.Errorf("Reexec of the program = %d, want none", p.Pid)
 	}
 	// A child of another name is a program the shell runs, not the shell.
-	if p, ok := Reexec(shim, Proc{Pid: 100, Name: "wtgo.exe"}); ok {
+	if p, ok := Reexec(shim, Proc{Pid: 100, Name: "vivaterm.exe"}); ok {
 		t.Errorf("Reexec of a launcher with another child = %d, want none", p.Pid)
 	}
 	// A shell that runs two copies of itself may be doing work in them.

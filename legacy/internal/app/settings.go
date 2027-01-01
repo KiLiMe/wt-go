@@ -1,10 +1,10 @@
 package app
 
 import (
-	"wtgo/internal/pane"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // Boundary: the settings tab itself -- opening it, what the page draws from,

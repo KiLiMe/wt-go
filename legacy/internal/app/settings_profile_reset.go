@@ -3,9 +3,9 @@ package app
 import (
 	"strings"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // Boundary: putting a profile back the way a probe of this machine found it,

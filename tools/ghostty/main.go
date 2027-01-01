@@ -12,7 +12,7 @@ import (
 	"runtime"
 	"time"
 
-	"wtgo/internal/terminal/native"
+	"vivaterm/internal/terminal/native"
 )
 
 func main() {
@@ -28,7 +28,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		*dir = filepath.Join(cache, "wt-go", "natives", f.SHA256)
+		*dir = filepath.Join(cache, "vivaterm", "natives", f.SHA256)
 	}
 	dst := filepath.Join(*dir, f.Name)
 	if err := stage(f, dst, filepath.Join("build", *target, f.Name)); err != nil {

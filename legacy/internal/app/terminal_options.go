@@ -3,8 +3,8 @@ package app
 import (
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/profile"
-	"wtgo/legacy/internal/theme"
+	"vivaterm/internal/profile"
+	"vivaterm/legacy/internal/theme"
 )
 
 // termOptions is the terminal of a tab that runs p in dir.

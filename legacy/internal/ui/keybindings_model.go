@@ -4,8 +4,8 @@ import (
 	"slices"
 	"sort"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
 )
 
 // Boundary: what the actions page derives from the file -- every action's

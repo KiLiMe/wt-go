@@ -5,10 +5,10 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
 )
 
 // FocusPane gives the keyboard to a pane of the tab at i, and the tab that

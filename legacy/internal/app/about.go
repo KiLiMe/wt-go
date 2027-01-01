@@ -5,11 +5,11 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"wtgo/internal/cli"
-	"wtgo/internal/fault"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/cli"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // project is the page of the program, which the about dialog opens for a person

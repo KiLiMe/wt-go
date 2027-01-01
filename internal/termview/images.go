@@ -6,7 +6,7 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 // nextBitmapID allocates process-wide bitmap identities: Viva renderers cache

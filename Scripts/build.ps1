@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Config = Join-Path $Root 'viva.toml'
 $BuildDir = Join-Path $Root 'build'
-$Exe = Join-Path $BuildDir 'windows-amd64\wt-go.exe'
+$Exe = Join-Path $BuildDir 'windows-amd64\vivaterm.exe'
 
 if (-not (Get-Command go.exe -ErrorAction SilentlyContinue)) {
     Write-Host '  [ERR] 找不到 go.exe，请先安装 Go 1.27+。' -ForegroundColor Red
@@ -40,12 +40,12 @@ try {
     # 正在跑的实例占着 build 里的产物（conpty.dll 也一起被加载），Windows 会拒绝删除与覆盖：
     # 先关掉它再动手，别让 -Clean 删到一半就出错。打到 dist 的那条路不查这条。
     if (-not $Package) {
-        $busy = @(Get-Process -Name 'wt-go' -ErrorAction SilentlyContinue | Where-Object {
+        $busy = @(Get-Process -Name 'vivaterm' -ErrorAction SilentlyContinue | Where-Object {
             try { $_.Path -eq $Exe } catch { $false }
         })
         if ($busy.Count -gt 0) {
             $ids = ($busy | ForEach-Object { $_.Id }) -join ', '
-            Write-Host "  [ERR] 正在运行的 wt-go.exe（PID $ids）占着输出文件：先关掉它的窗口再编译。" -ForegroundColor Red
+            Write-Host "  [ERR] 正在运行的 vivaterm.exe（PID $ids）占着输出文件：先关掉它的窗口再编译。" -ForegroundColor Red
             exit 1
         }
     }
@@ -80,7 +80,7 @@ try {
     }
 
     $outputRoot = if ($Package) { 'dist' } else { 'build' }
-    $Exe = Join-Path $Root "$outputRoot/windows-amd64/wt-go.exe"
+    $Exe = Join-Path $Root "$outputRoot/windows-amd64/vivaterm.exe"
     & go run ./tools/vivabuild -target windows -arch amd64 -out $outputRoot
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {

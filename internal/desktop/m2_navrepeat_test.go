@@ -11,10 +11,10 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
-	"wtgo/internal/layout"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // TestPalettePrintableRepeatNotSwallowed covers P1-2: while the palette is

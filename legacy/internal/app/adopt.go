@@ -6,8 +6,8 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/sys"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/sys"
 )
 
 // Boundary: a terminal's shell as the machine started it -- the child to wait

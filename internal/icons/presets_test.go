@@ -3,8 +3,8 @@ package icons_test
 import (
 	"testing"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/profile"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/profile"
 )
 
 func TestPresetsMatchProfileKeysAndAreMultiColor(t *testing.T) {

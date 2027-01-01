@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"wtgo/internal/sys"
+	"vivaterm/internal/sys"
 )
 
 // windowState keeps the window's place, size and state in window-state.json

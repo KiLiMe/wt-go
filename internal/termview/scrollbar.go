@@ -5,7 +5,7 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 // Scrollbar geometry in logical DIPs, matching legacy: a 12 DIP hit track at

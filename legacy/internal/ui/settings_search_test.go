@@ -3,8 +3,8 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 	"testing"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // settingsSearched draws the settings tab with a box that searches the

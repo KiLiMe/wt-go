@@ -7,7 +7,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/text"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 type renameState struct {

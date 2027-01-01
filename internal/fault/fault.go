@@ -47,7 +47,7 @@ var about = map[Code]string{
 	NoConfigDir:   "The directory for settings.json is not available (LOCALAPPDATA is not set or not writable)",
 	BadSettings:   "settings.json is not JSON settings; the copy is kept and the defaults are used",
 	BadField:      "A field of settings.json is out of range; the defaults are used",
-	BadKeybinding: "A keybinding names a key wt-go cannot read; that one binding is dropped, the rest work",
+	BadKeybinding: "A keybinding names a key vivaterm cannot read; that one binding is dropped, the rest work",
 	BadFont:       "The font family is not a monospace font, or is not installed; the terminal draws with monospace instead",
 	SettingsWrite: "settings.json could not be written, so the profiles the window found are not in the file",
 	SettingsGone:  "settings.json could not be deleted, so the reset left the file in place",
@@ -97,7 +97,7 @@ func All() []Code {
 // detail carries what only this run knows (a field name, an error) and is
 // left out when empty. The doc is not named here: a log line stays one
 // sentence of the messages' language, and a path of this repository is not
-// part of what the user reads; `wt-go diag` says it once for the whole report.
+// part of what the user reads; `vivaterm diag` says it once for the whole report.
 func Line(c Code, detail string) string {
 	s := string(c) + " " + c.Short()
 	if detail != "" {
@@ -108,7 +108,7 @@ func Line(c Code, detail string) string {
 
 // Find picks the fault line out of what a log holds, so that a window that
 // died still has a line to show for it. A log line starts with what log
-// prints (a date, "wt-go:"), so the code is looked for among the words of a
+// prints (a date, "vivaterm:"), so the code is looked for among the words of a
 // line rather than at its start.
 func Find(lines []string) (string, bool) {
 	for _, l := range lines {

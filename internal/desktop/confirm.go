@@ -5,8 +5,8 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal"
-	"wtgo/locales"
+	"vivaterm/internal/terminal"
+	"vivaterm/locales"
 )
 
 // question is a modal yes/no dialog. The width of the struct is kept as the

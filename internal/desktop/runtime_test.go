@@ -13,8 +13,8 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func pumpUntil(t *testing.T, s interface {

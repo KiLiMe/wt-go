@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // uiThemes are the themes the window draws with, in the order the settings

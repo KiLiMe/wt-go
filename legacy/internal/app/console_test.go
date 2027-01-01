@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"wtgo/legacy/internal/ui"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestConsoleOf covers where the about dialog says the terminals' console comes

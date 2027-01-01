@@ -9,8 +9,8 @@ import (
 
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func TestChrome(t *testing.T) {
@@ -18,7 +18,7 @@ func TestChrome(t *testing.T) {
 	cfg.Language = "zh-Hans"
 	cfg.TabWidth = "compact"
 	w, err := Open(cfg, []string{"/bin/sh", "-c", `printf 'hello\n'; cat`})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

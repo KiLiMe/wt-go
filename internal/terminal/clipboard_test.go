@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/terminal/pty"
+	"vivaterm/internal/terminal/pty"
 )
 
 func shellQuote(s string) string {

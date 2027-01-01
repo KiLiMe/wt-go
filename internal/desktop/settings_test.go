@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/palette"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 func sysReadSettingsForTest() ([]byte, bool, error) { return sys.ReadSettings() }

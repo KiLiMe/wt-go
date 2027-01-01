@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // TestFaceChanges covers what a terminal is told when the settings change: only

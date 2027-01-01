@@ -4,17 +4,17 @@ import (
 	"fmt"
 	"io"
 
-	"wtgo/internal/sys"
+	"vivaterm/internal/sys"
 )
 
-// Usage is what `wt-go help` prints: the window, and what runs without one.
-const Usage = `wt-go — a terminal multiplexer in one window
+// Usage is what `vivaterm help` prints: the window, and what runs without one.
+const Usage = `vivaterm — a terminal multiplexer in one window
 
-  wt-go [-d DIR]                   open the window, new tabs starting in DIR
-  wt-go diag [--json] [--redact]   what this machine is missing, and why
-  wt-go mcp                        answer the Model Context Protocol on stdin/stdout
-  wt-go version, --version         print the build
-  wt-go help                       this text
+  vivaterm [-d DIR]                   open the window, new tabs starting in DIR
+  vivaterm diag [--json] [--redact]   what this machine is missing, and why
+  vivaterm mcp                        answer the Model Context Protocol on stdin/stdout
+  vivaterm version, --version         print the build
+  vivaterm help                       this text
 
 DIR is a path, or current / home as in settings.json; a profile's own dir
 still wins. The report and the MCP tools read the same files the window reads,
@@ -36,7 +36,7 @@ type Result struct {
 func Run(args []string, in io.Reader, out, errOut io.Writer) Result {
 	startDir, rest, bad := windowFlags(args)
 	if bad != "" {
-		fmt.Fprintf(errOut, "wt-go: %s\n\n%s", bad, Usage)
+		fmt.Fprintf(errOut, "vivaterm: %s\n\n%s", bad, Usage)
 		return Result{Handled: true, Code: 2}
 	}
 	if len(rest) == 0 {
@@ -44,7 +44,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) Result {
 	}
 	// -d is about the window, and a command answers instead of opening one.
 	if startDir != "" {
-		fmt.Fprintf(errOut, "wt-go: -d opens the window; it cannot go with %q\n\n%s", rest[0], Usage)
+		fmt.Fprintf(errOut, "vivaterm: -d opens the window; it cannot go with %q\n\n%s", rest[0], Usage)
 		return Result{Handled: true, Code: 2}
 	}
 	switch rest[0] {
@@ -59,7 +59,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) Result {
 		fmt.Fprint(out, Usage)
 		return Result{Handled: true}
 	}
-	fmt.Fprintf(errOut, "wt-go: unknown command %q\n\n%s", rest[0], Usage)
+	fmt.Fprintf(errOut, "vivaterm: unknown command %q\n\n%s", rest[0], Usage)
 	return Result{Handled: true, Code: 2}
 }
 
@@ -68,7 +68,7 @@ func Run(args []string, in io.Reader, out, errOut io.Writer) Result {
 // lists the profiles, and a version is none of that.
 func printVersion(out io.Writer) {
 	version, revision := buildInfo()
-	line := fmt.Sprintf("wt-go %s", versionLabel(version, packagedVersion))
+	line := fmt.Sprintf("vivaterm %s", versionLabel(version, packagedVersion))
 	if revision != "" {
 		line += " " + revision
 	}
@@ -101,7 +101,7 @@ func diag(args []string, out, errOut io.Writer) int {
 		case "--redact", "-redact":
 			asRedacted = true
 		default:
-			fmt.Fprintf(errOut, "wt-go diag: unknown flag %q\n", a)
+			fmt.Fprintf(errOut, "vivaterm diag: unknown flag %q\n", a)
 			return 2
 		}
 	}
@@ -112,7 +112,7 @@ func diag(args []string, out, errOut io.Writer) int {
 	if asJSON {
 		text, err := r.JSON()
 		if err != nil {
-			fmt.Fprintf(errOut, "wt-go diag: %v\n", err)
+			fmt.Fprintf(errOut, "vivaterm diag: %v\n", err)
 			return 1
 		}
 		fmt.Fprintln(out, text)

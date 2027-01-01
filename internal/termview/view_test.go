@@ -12,14 +12,14 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
 )
 
 func TestShell(t *testing.T) {
 	var inv app.Invalidator
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", `read -r value; printf '\033[38;2;0;255;0mresult=%s\033[0m\r\n' "$value"; read -r end`}}, inv.Invalidate)
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // TestMonospace covers the families a settings file names: a monospace one is

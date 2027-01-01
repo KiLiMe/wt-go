@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/terminal/wait"
+	"vivaterm/internal/terminal/wait"
 )
 
 // useShippedConPTY makes the tests that follow run in the ConPTY the app ships,
-// the directory MYGO_CONPTY names, since this package carries none: a machine
+// the directory VIVATERM_CONPTY names, since this package carries none: a machine
 // without one skips them rather than proving them in Windows' own console.
 func useShippedConPTY(t *testing.T) {
-	dir := os.Getenv("MYGO_CONPTY")
+	dir := os.Getenv("VIVATERM_CONPTY")
 	if dir == "" || dir == "system" {
-		t.Skip("MYGO_CONPTY names no directory the app ships a ConPTY in")
+		t.Skip("VIVATERM_CONPTY names no directory the app ships a ConPTY in")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "conpty.dll")); err != nil {
 		t.Skipf("no conpty.dll in %s", dir)
@@ -31,10 +31,10 @@ func useShippedConPTY(t *testing.T) {
 	useConPTY(t, dir)
 }
 
-// useConPTY makes the tests that follow run in the ConPTY MYGO_CONPTY names,
+// useConPTY makes the tests that follow run in the ConPTY VIVATERM_CONPTY names,
 // "system" being Windows' own.
 func useConPTY(t *testing.T, dir string) {
-	t.Setenv("MYGO_CONPTY", dir)
+	t.Setenv("VIVATERM_CONPTY", dir)
 	forgetConPTY()
 	t.Cleanup(forgetConPTY)
 }
@@ -121,7 +121,7 @@ func TestConPTYForwardsMouse(t *testing.T) {
 	p, err := Start(Options{
 		Path: exe,
 		Args: []string{exe, "-test.run=TestHelperProcess"},
-		Env:  append(os.Environ(), "MYGO_PTY_HELPER=mouse"),
+		Env:  append(os.Environ(), "VIVATERM_PTY_HELPER=mouse"),
 		Cols: 80,
 		Rows: 10,
 	})
@@ -149,7 +149,7 @@ func TestConPTYForwardsMouse(t *testing.T) {
 // TestHelperProcess asks for the mouse for TestConPTYForwardsMouse, and what a
 // terminal's background is for TestConPTYPassesTheReply.
 func TestHelperProcess(t *testing.T) {
-	switch os.Getenv("MYGO_PTY_HELPER") {
+	switch os.Getenv("VIVATERM_PTY_HELPER") {
 	case "mouse":
 		// A program asks for the mouse once it draws its first frame, well after
 		// the console gave it a mode; the bit is set here a few milliseconds in.
@@ -194,7 +194,7 @@ func TestConPTYPassesTheReply(t *testing.T) {
 	p, err := Start(Options{
 		Path: exe,
 		Args: []string{exe, "-test.run=TestHelperProcess"},
-		Env:  append(os.Environ(), "MYGO_PTY_HELPER=reply"),
+		Env:  append(os.Environ(), "VIVATERM_PTY_HELPER=reply"),
 		Cols: 80,
 		Rows: 10,
 	})

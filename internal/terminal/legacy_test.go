@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"wtgo/internal/terminal/native"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/native"
+	"vivaterm/internal/terminal/vt"
 )
 
 // A ConPTY keeps only what it can turn into keys, so the keys the Kitty
@@ -44,7 +44,7 @@ func TestLegacyKey(t *testing.T) {
 // and Home and End with them, as xterm sends them.
 func TestLegacyKeyApplicationCursorKeys(t *testing.T) {
 	path, err := native.Find()
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

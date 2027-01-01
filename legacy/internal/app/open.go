@@ -8,11 +8,11 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/transfer"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 // load reads settings.json, writing the defaults when there is no file, and

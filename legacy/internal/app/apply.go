@@ -5,10 +5,10 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/theme"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/legacy/internal/ui"
 )
 
 // syncTabMarks gives the tabs already open the marks their profiles now name.

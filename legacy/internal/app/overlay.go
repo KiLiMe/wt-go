@@ -1,6 +1,6 @@
 package app
 
-import "wtgo/legacy/internal/ui"
+import "vivaterm/legacy/internal/ui"
 
 // overlayKind says which of the window's overlays is open, or that none is:
 // the command palette, the bar that asks the terminal, the dialog that renames

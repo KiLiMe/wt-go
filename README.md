@@ -1,4 +1,4 @@
-# wt-go
+# vivaterm
 
 基于 Viva 和 libghostty-vt 的桌面终端，支持多标签、分屏、profile 和配色方案，使用 `settings.json`。
 
@@ -9,11 +9,11 @@
 ```pwsh
 git clone https://github.com/KiLiMe/wt-go.git; cd wt-go   # 1 取源码
 pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：./Scripts/build.sh）
-./build/windows-amd64/wt-go.exe                           # 3 运行
+./build/windows-amd64/vivaterm.exe                        # 3 运行
 ```
 
-发布页每个平台一个便携 zip：Windows 含 `wt-go.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `wt-go`、`libghostty-vt.so`、`data/` 与 `wt-go.desktop`，均带 `LICENSE` 与随包第三方许可/声明文件（`Viva-LICENSE.txt`、`Viva-NOTICE.txt`、`Viva-THIRD_PARTY_NOTICES.md`、`Ghostty-LICENSE.txt`、`purego-LICENSE.txt`、`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`、`x-text-LICENSE.txt`、`x-text-PATENTS.txt`、`Go-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；解压即用，没有安装器或 `.deb`。
-构建脚本参数：`-Test` / `--test` 先跑 gofmt 与 vet、测试，`-Clean` / `--clean` 清理 `build/` 里的产物（保留便携模式的 `data/`），`-Package` / `--package` 只出 `dist/`，`--install` 装到本机（Linux：`~/.local/opt/wt-go` 与菜单项，`data/` 原样保留）。
+发布页每个平台一个便携 zip：Windows 含 `vivaterm.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `vivaterm`、`libghostty-vt.so`、`data/`，均带 `LICENSE` 与随包第三方许可/声明文件（`Viva-LICENSE.txt`、`Viva-NOTICE.txt`、`Viva-THIRD_PARTY_NOTICES.md`、`Ghostty-LICENSE.txt`、`purego-LICENSE.txt`、`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`、`x-text-LICENSE.txt`、`x-text-PATENTS.txt`、`Go-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；解压即用，没有安装器或 `.deb`。
+构建脚本参数：`-Test` / `--test` 先跑 gofmt 与 vet、测试，`-Clean` / `--clean` 清理 `build/` 里的产物（保留便携模式的 `data/`），`-Package` / `--package` 只出 `dist/`，`--install` 装到本机（Linux：`~/.local/opt/vivaterm` 与 `vivaterm.desktop` 菜单项，`data/` 原样保留）。
 
 ## 依赖环境
 
@@ -41,14 +41,14 @@ sudo pacman -S libxcb cairo pango noto-fonts-cjk
 
 - [使用说明](docs/使用说明.md)：功能、交互、设置页与平台差异
 - [配置参考](docs/配置参考.md)：`settings.json` 全字段、路径写法与默认键位
-- [故障排查](docs/故障排查.md)：`wt-go diag`、故障码 `E1xx`–`E3xx` 与 `wt-go mcp`
+- [故障排查](docs/故障排查.md)：`vivaterm diag`、故障码 `E1xx`–`E3xx` 与 `vivaterm mcp`
 - [代码导读](docs/代码导读.md)：包边界、渲染主循环、关键暗坑与发版流程
 - [架构决策](docs/decisions.md)：关键架构与设计取舍（ADR）
 - 开发约定见 [AGENTS.md](AGENTS.md)
 
 ## 许可
 
-wt-go 采用 [MIT 许可证](LICENSE)（Copyright (c) 2026 KiLiMe）。随二进制分发的第三方组件保留原许可：
+vivaterm 采用 [MIT 许可证](LICENSE)（Copyright (c) 2026 KiLiMe）。随二进制分发的第三方组件保留原许可：
 
 | 组件 | 用途 | 许可 |
 | --- | --- | --- |

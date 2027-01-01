@@ -2,8 +2,8 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // Boundary: the buttons in the strip -- the two that open a tab, the menu of

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"log"
 
-	"wtgo/internal/action"
-	"wtgo/internal/fault"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/action"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
 )
 
 // bindings are the keybindings the settings name, as the keys they bind.

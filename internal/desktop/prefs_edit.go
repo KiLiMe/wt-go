@@ -12,13 +12,13 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/text"
 
-	"wtgo/internal/action"
-	"wtgo/internal/fault"
-	"wtgo/internal/palette"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 type textEditor struct {
@@ -761,13 +761,13 @@ func (w *Window) openSettingsFile() {
 	}
 	if err := w.ensureSettingsFile(); err != nil {
 		line := fault.Line(fault.SettingsWrite, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setNote(locales.ErrSettings(line))
 		return
 	}
 	if err := app.OpenPath(path); err != nil {
 		line := fault.Line(fault.OpenFile, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setNote(locales.ErrOpenFile(line))
 	}
 }
@@ -793,7 +793,7 @@ func (w *Window) openProgramFolder() {
 func (w *Window) openFolder(dir string) {
 	if err := app.RevealPath(dir); err != nil {
 		line := fault.Line(fault.OpenFolder, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setNote(locales.ErrOpenFolder(line))
 	}
 }
@@ -901,7 +901,7 @@ func sameStringSlice(a, b []string) bool {
 func (w *Window) resetSettings() {
 	if err := sys.RemoveSettings(); err != nil {
 		line := fault.Line(fault.SettingsGone, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setNote(locales.ErrDeleteSettings(line))
 		return
 	}
@@ -911,7 +911,7 @@ func (w *Window) resetSettings() {
 	}
 	if err := relaunch(); err != nil {
 		line := fault.Line(fault.Relaunch, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setNote(locales.ErrRelaunch(line))
 		return
 	}

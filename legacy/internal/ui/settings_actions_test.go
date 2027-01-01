@@ -3,9 +3,9 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 	"testing"
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // TestActionsPageToolbar covers what the toolbar of the actions page offers: a

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=wt-go
-Exec=wt-go
+Name=vivaterm
+Exec=vivaterm
 Icon=icon.png
 Terminal=false
 Categories=System;TerminalEmulator;

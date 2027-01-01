@@ -9,7 +9,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/terminal"
+	"vivaterm/internal/terminal"
 )
 
 // Actually use the existing openScrollbarView helper, which gives a headless

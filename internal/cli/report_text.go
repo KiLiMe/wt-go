@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"wtgo/internal/fault"
+	"vivaterm/internal/fault"
 )
 
 // Boundary: the report as a person reads it -- the lines of the text form and
@@ -13,7 +13,7 @@ import (
 // Text writes the report as lines a person reads.
 func (r Report) Text(w io.Writer) {
 	line := func(format string, a ...any) { fmt.Fprintf(w, format+"\n", a...) }
-	line("wt-go %s %s %s", r.version(), r.Revision, r.Platform)
+	line("vivaterm %s %s %s", r.version(), r.Revision, r.Platform)
 	line("exe:      %s", or(r.Executable, "unknown"))
 	if r.Portable {
 		line("portable: %s", or(r.Data, "unknown"))

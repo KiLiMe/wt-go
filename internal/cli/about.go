@@ -5,7 +5,7 @@ import "runtime"
 // Self is what the program says about itself without reading the machine: the
 // version the toolchain stamped, the commit it was built from, the release that
 // version is meant to be, and what it runs on. A Report carries the same lines
-// beside what `wt-go diag` read from the disk; a window shows these.
+// beside what `vivaterm diag` read from the disk; a window shows these.
 type Self struct {
 	Version  string `json:"version"`
 	Revision string `json:"revision,omitempty"`
@@ -26,7 +26,7 @@ func About() Self {
 	}
 }
 
-// Label is the version with the release it is meant to be, as `wt-go version`
+// Label is the version with the release it is meant to be, as `vivaterm version`
 // and the About dialog say it: "v0.3.1-dev (packaged 0.3.0)".
 func (s Self) Label() string { return versionLabel(s.Version, s.Packaged) }
 

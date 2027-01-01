@@ -9,9 +9,9 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
 )
 
 // Boundary: the font a terminal draws with -- the family and size a profile

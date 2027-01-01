@@ -6,7 +6,7 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // frameWindow is how many frames the readout averages over: a few seconds at

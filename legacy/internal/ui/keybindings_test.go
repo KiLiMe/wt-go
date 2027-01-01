@@ -3,8 +3,8 @@ package ui
 import (
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
 )
 
 // TestGroups covers the Actions page's listing: every action of the catalog

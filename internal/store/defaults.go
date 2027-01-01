@@ -3,7 +3,7 @@ package store
 import (
 	"strings"
 
-	"wtgo/internal/action"
+	"vivaterm/internal/action"
 )
 
 // Boundary: what a window starts with, before any file -- every field's

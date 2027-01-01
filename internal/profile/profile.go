@@ -6,7 +6,7 @@ package profile
 import (
 	"strings"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // Boundary: the profiles a tab can run -- the shelves found on the machine,

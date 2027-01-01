@@ -6,7 +6,7 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 // Kitty graphics' Unicode placeholder cell: its foreground color is the

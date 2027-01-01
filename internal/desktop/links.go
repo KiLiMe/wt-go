@@ -9,11 +9,11 @@ import (
 	"runtime"
 	"strings"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 func linkSettings(l store.Links) termview.LinkSettings {
@@ -71,7 +71,7 @@ func (w *Window) openLocalPath(path, dir string) {
 
 func (w *Window) linkNote(err error) {
 	line := fault.Line(fault.OpenLink, err.Error())
-	log.Printf("wt-go: %s", line)
+	log.Printf("vivaterm: %s", line)
 	note := locales.ErrOpenLink(line)
 	if w.prefs != nil {
 		w.prefs.note = note

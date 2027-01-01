@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
 )
 
 // TestResetProfile covers the button that puts a built-in profile back: the

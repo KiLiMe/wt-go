@@ -10,13 +10,13 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/palette"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 // preferences is the state of the settings page: the file's last copy, the

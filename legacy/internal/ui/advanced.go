@@ -3,7 +3,7 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // The kinds of question the advanced page asks, which is what the window does

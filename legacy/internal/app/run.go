@@ -13,13 +13,13 @@ import (
 	_ "github.com/egoist/mygo/locales/zh-Hans"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/cli"
-	"wtgo/internal/fault"
-	"wtgo/internal/i18n"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/theme"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/cli"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/i18n"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // Run opens the window and runs until it closes.

@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"wtgo/internal/pane"
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 // tabName is what the strip calls a tab: its manual name, else the title the
@@ -16,7 +16,7 @@ import (
 // else the program, else the shell it started.
 func (w *Window) tabName(tab *pane.Tab) string {
 	if tab == nil {
-		return "wt-go"
+		return "vivaterm"
 	}
 	if w.isSettingsTab(tab) {
 		return locales.Settings()
@@ -46,7 +46,7 @@ func (w *Window) currentTitle() string {
 	if tab, ok := w.tabs.Front(); ok {
 		return w.tabName(tab)
 	}
-	return "wt-go"
+	return "vivaterm"
 }
 
 func (w *Window) syncTitle() {

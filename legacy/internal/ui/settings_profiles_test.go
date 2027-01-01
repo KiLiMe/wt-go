@@ -4,10 +4,10 @@ import (
 	"fmt"
 	myui "github.com/egoist/mygo/ui"
 	"testing"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // TestProfilePageHintsAnEmptyCommand covers a profile that runs the shell of

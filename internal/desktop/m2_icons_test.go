@@ -6,9 +6,9 @@ import (
 	"image"
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/profile"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/profile"
+	"vivaterm/locales"
 )
 
 func regionHasPalette(t *testing.T, img *image.RGBA, x, y, w, h float32, wants [][3]uint8) bool {

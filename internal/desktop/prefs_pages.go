@@ -6,9 +6,9 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func autonym(tag string) string {

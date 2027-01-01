@@ -3,8 +3,8 @@ package app
 import (
 	"github.com/egoist/mygo"
 
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
 )
 
 // Boundary: a tab's life -- opening it, closing it and the window with the last

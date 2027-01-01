@@ -2,7 +2,7 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/legacy/internal/icons"
+	"vivaterm/legacy/internal/icons"
 )
 
 // tabIcon is the mark before a tab's name: the mark of the profile it runs, or

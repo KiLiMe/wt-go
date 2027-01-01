@@ -3,7 +3,7 @@ package desktop
 import (
 	"os"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // softwareRenderingEnv is Viva's switch for forcing its CPU/software renderer

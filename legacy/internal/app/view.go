@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/pane"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/pane"
+	"vivaterm/legacy/internal/ui"
 )
 
 // Boundary: one frame -- the state the window hands ui, the menu it builds,

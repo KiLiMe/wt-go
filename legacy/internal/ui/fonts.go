@@ -8,8 +8,8 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // LineHeightMin and LineHeightMax are the line heights the field offers and the

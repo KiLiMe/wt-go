@@ -8,8 +8,8 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/vt"
 )
 
 // LinkSettings are the link switches the settings hold, copied into the view
@@ -95,7 +95,7 @@ func (v *View) Config(inv *app.Invalidator) app.Config {
 	if v.FontSize <= 0 {
 		v.FontSize = 15
 	}
-	return app.Config{Title: "wt-go", Width: 960, Height: 600, Invalidator: inv, Paint: v.paint, OnKey: v.Key, TextInput: v.Text, OnScroll: v.Scroll}
+	return app.Config{Title: "vivaterm", Width: 960, Height: 600, Invalidator: inv, Paint: v.paint, OnKey: v.Key, TextInput: v.Text, OnScroll: v.Scroll}
 }
 
 func (v *View) Scroll(e gfx.ScrollEvent) gfx.EventResult {

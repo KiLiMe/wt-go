@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wtgo/internal/terminal/native"
+	"vivaterm/internal/terminal/native"
 )
 
 func TestStage(t *testing.T) {

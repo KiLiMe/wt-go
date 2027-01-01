@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 type ghosttyTheme struct {

@@ -7,7 +7,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/sys"
+	"vivaterm/internal/sys"
 )
 
 // windowState is the window's place, size and maximized state, kept in
@@ -41,7 +41,7 @@ func (s windowState) valid() bool {
 }
 
 // saveWindowState writes the state atomically, preserving no other window's
-// entry: wt-go has one main window. A failure is not allowed to break the
+// entry: vivaterm has one main window. A failure is not allowed to break the
 // window, since the geometry is a convenience.
 func saveWindowState(s windowState) {
 	data, err := json.MarshalIndent(windowStates{"main": s}, "", "  ")

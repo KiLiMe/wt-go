@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/pane"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestSafelyShowsAPanic covers the boundary around a reload: a panic is caught

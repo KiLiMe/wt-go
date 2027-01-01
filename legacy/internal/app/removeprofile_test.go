@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
 )
 
 // TestRemoveProfile covers what removing a profile does: a profile a person

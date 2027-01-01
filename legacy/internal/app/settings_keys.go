@@ -1,7 +1,7 @@
 package app
 
 import (
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // RecordKeybinding waits for a key of an action; asking again for the one it

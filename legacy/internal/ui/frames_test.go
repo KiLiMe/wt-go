@@ -7,7 +7,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // TestFramesReadout covers the readout of the rate the window draws at: it shows

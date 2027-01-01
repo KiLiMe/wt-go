@@ -2,7 +2,7 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // windowIcon is how wide the icon of a window button is: a square that fills

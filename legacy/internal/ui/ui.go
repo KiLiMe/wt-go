@@ -7,7 +7,7 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/layout"
+	"vivaterm/internal/layout"
 )
 
 // Boundary: the frame -- what a window shows, and how the pieces are

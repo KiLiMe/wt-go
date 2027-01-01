@@ -7,13 +7,13 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/action"
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 // TestLabel covers what a tab is called.

@@ -3,7 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/sys"
+	"vivaterm/internal/sys"
 )
 
 // Boundary: the terminals the window keeps -- making one, remembering the

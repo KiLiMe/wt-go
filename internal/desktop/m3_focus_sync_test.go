@@ -11,9 +11,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/store"
-	"wtgo/internal/terminal"
-	"wtgo/internal/termview"
+	"vivaterm/internal/store"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/termview"
 )
 
 type paintFocusRecord struct {
@@ -31,7 +31,7 @@ func TestFindBarRebindsInFocusedPaint(t *testing.T) {
 	cfg.Language = "en"
 	cfg.ConfirmClose = store.ConfirmNever
 	w, err := Open(cfg, []string{"/bin/sh", "-c", "printf 'needle\\r\\n'; cat"})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

@@ -16,8 +16,8 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
 )
 
 func isRedPixel(c [3]uint8) bool  { return c[0] > 200 && c[1] < 80 && c[2] < 80 }
@@ -196,7 +196,7 @@ func startImageView(t *testing.T, v *View, raw []byte) *terminal.Session {
 		t.Fatal(err)
 	}
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", script}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {
@@ -264,7 +264,7 @@ func TestViewPointerAndWheelUseDevicePixels(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", script}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

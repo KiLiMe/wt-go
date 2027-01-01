@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"strings"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 // Boundary: writing settings.json from the settings page, and whether it is

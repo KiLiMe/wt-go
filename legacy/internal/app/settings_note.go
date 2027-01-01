@@ -1,8 +1,8 @@
 package app
 
 import (
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 // Boundary: what the settings page says about the file -- the note beside it,

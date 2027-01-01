@@ -13,10 +13,10 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 // repeatFixture runs a shell that waits for one raw byte into leak. A leaked

@@ -7,9 +7,9 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // Boundary: the color schemes of the appearance page -- the picker, its rows,

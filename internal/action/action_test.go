@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/i18n"
+	"vivaterm/internal/action"
+	"vivaterm/internal/i18n"
 )
 
 // TestCatalog covers the actions the window has: unique ids, a title and a

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"sync"
 
-	"wtgo/internal/sys"
+	"vivaterm/internal/sys"
 )
 
 // Boundary: what the watcher remembers of settings.json -- the content it last

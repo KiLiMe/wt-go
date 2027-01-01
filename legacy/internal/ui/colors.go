@@ -3,7 +3,7 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/legacy/internal/theme"
+	"vivaterm/legacy/internal/theme"
 )
 
 // colorOf is a color as settings.json writes it, and no color when the string

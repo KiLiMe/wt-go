@@ -73,7 +73,7 @@ func TestPortableDirs(t *testing.T) {
 	// The MCP server reads a path a client hands it, so the containment test
 	// has to follow the files: a log of either directory is read, and one that
 	// is in the wrong directory is not.
-	if !IsLogPath(filepath.Join(data, logsName, "wt-go.log")) {
+	if !IsLogPath(filepath.Join(data, logsName, "vivaterm.log")) {
 		t.Error("IsLogPath refused the log in logs/")
 	}
 	if !IsLogPath(filepath.Join(data, crashesName, "crash-19700101-000000.log")) {
@@ -101,6 +101,9 @@ func TestInstalledDirs(t *testing.T) {
 	dir, err := Dir()
 	if err != nil {
 		t.Fatalf("Dir: %v", err)
+	}
+	if got := filepath.Base(dir); got != "vivaterm" {
+		t.Errorf("Dir() base = %q, want vivaterm", got)
 	}
 	for name, got := range map[string]func() (string, error){
 		configName:  ConfigDir,

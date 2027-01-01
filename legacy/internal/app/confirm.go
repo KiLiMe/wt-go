@@ -6,11 +6,11 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	"github.com/egoist/mygo/transfer"
 
-	"wtgo/internal/pane"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // ask is a question the window asks, and what its answers do.

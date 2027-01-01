@@ -2,7 +2,7 @@
 
 只保留仍具参考价值的决定、核心理由与关键代价；测试清单、调查过程与实现行号已省略（以代码与 `git log` 为准）。
 
-> 历史说明：本表保留从 legacy MyGo 到 Viva 的决策演进。ADR-01..107 中涉及 mygo 框架、mygo 控件/字体/标题栏或 `internal/app` 路径的实现细节属于 legacy 历史（局部已标「legacy 历史」）；当前主程序以 Viva 实现、[Viva 迁移说明](Viva迁移.md) 与 **ADR-108** 为准；ADR-01、ADR-41 由 ADR-108 明确取代。
+> 历史说明：本表保留从 legacy MyGo 到 Viva 的决策演进。ADR-01..107 中涉及 mygo 框架、mygo 控件/字体/标题栏或 `internal/app` 路径的实现细节属于 legacy 历史（局部已标「legacy 历史」）；当前主程序以 Viva 实现、[Viva 迁移说明](Viva迁移.md) 与 **ADR-108、ADR-110** 为准；ADR-01、ADR-41 由 ADR-108 明确取代。
 
 ## 总表
 
@@ -57,7 +57,7 @@
 | ADR-47 | 暴露 Ghostty 行为：滚轮倍数、最小对比度、内边距色、剪贴板读写 | 有效 |
 | ADR-48 | 标签宽度按份额分，强调线删掉 | 有效 |
 | ADR-49 | 起始目录认两个保留词：`current` 与 `home` | 有效 |
-| ADR-50 | `wt-go -d <目录>` 覆盖本次启动目录，不写文件 | 有效 |
+| ADR-50 | `wt-go -d <目录>` 覆盖本次启动目录，不写文件 | 有效（名称由 ADR-110 修订） |
 | ADR-51 | Windows 上留空即家目录 | 已被 ADR-53 取代 |
 | ADR-52 | 标签先显示启动的 shell 名，再更新为 shell 标题 | 有效 |
 | ADR-53 | 起始目录不分平台：留空一律回落家目录 | 有效 |
@@ -66,7 +66,7 @@
 | ADR-56 | 无可用 profile 时直接跟随设备，不在菜单留空位 | 有效 |
 | ADR-57 | ConPTY 载不动的键位在 mygo 编码器里降级为老式字节 | 有效 |
 | ADR-58 | fork mygo：拆条写与跳过部分 OSC 回复 | 已被 ADR-72/73 修订（legacy 历史，Viva 版内建） |
-| ADR-59 | 程序自身 fork 的剪贴板工具不归 wt-go 管（Linux 装 `xclip`） | 有效 |
+| ADR-59 | 程序自身 fork 的剪贴板工具不归 wt-go 管（Linux 装 `xclip`） | 有效（名称由 ADR-110 修订） |
 | ADR-60 | 设置页整页统一底色，左栏与底栏不铺 `Surface` | 有效 |
 | ADR-61 | 「显示隐藏的配置文件」页级视图开关 | 已被 ADR-71 取代 |
 | ADR-62 | 「跟随系统」改为「跟随设备」并显式解析本机首个 shell | 有效 |
@@ -115,8 +115,9 @@
 | ADR-105 | 拖选自动滚动：左键拖出网格上/下边界每 40 ms 滚一行并扩展选区，保持锚点；非 Shift 的 Ghostty auto-tick 本身执行滚动，不再额外调用 ScrollBy（否则双行），Shift 扩展选区手动 ScrollBy 后 ExtendSelection；回到网格内、到顶/底边界、释放、失焦/失活、PointerCancel、打开浮层或切标签都停止并清 tick；Alt 矩形在 drag/tick 期间保持，鼠标上报下 Shift 可拖选；定时由 Viva 帧时钟 RequestFrameIn(40ms) 调度，无时钟静态画布不排帧 | 有效 |
 | ADR-106 | 块光标与 P3-1：块光标实心填充在文字之前、文字用光标文字色（背景色），非块光标在 hover 之后最上；z>=0 图片仍按 Ghostty 层序覆盖文字与光标内容；Viva DrawBitmapRegion 不支持设置 DevicePixels 且多段缩放无法用 DrawBitmapPixels，故分数缩放网格边缘接受最多 1 设备像素 bleed 并注明/测试边界；SnapScale 对 NaN/Inf/<=0 回退 1 | 有效 |
 | ADR-107 | 边界语义：vt.ViewportPoint 仅当 0<=x<cols && 0<=y<rows 时 shown=true（越界不显示，越界坐标/失败不伪造可见）；vt.CellWide 对负坐标及超出网格返回 Narrow；滚动条极矮窗格（inner<=0）不产生 thumb；滑到视口外/起点在视口上方的匹配由 ScreenRow-Offset 取得原始行再裁剪与居中 | 有效 |
-| ADR-108 | 迁移到 Viva 后的构建与发布：桌面框架由 mygo 改为 Viva v0.7.2（取代 ADR-01；`legacy/` 仅作独立对照模块）；图标与文案分别由 `go generate ./internal/icons`（`go tool viva icons` / Remix SVG）与 `go generate ./locales`（`tools/gencatalog`）生成（取代 ADR-41）；`viva.toml` 为唯一版本/打包源（当前 0.5.2），`go tool viva build` 生成程序，`tools/vivabuild` 组装便携包与 `.wt-go-files`，`tools/ghostty` 按固定 SHA-256 获取 libghostty-vt，`packaged.go` 把 `viva.toml` 版本注入 `internal/cli`；`Scripts/build.sh`（`--test/--package/--install/--clean/--expect`）与 `build.ps1`（`-Test/-Package/-Clean/-Version`）是本地入口，CI 跑 gofmt/vet/race test、macOS 测试、Linux/Windows 便携 zip 与 tag 版本核对，不产 `.deb`/`.rpm`/NSIS/PKGBUILD | 有效 |
+| ADR-108 | 迁移到 Viva 后的构建与发布：桌面框架由 mygo 改为 Viva v0.7.2（取代 ADR-01；`legacy/` 仅作独立对照模块）；图标与文案分别由 `go generate ./internal/icons`（`go tool viva icons` / Remix SVG）与 `go generate ./locales`（`tools/gencatalog`）生成（取代 ADR-41）；`viva.toml` 为唯一版本/打包源（当前 0.5.2），`go tool viva build` 生成程序，`tools/vivabuild` 组装便携包与 `.wt-go-files`，`tools/ghostty` 按固定 SHA-256 获取 libghostty-vt，`packaged.go` 把 `viva.toml` 版本注入 `internal/cli`；`Scripts/build.sh`（`--test/--package/--install/--clean/--expect`）与 `build.ps1`（`-Test/-Package/-Clean/-Version`）是本地入口，CI 跑 gofmt/vet/race test、macOS 测试、Linux/Windows 便携 zip 与 tag 版本核对，不产 `.deb`/`.rpm`/NSIS/PKGBUILD | 有效（名称由 ADR-110 修订） |
 | ADR-109 | GPU 加速设置对齐 main：`gpuAcceleration` 取 `auto`（默认，Viva 用可用 GPU：Linux Vulkan、Windows Direct3D 11、macOS Metal）或 `off`；`off` 在读取设置后、`OpenAt`/OpenWindow 创建窗口前设置 `VIVA_SOFTWARE_RENDERING=1`，由 Viva 走 CPU 光栅器（Linux/macOS）或 WARP（Windows）；环境已有非空 `VIVA_SOFTWARE_RENDERING` 时以环境为准；下次启动生效；设置页外观与排版、搜索索引和保存/热重载与其他字段一致；main 的 ADR-91 在本分支采用新编号 ADR-109（ADR-91 已是模态重复键决策） | 有效 |
+| ADR-110 | 产品、二进制与发布身份由 `wt-go` 改名为 `vivaterm`：`viva.toml` 的 `name`/`executable` 为 `vivaterm`，应用 id 为 `com.kilime.vivaterm`，版本仍由 `viva.toml` 单一来源提供（当前 0.5.2）；构建产物、便携包、desktop 入口、安装清单、安装目录与桌面/日志/缓存路径统一为 `vivaterm` / `vivaterm.desktop` / `.vivaterm-files` / `~/.local/opt/vivaterm` / `vivaterm.log`；环境变量前缀改为 `VIVATERM_*`（`VIVATERM_GHOSTTY_VT`、`VIVATERM_CONPTY`），MCP 服务与工具/资源改为 `vivaterm` / `vivaterm_*` / `vivaterm://*`；仓库 URL `https://github.com/KiLiMe/wt-go` 仍保留；根 module 改为 `vivaterm`，`legacy/go.mod` 的 module/require/replace 与 `legacy` 内 import 同步更新；本条同时修订 ADR-50、ADR-59、ADR-108 中涉及的旧产品名/安装清单名，历史正文保留原样；采用干净切换、不提供旧名数据/环境变量兼容：旧 `wt-go` 的配置与日志不被自动读取，安装版需手动迁移配置，便携版沿用 `data/` 目录；旧 `mygo/natives` 缓存不再读取，原生库需重新准备或放到 exe 旁；旧 `MYGO_*` 环境变量不再读取 | 有效 |
 
 ---
 
@@ -125,11 +126,11 @@
 
 ## 核心架构与技术边界
 
-> 下表与条目同时保留 legacy MyGo 时期的决策背景；Viva 当前实现以本文 ADR-108、[Viva 迁移说明](Viva迁移.md) 与当前代码/测试为准。表中标注「legacy 历史」的条目只说明旧前端为何那样做，不再约束主程序。
+> 下表与条目同时保留 legacy MyGo 时期的决策背景；Viva 当前实现以本文 ADR-108、ADR-110、[Viva 迁移说明](Viva迁移.md) 与当前代码/测试为准。表中标注「legacy 历史」的条目只说明旧前端为何那样做，不再约束主程序。
 
 ### 基础选型与包边界（ADR-01..09, 33, 41, 108）
 - **GUI 与终端核心（ADR-02/08/33/108）**：当前桌面框架是 Viva v0.7.2（ADR-01 的 mygo 已被取代，旧实现留在 `legacy/`），终端内核仍用 `libghostty-vt`（不自研 VT/解析器）。消息唯一来源为 `locales/*.json`，`go generate ./locales` 生成 `locales/catalog_gen.go`（`internal/i18n` 只是薄门面，取代 ADR-41）；图标为 `internal/icons` 的 Remix SVG 经 `go generate ./internal/icons` 生成，由 Viva `gfx` 绘制。
-- **进程模型（ADR-03/09）**：不做退出后常驻守护进程，仅管理 wt-go 自己启动的子进程，换取简单生命周期；代价是关窗口即结束未脱管会话。
+- **进程模型（ADR-03/09）**：不做退出后常驻守护进程，仅管理 vivaterm 自己启动的子进程，换取简单生命周期；代价是关窗口即结束未脱管会话。
 - **配置策略（ADR-04/66）**：采用扁平自定 `settings.json`（不兼容 WT 两层继承）；枚举拼写错误仅字段回退，JSON/数值越界才拒绝并归档；未知顶层键保留，内部对象未知键不保证。
 - **职责隔离（ADR-05/07/08）**：`internal/action` 定义全部动作与默认键；`internal/pane` 只管稳定 ID 的窗格树与标签集合，`internal/layout` 算矩形几何（焦点移动按几何不按树序，ADR-12）；纯解析包不碰 OS，全部副作用收进 `internal/sys` 并由 `internal/desktop/deps_test.go` 强制检验。会话创建/关闭由 `internal/desktop` 负责，`pane` 不做 IO。
 - **Viva 终端视图（ADR-102/103/104/105）**：`internal/terminal` 包装 PTY/ConPTY 与 Ghostty VT（含搜索、手势、图片、鼠标/键盘编码器）；`internal/termview` 负责 Viva 字符网格绘制、输入、选择、滚动条、查找高亮、自动滚动与 Kitty 内联图片；`internal/desktop` 负责窗口、标签条、设置页、浮层、链接与查找栏。
@@ -137,14 +138,14 @@
 ### Windows / ConPTY、链接与输入边界（ADR-57, 72, 73, 81, 82, 84, 92, 93, 99）
 - **来源与实现**：早期冻结版以 `github.com/KiLiMe/mygo` 的 `my-go-custom` 分支维护定制（ADR-57/58 等）；Viva 迁移后主程序不再依赖 mygo，ConPTY/VT 相关逻辑落在 `internal/terminal/{pty,vt}` 与 `internal/sys`，链接与剪贴板策略在 `internal/desktop`。
   1. **键位降级（ADR-57）**：`kittyKeyboard` 未开启或仅部分标志位启用时，ConPTY 无法透传的按键降为传统字节序列（`internal/terminal/legacy.go`）。
-  2. **ConPTY 随包与静默策略（ADR-72/73/81/82）**：Windows 系统自带 `conhost` 会剥掉终端发回给程序的 OSC/CSI 回复且延后开启 `ENABLE_VIRTUAL_TERMINAL_INPUT`。wt-go 随包分发 MIT 许可的 `Microsoft.Windows.Console.ConPTY`（`resources/windows-<goarch>/conpty/`，哈希钉在 `Scripts/conpty.json`）并按 `MYGO_CONPTY → conpty/ → exe 同目录 → 系统 conhost` 选用；未启用转发的系统 conhost 路径开启 `ENABLE_VIRTUAL_TERMINAL_INPUT` 并整批静默回复；随包 ConPTY 的 `ClearPseudoConsole` 不主动清屏，清屏后依赖 VT 层重绘。
+  2. **ConPTY 随包与静默策略（ADR-72/73/81/82）**：Windows 系统自带 `conhost` 会剥掉终端发回给程序的 OSC/CSI 回复且延后开启 `ENABLE_VIRTUAL_TERMINAL_INPUT`。vivaterm 随包分发 MIT 许可的 `Microsoft.Windows.Console.ConPTY`（`resources/windows-<goarch>/conpty/`，哈希钉在 `Scripts/conpty.json`）并按 `VIVATERM_CONPTY → conpty/ → exe 同目录 → 系统 conhost` 选用；未启用转发的系统 conhost 路径开启 `ENABLE_VIRTUAL_TERMINAL_INPUT` 并整批静默回复；随包 ConPTY 的 `ClearPseudoConsole` 不主动清屏，清屏后依赖 VT 层重绘。
   3. **链接与粘贴（ADR-84/92/93）**：链接支持 OSC 8/URL/路径（含 `file:///C:/...` 与 `:行:列:`），鼠标上报时按住 Shift 才交给链接；由 `internal/desktop/links.go` 调 `sys.OpenURL`/`sys.OpenPath` 并在失败时显示 `E209`，相对路径按 OSC 7 与窗格启动目录解析（暂不嗅探 PowerShell OSC 9;9）。剪贴板读按 `deny/allow/ask` 工作，`ask` 队列上限 16、预览取请求时快照、允许时重读，Kitty list-only 不弹框；终端右键菜单不硬编码快捷键列，Paste 禁用态取打开时快照、执行时重读。
 - **Shell Integration（ADR-99）**：主版 `main` 从未启用 `terminal.Options.ShellIntegration`，因此不移植 zsh 注入/OSC 133 提示符装饰/退出码 UI；VT 层 `RowPrompt` 保留 OSC 133 语义供将来使用。
 
 ### 平台、生命周期与可观测性（ADR-19..22, 27, 28, 32, 39, 59, 68, 83, 89）
 - **子进程与关闭确认（ADR-19/25/39/59）**：Windows 将自身加入带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 与 `BREAKAWAY_OK` 的 Job Object（重置重启时脱离）；关闭确认读取内核子进程信息判断（不下探到程序自己 fork 的外部工具），`confirmClose` 为 `never` 时跳过整轮扫描。
 - **便携模式（ADR-83）**：exe 同目录存在 `data` 目录即便携版，配置/日志/崩溃日志均收进 `data/{config,logs,crashes}`；Viva 版由 `internal/sys` 的 `DataDir/ConfigDir/LogDir/CrashDir` 统一提供，便携包在 `tools/vivabuild` 中保留已有 `data/`。
-- **诊断与日志（ADR-20..22, 27, 68）**：panic 写 `crash-*.log` 后重抛；已知故障统一走 `internal/fault` 编号；`wt-go diag [--json] [--redact]` 检查原生库、设置、shell/profile、便携/ConPTY 等；`wt-go mcp` 只走 stdio（JSON-RPC 2.0），提供 diag/status/settings/profiles/log 工具与两个资源；`version` 显示构建版本及 `(packaged 0.5.2)`。
+- **诊断与日志（ADR-20..22, 27, 68）**：panic 写 `crash-*.log` 后重抛；已知故障统一走 `internal/fault` 编号；`vivaterm diag [--json] [--redact]` 检查原生库、设置、shell/profile、便携/ConPTY 等；`vivaterm mcp` 只走 stdio（JSON-RPC 2.0），提供 diag/status/settings/profiles/log 工具与两个资源；`version` 显示构建版本及 `(packaged 0.5.2)`。
 - **性能剖析（ADR-89）**：`WTGO_PPROF` 的 `internal/app/pprof.go` 是 legacy 实现，Viva 主程序未接该本地 pprof 入口；需要剖析时以 Viva `frametrace`/内置帧率读数与 Go 工具链为准。
 - **Linux 字体渲染（ADR-32）**：ADR-32 的 fontconfig `rgba=none` 属于 legacy cairo/GTK 渲染路径；Viva 使用自身文本渲染，`internal/sys/textcolor_linux.go` 的规则仅供共享兼容/测试保留，不作为当前 Linux 启动步骤。
 

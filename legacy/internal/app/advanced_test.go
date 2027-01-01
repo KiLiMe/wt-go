@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"testing"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 // TestNewAppOnlyProbesWithoutAFile covers a file that is already there: the

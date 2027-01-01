@@ -3,7 +3,7 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/pane"
+	"vivaterm/internal/pane"
 )
 
 // Boundary: what a frame is made of, and nothing about how it is drawn.

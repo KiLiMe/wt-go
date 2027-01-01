@@ -1,8 +1,7 @@
 /build/
 /dist/
 /tmp_*
-/wtgo
-/wt-go
+/vivaterm
 *.exe
 *.syso
 # The shipped ConPTY is an .exe too (ADR-82); the rule above is there for

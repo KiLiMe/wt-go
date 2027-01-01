@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/terminal/pty"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/pty"
+	"vivaterm/internal/terminal/vt"
 )
 
 func waitContent(t *testing.T, s *Session, want string) {

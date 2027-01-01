@@ -13,9 +13,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
+	"vivaterm/internal/terminal/vt"
 )
 
 func openScrollbarView(t *testing.T, v *View, script string, scale float64, hooks terminal.Hooks) (*terminal.Session, *headless.Session) {
@@ -24,7 +24,7 @@ func openScrollbarView(t *testing.T, v *View, script string, scale float64, hook
 		v.FontSize = 15
 	}
 	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, hooks, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/termview"
+	"vivaterm/internal/termview"
 )
 
 const (

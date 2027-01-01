@@ -184,7 +184,7 @@
   "aboutModeInstalled": "Installed",
   "aboutTerminal": "Terminal",
   "aboutTerminalApp": "The ConPTY beside the program",
-  "aboutTerminalEnv": "The one MYGO_CONPTY names",
+  "aboutTerminalEnv": "The one VIVATERM_CONPTY names",
   "aboutTerminalInherent": "The system's own console",
   "aboutViva": "Viva",
   "aboutMygo": "mygo",
@@ -199,7 +199,7 @@
   "defaultProfile": "Default profile",
   "defaultProfileNote": "The profile a new tab runs unless it picks one; with none picked a new tab runs this machine's own shell.",
   "startDirectory": "Start directory",
-  "startDirectoryNote": "Where a new tab starts when its profile names no directory: current (where wt-go was started), home, or a path. Empty means home.",
+  "startDirectoryNote": "Where a new tab starts when its profile names no directory: current (where vivaterm was started), home, or a path. Empty means home.",
   "closeOnLastTab": "Close on last tab",
   "closeOnLastTabNote": "Close the window when its last tab closes.",
   "confirmCloseWindow": "Confirm close window",
@@ -414,10 +414,10 @@
     }
   },
   "tabRunningText": "The program in this tab is still running.",
-  "tabUnsureText": "wt-go cannot tell whether this tab still runs a program.",
+  "tabUnsureText": "vivaterm cannot tell whether this tab still runs a program.",
   "tabAlwaysText": "Closing the tab ends the shell it runs.",
   "othersRunningText": "Programs in the other tabs are still running.",
-  "othersUnsureText": "wt-go cannot tell whether the other tabs still run programs.",
+  "othersUnsureText": "vivaterm cannot tell whether the other tabs still run programs.",
   "othersAlwaysText": "Closing the other tabs ends the shells they run.",
   "probedNote": "The shells are probed again; the file is written.",
   "probeSameNote": "The shells are what the file already says.",
@@ -526,5 +526,5 @@
     }
   },
   "mygo.appDescription": "A Windows Terminal-style terminal: tabs, panes, profiles, color schemes",
-  "mygo.appName": "wt-go"
+  "mygo.appName": "vivaterm"
 }

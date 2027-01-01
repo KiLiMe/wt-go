@@ -3,7 +3,7 @@ package terminal
 import (
 	"time"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 // Pointer coordinates are relative to the first cell, excluding pane padding.

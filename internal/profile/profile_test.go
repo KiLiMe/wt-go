@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // TestResolve covers the order of the strip: the found shells first, in the

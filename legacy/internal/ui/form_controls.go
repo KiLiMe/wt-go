@@ -6,8 +6,8 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/legacy/internal/theme"
-	"wtgo/locales"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/locales"
 )
 
 // Boundary: the controls a settings page offers -- one of a few values, a whole

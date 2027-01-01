@@ -6,9 +6,9 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
+	"vivaterm/internal/action"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
 )
 
 var keyNames = map[gfx.Key]string{

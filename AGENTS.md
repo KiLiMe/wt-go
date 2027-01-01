@@ -35,8 +35,8 @@
 | `internal/i18n/` | 按 key 说一句话（`T`/`F`/`Has`），使用当前应用语言 |
 | `locales/` | 消息目录：`en.json` / `zh-Hans.json` 与 `go generate ./locales` 出的 `catalog_gen.go` |
 | `internal/icons/` | Remix Icon v4.8.0 SVG（`go generate ./internal/icons`），由 Viva `gfx` 绘制（纯函数） |
-| `internal/fault/` | 故障码与一行含义：日志、`wt-go diag`、文档共用一套编号（纯函数） |
-| `internal/cli/` | 不开窗口部分：`wt-go diag` 报告、`wt-go mcp` 工具（只调 `internal/sys`） |
+| `internal/fault/` | 故障码与一行含义：日志、`vivaterm diag`、文档共用一套编号（纯函数） |
+| `internal/cli/` | 不开窗口部分：`vivaterm diag` 报告、`vivaterm mcp` 工具（只调 `internal/sys`） |
 | `internal/mcp/` | 精简 MCP 服务器：JSON-RPC 2.0 over stdio + tools/resources（只用标准库） |
 | `tools/genicon/` | 用 `uv run tools/genicon/render.py` 从 SVG 生成应用图标 |
 | `resources/icon.svg` / `resources/icon.png` | 应用图标源文件与 1024×1024 PNG，`viva build` 将 PNG 打包进 exe |

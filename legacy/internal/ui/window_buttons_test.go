@@ -4,7 +4,7 @@ import (
 	myui "github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // stripWidth is the width the tests draw the strip in: wide enough for a tab

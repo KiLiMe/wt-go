@@ -11,9 +11,9 @@ import (
 
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 func TestWindow(t *testing.T) {
@@ -21,7 +21,7 @@ func TestWindow(t *testing.T) {
 	settings.MaxPanes = 3
 	settings.ConfirmClose = store.ConfirmNever
 	w, err := Open(settings, []string{"/bin/sh", "-c", `while read -r value; do printf 'got=%s\r\n' "$value"; done`})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

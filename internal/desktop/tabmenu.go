@@ -3,8 +3,8 @@ package desktop
 import (
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/profile"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/locales"
 )
 
 type tabMenuState struct {

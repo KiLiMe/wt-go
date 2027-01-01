@@ -3,9 +3,9 @@ package desktop
 import (
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/pane"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/pane"
+	"vivaterm/locales"
 )
 
 func (w *Window) drawStripTabs(c *gfx.Canvas, t chrome, g *stripGeometry) {

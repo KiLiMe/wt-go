@@ -3,9 +3,9 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
-	"wtgo/locales"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
+	"vivaterm/locales"
 )
 
 // grip is how wide the pointer may take the line between two panes: wider

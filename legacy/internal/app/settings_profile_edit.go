@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"strings"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // Boundary: changing the file's list of profiles from the settings page --

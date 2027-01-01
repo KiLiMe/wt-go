@@ -6,10 +6,10 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func (pg *pageCtx) profilesPage() {

@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
 )
 
 // TestHeldKeys covers which keys keep firing while they stay held: the ones

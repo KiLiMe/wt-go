@@ -184,7 +184,7 @@
   "aboutModeInstalled": "安装版",
   "aboutTerminal": "终端",
   "aboutTerminalApp": "随程序带的 ConPTY",
-  "aboutTerminalEnv": "MYGO_CONPTY 指定的",
+  "aboutTerminalEnv": "VIVATERM_CONPTY 指定的",
   "aboutTerminalInherent": "系统自带的控制台",
   "aboutViva": "Viva",
   "aboutMygo": "mygo",
@@ -199,7 +199,7 @@
   "defaultProfile": "默认配置文件",
   "defaultProfileNote": "新标签默认运行的配置文件；没选时跑这台机器上的 shell。",
   "startDirectory": "起始目录",
-  "startDirectoryNote": "profile 未指定目录时，新标签从哪里开始：current（wt-go 启动时所在的目录）、home（主目录），或一个路径。留空时用主目录。",
+  "startDirectoryNote": "profile 未指定目录时，新标签从哪里开始：current（vivaterm 启动时所在的目录）、home（主目录），或一个路径。留空时用主目录。",
   "closeOnLastTab": "关最后一个标签时关窗口",
   "closeOnLastTabNote": "最后一个标签关闭时关闭窗口。",
   "confirmCloseWindow": "关闭窗口前确认",
@@ -526,5 +526,5 @@
     }
   },
   "mygo.appDescription": "Windows Terminal 风格的终端：多标签、分栏、profile 与配色方案",
-  "mygo.appName": "wt-go 终端"
+  "mygo.appName": "vivaterm 终端"
 }

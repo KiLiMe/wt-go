@@ -4,8 +4,8 @@ import (
 	"github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/legacy/internal/theme"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/legacy/internal/ui"
 )
 
 // opacity is the opacity of the window the settings ask for, between the 0.3

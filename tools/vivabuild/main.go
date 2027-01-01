@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"wtgo/internal/terminal/native"
+	"vivaterm/internal/terminal/native"
 )
 
 func main() {
@@ -56,7 +56,7 @@ func assetsFor(target, arch string) map[string]string {
 		"resources/icon.svg":                             "icon.svg",
 	}
 	if target == "linux" {
-		assets["resources/wt-go.desktop"] = "wt-go.desktop"
+		assets["resources/vivaterm.desktop"] = "vivaterm.desktop"
 	}
 	if target == "windows" {
 		platform := target + "-" + arch
@@ -80,7 +80,7 @@ func build(target, arch, root string) error {
 	if err := run("run", "./tools/ghostty", "-target", platform, "-out", out); err != nil {
 		return err
 	}
-	exe := "wt-go"
+	exe := "vivaterm"
 	assets := assetsFor(target, arch)
 	if target == "windows" {
 		exe += ".exe"
@@ -115,5 +115,5 @@ func build(target, arch, root string) error {
 		return err
 	}
 	slices.Sort(files)
-	return os.WriteFile(filepath.Join(out, ".wt-go-files"), []byte(strings.Join(files, "\n")+"\n"), 0644)
+	return os.WriteFile(filepath.Join(out, ".vivaterm-files"), []byte(strings.Join(files, "\n")+"\n"), 0644)
 }

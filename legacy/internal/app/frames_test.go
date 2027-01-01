@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/legacy/internal/ui"
+	"vivaterm/legacy/internal/ui"
 )
 
 // sameRate reports whether two rates are the same number, as far as a test

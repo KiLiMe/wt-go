@@ -7,7 +7,7 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // T is the message of key in the language the window is in. A key no

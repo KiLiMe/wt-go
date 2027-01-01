@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"wtgo/internal/i18n"
-	"wtgo/locales"
+	"vivaterm/internal/i18n"
+	"vivaterm/locales"
 )
 
 // The actions.

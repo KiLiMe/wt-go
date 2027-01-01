@@ -1,6 +1,6 @@
 package terminal
 
-import "wtgo/internal/terminal/vt"
+import "vivaterm/internal/terminal/vt"
 
 // controlKeys are the Control keys Ghostty's legacy encoding leaves to
 // fixterms' CSI u, which it makes of a key's text only: these keys come

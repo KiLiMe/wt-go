@@ -7,10 +7,10 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/theme"
-	"wtgo/legacy/internal/ui"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/legacy/internal/ui"
+	"vivaterm/locales"
 )
 
 // schemeList is the color schemes the settings page lists, built once per set

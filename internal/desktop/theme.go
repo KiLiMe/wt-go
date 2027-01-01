@@ -8,8 +8,8 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/palette"
-	"wtgo/internal/store"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/store"
 )
 
 // uiThemes are the scheme names the appearance page offers for the window's

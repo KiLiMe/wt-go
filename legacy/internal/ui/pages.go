@@ -3,7 +3,7 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // Boundary: what the pages draw from -- the settings page, its color

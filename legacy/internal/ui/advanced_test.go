@@ -5,8 +5,8 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // advancedActions is the window as the advanced page sees it: it records the

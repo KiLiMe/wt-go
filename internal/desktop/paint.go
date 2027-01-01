@@ -6,12 +6,12 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/layout"
-	"wtgo/internal/pane"
-	"wtgo/internal/terminal"
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/layout"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 const stripHeight = 38

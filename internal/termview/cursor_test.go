@@ -14,9 +14,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/palette"
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
 )
 
 func TestBlockCursorSolidFillAndTextColor(t *testing.T) {
@@ -36,7 +36,7 @@ func TestBlockCursorSolidFillAndTextColor(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", script}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

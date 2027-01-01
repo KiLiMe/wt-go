@@ -4,8 +4,8 @@ import (
 	"fmt"
 	myui "github.com/egoist/mygo/ui"
 	"testing"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // navActions is the window as the settings column sees it: it counts the

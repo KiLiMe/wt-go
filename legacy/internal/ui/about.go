@@ -5,7 +5,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // about is the dialog that says what the program is: the name, the build that

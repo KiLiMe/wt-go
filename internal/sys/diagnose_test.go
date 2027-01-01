@@ -15,13 +15,13 @@ func TestNativeLibraryEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("MYGO_GHOSTTY_VT", file)
+	t.Setenv("VIVATERM_GHOSTTY_VT", file)
 	p, err := NativeLibrary()
 	if err == nil || p != "" {
 		t.Errorf("accepted corrupt library %q", p)
 	}
 	gone := filepath.Join(dir, "gone", nativeName())
-	t.Setenv("MYGO_GHOSTTY_VT", gone)
+	t.Setenv("VIVATERM_GHOSTTY_VT", gone)
 	p, err = NativeLibrary()
 	if err == nil && p == gone {
 		t.Errorf("NativeLibrary took %q, which is not a file", gone)

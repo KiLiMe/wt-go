@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 func TestGPUAccelerationEnv(t *testing.T) {

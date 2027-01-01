@@ -1,6 +1,6 @@
 # Viva 迁移说明
 
-根目录的 `main.go`、Linux 与 Windows 构建脚本和 CI 都使用 Viva v0.7.2。旧版应用及其测试保存在 `legacy/` 独立模块中。该模块通过 `replace wtgo => ..` 复用设置、窗格、动作等基础包，不参与主程序编译。
+根目录的 `main.go`、Linux 与 Windows 构建脚本和 CI 都使用 Viva v0.7.2。旧版应用及其测试保存在 `legacy/` 独立模块中。该模块通过 `replace vivaterm => ..` 复用设置、窗格、动作等基础包，不参与主程序编译。
 
 ## 运行与构建
 
@@ -25,7 +25,7 @@ Windows 本地运行 `pwsh ./Scripts/build.ps1 -Test`。脚本从 `viva.toml` �
 
 - `internal/desktop` 管理窗口、标签（设置页本身也是一个普通标签页）、快捷键、分屏、配置、热重载、窗口状态、浮层、链接打开与查找。`internal/pane` 中的树只保存稳定 ID，窗口负责会话的创建与释放。
 - `internal/terminal` 管理 PTY 和 Ghostty 状态。VT 绑定、PTY、ConPTY 键位兼容逻辑与对应测试来自 `github.com/KiLiMe/mygo` 的 `680cb128acef`，MIT 声明见 `internal/terminal/LICENSE`。`internal/termview` 负责 Viva 输入和字符网格绘制。Motty 仅作参考。
-- libghostty-vt 固定为 `befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028`。版本、下载地址和哈希见 `internal/terminal/native/ghostty.json`。运行时优先使用 `MYGO_GHOSTTY_VT` 指定的文件，其次使用程序旁和用户缓存中的库。加载前校验 SHA-256，运行时不下载。
+- libghostty-vt 固定为 `befcdfd2c3a1cb24d9ec886e93c95b2b5daa7028`。版本、下载地址和哈希见 `internal/terminal/native/ghostty.json`。运行时优先使用 `VIVATERM_GHOSTTY_VT` 指定的文件，其次使用程序旁和用户缓存中的库。加载前校验 SHA-256，运行时不下载。
 - `internal/palette` 合并自定义、7 套内置和 617 套 Ghostty 配色。`go generate ./locales ./internal/icons` 更新消息访问函数和图标。
 
 ## 当前功能边界
@@ -35,7 +35,7 @@ Windows 本地运行 `pwsh ./Scripts/build.ps1 -Test`。脚本从 `viva.toml` �
 - 终端交互：右键策略按新标签固定；`rightClick: "menu"` 在指针处弹出终端上下文菜单，菜单项对齐主版（Copy / Paste / Select All / 分隔线 / Clear Terminal），无选区/无剪贴板/备用屏时对应项禁用（Paste 禁用态取打开菜单时快照，执行时重新读取当前剪贴板），菜单自动翻转保持在窗口内，键盘可上下/首字母/Enter/Esc，关闭后恢复终端焦点，且按下与松开都不向鼠标上报程序泄漏右键事件；动作目录没有对应 Copy/Paste/SelectAll/ClearTerminal 动作，因此菜单不硬编码快捷键列；链接支持 OSC 8 / URL（含 `ftp://`、`mailto:`、`file://`，去掉句末标点）/路径（引号含空格、`--out=` 值、逗号后路径、`main.go:12:3:` 编译器形态，打开时去掉行列与尾冒号），鼠标上报时按住 Shift 才交给链接，链接打开失败在窗口显示 `E209`；支持选中即复制、多行粘贴确认。剪贴板读取按 `deny` / `allow` / `ask` 工作：`ask` 用窗口确认框逐条确认；预览是请求时剪贴板文本，允许时按回答时的当前剪贴板返回（对齐主版），拒绝或 Esc 拒绝；Kitty 5522 list-only 请求不弹框，按实际内容回答（空剪贴板为空成功列表，有文本为 `text/plain`）；请求按到达顺序排队（上限 16，超出立即拒绝），后台标签切回前台才弹，确认期间终端继续渲染，关闭标签/窗口或程序退出时清理未回答请求。`pointerText` 按新标签固定指针形状；程序发送有效的 `OSC 22` 形状名（包括显式 `text` 形状）可覆盖，无效形状被忽略；与 libghostty 一致，`RIS`/`Reset` 不会清除程序已请求的形状。
 - 浮层：关于（显示 Viva 版本、运行时、ConPTY 来源、设置与日志路径等）、帧率读数、标签右键菜单与终端右键菜单（支持键盘导航与首字母）、标签重命名、确认框（含剪贴板读取确认）、增强命令面板和「全部标签页」列表（溢出时由标签条按钮打开，列出含视野外与设置标签在内的所有标签，序号/图标/换行全名/活动标记，按 `MatchTabs` 顺序字母模糊过滤并稳定排序，仅文本实际变化重置选择/滚动，支持方向键/`Ctrl+N/P`/Enter/Esc/点击与选中行滚入视野；关闭后恢复打开前的设置控件焦点，支持从终端选回设置标签时恢复最后设置焦点）；标签与终端菜单共用 `internal/desktop/menu.go` 的绘制/键盘代码；所有弹出菜单/浮层（含设置页的下拉弹层）同一时间只保留一个，打开其他浮层经 `closeExclusive` 关闭下拉弹层，下拉打开时全局快捷键不叠出第二层；模态与浮动菜单的激活键（Enter/Esc/首字母）忽略 `e.Repeat`，方向键导航与文本编辑器重复输入保留；`Window.modalOwner` 跟踪当前模态/native 文本上下文，`Window.key`/`shortcutKey` 与 `Window.text` 的 OnEvent 统一把该上下文消费的命名键和可打印字符记入 `activeModalKeys`，上下文关闭或切换（按钮/背景点击、快捷键等）时提升到 `swallowModalKeys`；`modalSwallow` 按同一 base key/text 且当前修饰符是记录修饰符的子集匹配（松开 Shift/Ctrl 后同键 repeat 仍被吞，增加修饰符如 plain Tab→Ctrl+Tab 不被误吞），其 repeat/release 被吞掉直到 release 或下一次 fresh 非 repeat 按下（含终端未请求 KeyReleases 的情形），避免按住 Enter 连续确认或关闭浮层后漏入终端；所有浮层关闭路径同时清 `w.focus` 让下一帧重新 `RequestFocus` 回终端，标签右键/终端右键菜单打开时滚轮被吞掉不滚动下方标签条。
 - 终端绘制：活动窗格且窗口聚焦时按 `Cursor().Blinking` 以 600 ms 半周期请求重绘闪烁（Viva 帧时钟 `RequestFrameIn`，失焦/关闭/程序要求不闪/程序退出后不启动也不调度帧，仍绘制退出提示条）；`paddingColor` 区分 `background` / `extend`（整行自定义背景才延伸；孤立反色光标留本格；与相邻同色格合并后的 span 按主版 `paint.go` 规则 `cursor=false` 可延伸）/ `always`（默认背景也延伸）；Profile 12 套预设图标移植为 `internal/icons/presets/` 的多色 `gfx.Icon`，按 legacy `presets.go` 还原 `cmd` 尾线（x54..84,y84..96）、PowerShell 尾线（x71..101,y77..91）与 bash 竖线（y23..105）等几何，标签条与设置页图标选择器按原色绘制，自动/单字符模式与保存语义不变；块光标为实心光标色填充于文字之前、文字用光标文字色（非块光标在文字/hover 之后），精确层序为背景/padding → 低于背景图片 → 单元格背景/选区 → 搜索高亮 → 低于文字图片 → 块光标填充 → 文字/装饰 → 高于文字图片 → 链接 hover → 非块光标 → 滚动条；`SnapScale` 对 NaN/Inf/`<=0` 回退 1。
-- 窗口状态：保存并恢复 `window-state.json` 的位置、大小与最大化状态；首次标签启动失败或配置读取失败时窗口不退出，保留空态/默认配置并在窗口提示故障码（`E301`/`E201` 等）。运行时写入 `wt-go.log`，崩溃写崩溃日志。
+- 窗口状态：保存并恢复 `window-state.json` 的位置、大小与最大化状态；首次标签启动失败或配置读取失败时窗口不退出，保留空态/默认配置并在窗口提示故障码（`E301`/`E201` 等）。运行时写入 `vivaterm.log`，崩溃写崩溃日志。
 - 内联图片（Kitty 图形协议）：会话默认存储预算 320 MiB（对齐主版 mygo）；线协议支持 PNG/RGB/RGBA 与分块传输（GrayAlpha/Gray 仅在解码路径支持，libghostty 拒绝 `f=3/f=4`），支持放置裁剪缩放、滚动/scrollback/备用屏、删除后清理；总预算超限时 Ghostty 淘汰最旧图片（及其 placement），单图超预算或尺寸超限才拒绝。HiDPI 下传给 Ghostty/PTY/鼠标编码器的 cell 是设备像素（`round(逻辑尺寸*scale)`），View 网格保持逻辑坐标；placement 的偏移/宽高按 scale 转逻辑坐标、源区域保持位图像素，绘制按 scale 裁剪到精确的 `cols*cellW × rows*cellH` 网格（padding 与右/下余量不画图），PTY 像素尺寸与鼠标/滚轮坐标均用设备像素。按 `ImageID+Generation` 缓存 premultiplied BGRA `gfx.Bitmap`（进程级原子分配 ID/每代新 Version；普通 placement `Visible=false` 或消失即淘汰，虚拟 placement 不检查 `Visible`，同 mygo；同 ID 更新先释放旧缓存再解码）；Z 序分低于背景/低于文字/高于文字三层；块光标填充在高于文字图片之前，链接 hover 下划线在高于文字图片之后、非块光标之前（对齐 mygo）。虚拟 Unicode 占位符 U+10EEEE 按 mygo 的设备格居中缩放与行列/ID 规则实现：普通图片不进入文本/查找/选区/链接命中，但占位符单元格本身仍是 U+10EEEE+组合符文本，仍出现在 Contents、Find、拖选与复制中（对齐 Ghostty/mygo）。320 MiB 是存储预算，解码/替换瞬间仍会同时持有 `Session.Image` 拷贝与新 BGRA 位图，峰值可高于预算；完全滚出视口的图片会淘汰缓存、滚回重解码（同 mygo 的性能取舍）。活动标签关闭按钮前景：终端标签用终端前景色、设置标签用主题 text，hover 背景均为该前景色 16% alpha。
 - Shell Integration：主版 main 从未启用 `terminal.Options.ShellIntegration`，因此不移植 zsh 注入/OSC 133 提示符装饰/退出码 UI；VT 层 `RowPrompt` 仍保留 OSC 133 语义。
 - GPU 加速设置已对齐 main：`gpuAcceleration`（`auto`/`off`，默认 `auto`）出现在设置页「外观与排版」和设置搜索索引；`off` 在创建窗口前设置 `VIVA_SOFTWARE_RENDERING=1`，由 Viva 在 Linux/macOS 走 CPU 光栅器、Windows 走 WARP 软件渲染；环境已有非空 `VIVA_SOFTWARE_RENDERING` 时优先，下次启动生效。
@@ -52,4 +52,4 @@ go vet ./...
 (cd legacy && go test ./...)
 ```
 
-原生库测试默认在找不到库时跳过。先执行 `go run ./tools/ghostty`，或明确指定 `MYGO_GHOSTTY_VT` 可以验证固定构建。Linux 的 `internal/desktop/window_test.go` 和 `internal/termview/view_test.go` 使用 Viva Headless 驱动真实 Shell。Windows 交叉编译不能覆盖 ConPTY、输入法和窗口生命周期，需要 Windows 真机回归。
+原生库测试默认在找不到库时跳过。先执行 `go run ./tools/ghostty`，或明确指定 `VIVATERM_GHOSTTY_VT` 可以验证固定构建。Linux 的 `internal/desktop/window_test.go` 和 `internal/termview/view_test.go` 使用 Viva Headless 驱动真实 Shell。Windows 交叉编译不能覆盖 ConPTY、输入法和窗口生命周期，需要 Windows 真机回归。

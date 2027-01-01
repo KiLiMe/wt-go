@@ -1,8 +1,8 @@
 package terminal
 
 import (
-	"wtgo/internal/palette"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/palette"
+	"vivaterm/internal/terminal/vt"
 )
 
 func rgb(c uint32) vt.RGB { return vt.RGB{R: uint8(c >> 16), G: uint8(c >> 8), B: uint8(c)} }

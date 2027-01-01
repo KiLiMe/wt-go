@@ -1,20 +1,20 @@
-// Package cli is wt-go without a window: the report `wt-go diag` prints and
-// the MCP server `wt-go mcp` runs for an editor or an agent. It holds no OS
+// Package cli is vivaterm without a window: the report `vivaterm diag` prints and
+// the MCP server `vivaterm mcp` runs for an editor or an agent. It holds no OS
 // knowledge of its own — every path and file comes from internal/sys — so one
 // report answers a terminal, a JSON reader and a tool call alike.
 package cli
 
 import (
-	"wtgo/internal/fault"
-	"wtgo/internal/mcp"
-	"wtgo/internal/sys"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/mcp"
+	"vivaterm/internal/sys"
 )
 
 // Boundary: the report as data -- what a diagnostic found, and the collection
 // that fills it from the files on disk. Rendering it for a person is
 // report_text.go; naming the build is version.go.
 
-// Report is what wt-go knows about itself from outside: a fresh process
+// Report is what vivaterm knows about itself from outside: a fresh process
 // reading the files the window reads.
 type Report struct {
 	Program string `json:"program"`
@@ -107,9 +107,9 @@ type Check struct {
 	Detail string     `json:"detail"`
 }
 
-// Collect is wt-go as the files on disk say it is.
+// Collect is vivaterm as the files on disk say it is.
 func Collect() Report {
-	r := Report{Program: "wt-go", Self: About()}
+	r := Report{Program: "vivaterm", Self: About()}
 	if exe, err := sys.Executable(); err == nil {
 		r.Executable = exe
 	}

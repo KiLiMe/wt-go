@@ -10,7 +10,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/icons"
+	"vivaterm/internal/icons"
 )
 
 type shapeBaseline struct {

@@ -13,8 +13,8 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 func menuNode(t *testing.T, s *headless.Session, label string) (app.AccessNode, bool) {

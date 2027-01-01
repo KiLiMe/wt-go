@@ -1160,11 +1160,11 @@ func (msgs Messages) AboutTerminalApp() string {
 	return Catalog.Format(msgs.locale, "aboutTerminalApp", nil)
 }
 
-// AboutTerminalEnv says "The one MYGO_CONPTY names"
+// AboutTerminalEnv says "The one VIVATERM_CONPTY names"
 // in the language the app shows.
 func AboutTerminalEnv() string { return In(Locale()).AboutTerminalEnv() }
 
-// AboutTerminalEnv says "The one MYGO_CONPTY names"
+// AboutTerminalEnv says "The one VIVATERM_CONPTY names"
 // in the language of msgs.
 func (msgs Messages) AboutTerminalEnv() string {
 	return Catalog.Format(msgs.locale, "aboutTerminalEnv", nil)
@@ -1296,11 +1296,11 @@ func (msgs Messages) StartDirectory() string {
 	return Catalog.Format(msgs.locale, "startDirectory", nil)
 }
 
-// StartDirectoryNote says "Where a new tab starts when its profile names no directory: current (where wt-go was started), home, or a path. Empty means home."
+// StartDirectoryNote says "Where a new tab starts when its profile names no directory: current (where vivaterm was started), home, or a path. Empty means home."
 // in the language the app shows.
 func StartDirectoryNote() string { return In(Locale()).StartDirectoryNote() }
 
-// StartDirectoryNote says "Where a new tab starts when its profile names no directory: current (where wt-go was started), home, or a path. Empty means home."
+// StartDirectoryNote says "Where a new tab starts when its profile names no directory: current (where vivaterm was started), home, or a path. Empty means home."
 // in the language of msgs.
 func (msgs Messages) StartDirectoryNote() string {
 	return Catalog.Format(msgs.locale, "startDirectoryNote", nil)
@@ -2672,11 +2672,11 @@ func (msgs Messages) TabRunningText() string {
 	return Catalog.Format(msgs.locale, "tabRunningText", nil)
 }
 
-// TabUnsureText says "wt-go cannot tell whether this tab still runs a program."
+// TabUnsureText says "vivaterm cannot tell whether this tab still runs a program."
 // in the language the app shows.
 func TabUnsureText() string { return In(Locale()).TabUnsureText() }
 
-// TabUnsureText says "wt-go cannot tell whether this tab still runs a program."
+// TabUnsureText says "vivaterm cannot tell whether this tab still runs a program."
 // in the language of msgs.
 func (msgs Messages) TabUnsureText() string { return Catalog.Format(msgs.locale, "tabUnsureText", nil) }
 
@@ -2698,11 +2698,11 @@ func (msgs Messages) OthersRunningText() string {
 	return Catalog.Format(msgs.locale, "othersRunningText", nil)
 }
 
-// OthersUnsureText says "wt-go cannot tell whether the other tabs still run programs."
+// OthersUnsureText says "vivaterm cannot tell whether the other tabs still run programs."
 // in the language the app shows.
 func OthersUnsureText() string { return In(Locale()).OthersUnsureText() }
 
-// OthersUnsureText says "wt-go cannot tell whether the other tabs still run programs."
+// OthersUnsureText says "vivaterm cannot tell whether the other tabs still run programs."
 // in the language of msgs.
 func (msgs Messages) OthersUnsureText() string {
 	return Catalog.Format(msgs.locale, "othersUnsureText", nil)

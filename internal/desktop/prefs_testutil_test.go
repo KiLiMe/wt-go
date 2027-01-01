@@ -11,7 +11,7 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // openTest opens a window on a tiny shell and a headless Viva session.
@@ -31,7 +31,7 @@ func openDefaultProfile(t *testing.T, cfg store.Settings) (*Window, *headless.Se
 func openWindowTest(t *testing.T, cfg store.Settings, args []string) (*Window, *headless.Session) {
 	t.Helper()
 	w, err := Open(cfg, args)
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

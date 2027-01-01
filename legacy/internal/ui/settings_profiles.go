@@ -3,10 +3,10 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 	"strings"
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // profilesPage is the settings a profile starts from, and the profiles: the

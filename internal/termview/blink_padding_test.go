@@ -13,14 +13,14 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
 )
 
 func openViewSession(t *testing.T, v *View, script string) *headless.Session {
 	t.Helper()
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {
@@ -45,7 +45,7 @@ func openViewSession(t *testing.T, v *View, script string) *headless.Session {
 
 func TestCursorBlinkAnimation(t *testing.T) {
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", "printf 'x'; cat"}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {
@@ -221,7 +221,7 @@ func TestPaddingColorModes(t *testing.T) {
 
 func TestCursorBlinkDisabledStaysSteady(t *testing.T) {
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", "printf 'x'; cat"}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {
@@ -262,7 +262,7 @@ func TestCursorBlinkStopsWhenProcessExits(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "go")
 	script := "printf 'x'; while [ ! -f " + gate + " ]; do sleep 0.01; done; exit 0"
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // Scheme is the scheme called name: one built in or one of Ghostty's, with

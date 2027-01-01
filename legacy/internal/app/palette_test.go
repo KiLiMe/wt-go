@@ -3,9 +3,9 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/action"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestPaletteCommands covers what the palette offers: the actions the window

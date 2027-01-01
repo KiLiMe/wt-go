@@ -1,4 +1,4 @@
-module wtgo
+module vivaterm
 
 go 1.27.3
 

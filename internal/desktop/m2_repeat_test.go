@@ -12,8 +12,8 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // TestRepeatEnterDoesNotAllowQueuedClipboardReads covers P1: holding Enter on

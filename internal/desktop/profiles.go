@@ -3,9 +3,9 @@ package desktop
 import (
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/icons"
-	"wtgo/internal/profile"
-	"wtgo/locales"
+	"vivaterm/internal/icons"
+	"vivaterm/internal/profile"
+	"vivaterm/locales"
 )
 
 func (w *Window) menuProfiles() []profile.Profile {

@@ -2,8 +2,8 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // Boundary: one tab -- its mark, its name and its close button -- and the

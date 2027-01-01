@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/theme"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/theme"
 )
 
 // TestBackgroundIsTheTerminals covers the color the window fills what nothing

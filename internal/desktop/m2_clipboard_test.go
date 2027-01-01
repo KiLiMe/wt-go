@@ -13,10 +13,10 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/internal/terminal"
-	"wtgo/locales"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/internal/terminal"
+	"vivaterm/locales"
 )
 
 // clipboardScript writes a shell script that waits briefly for the test to

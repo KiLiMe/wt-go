@@ -8,10 +8,10 @@ import (
 
 	"github.com/vivaui/viva/app"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 func (w *Window) watchSettings() {
@@ -47,7 +47,7 @@ func (w *Window) reload() {
 	data, exists, err := sys.ReadSettings()
 	if err != nil {
 		line := fault.Line(fault.BadSettings, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setSettingsError(errors.New(line))
 		w.inv.Invalidate()
 		return
@@ -88,7 +88,7 @@ func (w *Window) reload() {
 		if perr != nil {
 			w.badData = data
 			line := fault.Line(faultCode(perr), perr.Error())
-			log.Printf("wt-go: %s", line)
+			log.Printf("vivaterm: %s", line)
 			w.setSettingsError(errors.New(line))
 			w.inv.Invalidate()
 			return
@@ -125,7 +125,7 @@ func (w *Window) reload() {
 	if perr != nil {
 		w.badData = data
 		line := fault.Line(faultCode(perr), perr.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.setSettingsError(errors.New(line))
 		w.inv.Invalidate()
 		return

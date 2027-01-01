@@ -5,10 +5,10 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/pane"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 // Boundary: what a tab is doing, from one snapshot of the process list -- the

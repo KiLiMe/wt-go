@@ -2,8 +2,8 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/legacy/internal/theme"
-	"wtgo/locales"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/locales"
 )
 
 // appearancePage is how the window and the terminals look: a terminal drawn as

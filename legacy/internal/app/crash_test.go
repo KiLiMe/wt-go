@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/sys"
+	"vivaterm/internal/sys"
 )
 
 // reportCrash must leave a file that says what stopped the program, because the
@@ -18,7 +18,7 @@ func TestReportCrash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CrashDir: %v", err)
 	}
-	reportCrash("wtgo test panic")
+	reportCrash("vivaterm test panic")
 
 	paths, err := filepath.Glob(filepath.Join(dir, "crash-*.log"))
 	if err != nil || len(paths) == 0 {
@@ -45,7 +45,7 @@ func TestReportCrash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v", newest, err)
 	}
-	if !strings.Contains(string(data), "wtgo test panic") {
+	if !strings.Contains(string(data), "vivaterm test panic") {
 		t.Errorf("%s does not hold the reason: %s", newest, data)
 	}
 }

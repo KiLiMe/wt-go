@@ -11,10 +11,10 @@ import (
 
 	"github.com/vivaui/viva/app"
 
-	"wtgo/internal/cli"
-	"wtgo/internal/fault"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
+	"vivaterm/internal/cli"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
 )
 
 func Run() int {
@@ -30,7 +30,7 @@ func Run() int {
 		args = nil
 	}
 	// A window started from Explorer has no console: what it says goes to
-	// wt-go.log too, so that wt-go diag can read it back later.
+	// vivaterm.log too, so that vivaterm diag can read it back later.
 	if f, ferr := sys.OpenLog(); ferr == nil {
 		old := log.Writer()
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
@@ -66,10 +66,10 @@ func faultCode(err error) fault.Code {
 func reportCrash(r any) {
 	path, err := sys.WriteCrashLog(fmt.Sprint(r), debug.Stack())
 	if err != nil {
-		log.Printf("wt-go: %s", fault.Line(fault.Crashed, fmt.Sprintf("%v (%v)", r, err)))
+		log.Printf("vivaterm: %s", fault.Line(fault.Crashed, fmt.Sprintf("%v (%v)", r, err)))
 		return
 	}
-	log.Printf("wt-go: %s", fault.Line(fault.Crashed, fmt.Sprintf("%v (written to %s)", r, path)))
+	log.Printf("vivaterm: %s", fault.Line(fault.Crashed, fmt.Sprintf("%v (written to %s)", r, path)))
 }
 
 // loadStartupSettings reads settings.json for the window, writing the first
@@ -82,7 +82,7 @@ func loadStartupSettings() (settings store.Settings, data, badData []byte, loadE
 	switch {
 	case err != nil:
 		line := fault.Line(fault.BadSettings, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		return settings, nil, nil, errors.New(line)
 	case ok:
 		parsed, perr := parseSettings(raw)
@@ -98,7 +98,7 @@ func loadStartupSettings() (settings store.Settings, data, badData []byte, loadE
 			detail += "; kept at " + path
 		}
 		line := fault.Line(code, detail)
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		return settings, nil, badData, errors.New(line)
 	default:
 		// The first launch probes the machine once and writes what it found;
@@ -110,7 +110,7 @@ func loadStartupSettings() (settings store.Settings, data, badData []byte, loadE
 		}
 		if err != nil {
 			line := fault.Line(fault.SettingsWrite, err.Error())
-			log.Printf("wt-go: %s", line)
+			log.Printf("vivaterm: %s", line)
 			return settings, nil, nil, errors.New(line)
 		}
 		return settings, raw, nil, nil

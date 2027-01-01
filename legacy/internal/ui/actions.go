@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"wtgo/internal/pane"
+	"vivaterm/internal/pane"
 )
 
 // Boundary: the whole of what the window does, as ui asks it. Nothing here

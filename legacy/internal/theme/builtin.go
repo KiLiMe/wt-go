@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/palette"
+	"vivaterm/internal/palette"
 )
 
 func builtin(name string) *terminal.Theme {

@@ -13,7 +13,7 @@ var packagedVersion string
 // SetPackagedVersion records the release separately from the source revision.
 func SetPackagedVersion(version string) { packagedVersion = version }
 
-// version is what `wt-go version` and the report call this build: which one
+// version is what `vivaterm version` and the report call this build: which one
 // answered, and, in a build a script stamped, the release it was packaged as.
 func (r Report) version() string { return versionLabel(r.Version, r.Packaged) }
 

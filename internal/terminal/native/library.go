@@ -47,15 +47,14 @@ func Find() (string, error) {
 		return "", err
 	}
 	var paths []string
-	if override := os.Getenv("MYGO_GHOSTTY_VT"); override != "" {
+	if override := os.Getenv("VIVATERM_GHOSTTY_VT"); override != "" {
 		paths = []string{override}
 	} else {
 		if exe, err := os.Executable(); err == nil {
 			paths = append(paths, filepath.Join(filepath.Dir(exe), f.Name))
 		}
 		if cache, err := os.UserCacheDir(); err == nil {
-			paths = append(paths, filepath.Join(cache, "wt-go", "natives", f.SHA256, f.Name))
-			paths = append(paths, filepath.Join(cache, "mygo", "natives", f.SHA256, f.Name))
+			paths = append(paths, filepath.Join(cache, "vivaterm", "natives", f.SHA256, f.Name))
 		}
 	}
 	for _, path := range paths {
@@ -71,5 +70,5 @@ func Find() (string, error) {
 		}
 		return filepath.Abs(path)
 	}
-	return "", fmt.Errorf("%w: %s (run go run ./tools/ghostty or set MYGO_GHOSTTY_VT)", os.ErrNotExist, f.Name)
+	return "", fmt.Errorf("%w: %s (run go run ./tools/ghostty or set VIVATERM_GHOSTTY_VT)", os.ErrNotExist, f.Name)
 }

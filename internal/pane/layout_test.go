@@ -3,7 +3,7 @@ package pane
 import (
 	"testing"
 
-	"wtgo/internal/layout"
+	"vivaterm/internal/layout"
 )
 
 // sideBySide is a tab of two panes beside each other in a room of 204 by

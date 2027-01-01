@@ -4,8 +4,8 @@ import (
 	myui "github.com/egoist/mygo/ui"
 	"slices"
 	"testing"
-	"wtgo/internal/action"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/locales"
 )
 
 // TestShortcut covers the menu's shortcut hint: an action the window binds a

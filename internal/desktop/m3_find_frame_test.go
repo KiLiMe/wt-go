@@ -9,9 +9,9 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/store"
-	"wtgo/internal/terminal"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/internal/terminal"
+	"vivaterm/locales"
 )
 
 // TestFindScheduledFramePaintsCompletedHighlights drives a search long enough

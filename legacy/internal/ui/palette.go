@@ -5,7 +5,7 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // Boundary: the palette overlay -- its rows, its filter box and the list of

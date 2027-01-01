@@ -3,7 +3,7 @@ package ui
 import (
 	myui "github.com/egoist/mygo/ui"
 	"strings"
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // The pages the settings tab shows in its left column.

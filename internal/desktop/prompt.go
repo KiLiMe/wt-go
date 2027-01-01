@@ -7,9 +7,9 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
-	"wtgo/internal/terminal"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/terminal"
+	"vivaterm/locales"
 )
 
 // The find bar's geometry, matching legacy's ui/find.go: a 320 DIP bar inset

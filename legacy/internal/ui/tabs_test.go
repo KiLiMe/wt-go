@@ -4,7 +4,7 @@ import (
 	myui "github.com/egoist/mygo/ui"
 	"image/color"
 	"testing"
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // TestStripButtons covers the buttons after the last tab: they follow it

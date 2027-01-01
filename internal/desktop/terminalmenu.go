@@ -4,8 +4,8 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 type terminalMenuState struct {

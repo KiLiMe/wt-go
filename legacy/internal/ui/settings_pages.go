@@ -2,9 +2,9 @@ package ui
 
 import (
 	myui "github.com/egoist/mygo/ui"
-	"wtgo/internal/i18n"
-	"wtgo/internal/store"
-	"wtgo/locales"
+	"vivaterm/internal/i18n"
+	"vivaterm/internal/store"
+	"vivaterm/locales"
 )
 
 // generalPage is what the window starts up with, how its tabs behave, and what

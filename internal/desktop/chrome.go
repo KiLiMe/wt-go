@@ -4,7 +4,7 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/locales"
+	"vivaterm/locales"
 )
 
 // chrome is the window palette the strip and the pages draw with. It is

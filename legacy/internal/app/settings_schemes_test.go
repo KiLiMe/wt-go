@@ -3,9 +3,9 @@ package app
 import (
 	"testing"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/theme"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/legacy/internal/ui"
 )
 
 // TestSchemeBaseName covers the name a copy starts from: the marks earlier

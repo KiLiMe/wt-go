@@ -3,7 +3,7 @@ package app
 import (
 	"time"
 
-	"wtgo/legacy/internal/ui"
+	"vivaterm/legacy/internal/ui"
 )
 
 // frameWindow is how many frames the rate the readout shows is taken over: four

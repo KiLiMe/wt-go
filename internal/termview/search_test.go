@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal/vt"
 )
 
 func finishSearch(t *testing.T, s interface {

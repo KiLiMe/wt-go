@@ -40,7 +40,7 @@ func TestDirFlagMustStandAlone(t *testing.T) {
 		if !r.Handled || r.Code != 2 || r.StartDir != "" {
 			t.Fatalf("Run(%q) = %+v, want handled with code 2", args, r)
 		}
-		if !strings.Contains(errOut, "wt-go: ") {
+		if !strings.Contains(errOut, "vivaterm: ") {
 			t.Errorf("Run(%q) said %q, want the reason", args, errOut)
 		}
 	}

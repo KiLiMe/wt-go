@@ -9,9 +9,9 @@ import (
 
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/theme"
-	"wtgo/locales"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/theme"
+	"vivaterm/locales"
 )
 
 // schemeActions is the window as the color schemes page sees it: it records the

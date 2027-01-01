@@ -4,12 +4,12 @@ import (
 	"log"
 	"strings"
 
-	"wtgo/internal/fault"
-	"wtgo/internal/pane"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/internal/termview"
-	"wtgo/locales"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/internal/termview"
+	"vivaterm/locales"
 )
 
 // tabActivity is what a tab does, from one snapshot of the process list,
@@ -29,7 +29,7 @@ type processList struct {
 func (w *Window) processList() processList {
 	procs, err := sys.Processes()
 	if err != nil {
-		log.Printf("wt-go: %s", fault.Line(fault.NoProcessList, err.Error()))
+		log.Printf("vivaterm: %s", fault.Line(fault.NoProcessList, err.Error()))
 		return processList{}
 	}
 	return processList{table: sys.TableOf(procs), known: true}

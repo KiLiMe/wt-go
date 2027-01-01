@@ -12,8 +12,8 @@ func TestExpandPath(t *testing.T) {
 	if err != nil {
 		t.Skipf("no home directory: %v", err)
 	}
-	t.Setenv("WTGO_TEST_VAR", "value")
-	t.Setenv("WTGO_TEST_EMPTY", "")
+	t.Setenv("VIVATERM_TEST_VAR", "value")
+	t.Setenv("VIVATERM_TEST_EMPTY", "")
 	tests := []struct {
 		path string
 		want string
@@ -26,17 +26,17 @@ func TestExpandPath(t *testing.T) {
 		{"~/src", home + "/src"},
 		{`~\src`, home + `\src`},
 		{"~other", "~other"},
-		{"%WTGO_TEST_VAR%", "value"},
-		{"$WTGO_TEST_VAR", "value"},
-		{"${WTGO_TEST_VAR}", "value"},
-		{"/a/%WTGO_TEST_VAR%/b", "/a/value/b"},
-		{"/a/$WTGO_TEST_VAR/b", "/a/value/b"},
-		{"a${WTGO_TEST_VAR}b", "avalueb"},
-		{"a$WTGO_TEST_EMPTY/b", "a/b"},
-		{"%WTGO_TEST_UNSET%", "%WTGO_TEST_UNSET%"},
-		{"$WTGO_TEST_UNSET", "$WTGO_TEST_UNSET"},
-		{"${WTGO_TEST_UNSET}", "${WTGO_TEST_UNSET}"},
-		{"a/%WTGO_TEST_UNSET%/b", "a/%WTGO_TEST_UNSET%/b"},
+		{"%VIVATERM_TEST_VAR%", "value"},
+		{"$VIVATERM_TEST_VAR", "value"},
+		{"${VIVATERM_TEST_VAR}", "value"},
+		{"/a/%VIVATERM_TEST_VAR%/b", "/a/value/b"},
+		{"/a/$VIVATERM_TEST_VAR/b", "/a/value/b"},
+		{"a${VIVATERM_TEST_VAR}b", "avalueb"},
+		{"a$VIVATERM_TEST_EMPTY/b", "a/b"},
+		{"%VIVATERM_TEST_UNSET%", "%VIVATERM_TEST_UNSET%"},
+		{"$VIVATERM_TEST_UNSET", "$VIVATERM_TEST_UNSET"},
+		{"${VIVATERM_TEST_UNSET}", "${VIVATERM_TEST_UNSET}"},
+		{"a/%VIVATERM_TEST_UNSET%/b", "a/%VIVATERM_TEST_UNSET%/b"},
 		{"100%", "100%"},
 		{"%%", "%%"},
 		{"$", "$"},
@@ -56,8 +56,8 @@ func TestExpandPathHome(t *testing.T) {
 	if err != nil {
 		t.Skipf("no home directory: %v", err)
 	}
-	t.Setenv("WTGO_TEST_VAR", "value")
-	if got, want := ExpandPath("~/$WTGO_TEST_VAR"), home+"/value"; got != want {
-		t.Errorf("ExpandPath(%q) = %q, want %q", "~/$WTGO_TEST_VAR", got, want)
+	t.Setenv("VIVATERM_TEST_VAR", "value")
+	if got, want := ExpandPath("~/$VIVATERM_TEST_VAR"), home+"/value"; got != want {
+		t.Errorf("ExpandPath(%q) = %q, want %q", "~/$VIVATERM_TEST_VAR", got, want)
 	}
 }

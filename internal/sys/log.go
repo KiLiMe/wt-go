@@ -11,14 +11,14 @@ import (
 const (
 	// logName is the file the window writes what it says to, rotated in one
 	// generation to logName+".1".
-	logName = "wt-go.log"
+	logName = "vivaterm.log"
 	// logExt ends both that file and a crash log; crashName starts the latter,
 	// and crash.go adds the time.
 	logExt    = ".log"
 	crashName = "crash-"
 )
 
-// logMax is how large wt-go.log may grow before it is moved aside at startup:
+// logMax is how large vivaterm.log may grow before it is moved aside at startup:
 // a log that never rotates fills a disk, and a log that rotates on every line
 // loses the run that is being read.
 const logMax = 1 << 20
@@ -34,8 +34,8 @@ func LogPath() (string, error) {
 	return filepath.Join(dir, logName), nil
 }
 
-// IsLogPath reports whether p names a log wt-go itself wrote: wt-go.log or
-// wt-go.log.1 directly under LogDir(), or a crash-*.log directly under
+// IsLogPath reports whether p names a log vivaterm itself wrote: vivaterm.log or
+// vivaterm.log.1 directly under LogDir(), or a crash-*.log directly under
 // CrashDir(). The MCP server reads a path handed to it by a client, so a path
 // outside those two directories is refused rather than opened: the shape of
 // the name alone would let ../ reach any file on the disk.
@@ -44,12 +44,12 @@ func IsLogPath(p string) bool {
 		return false
 	}
 	// A trailing separator names a directory, not a file: Clean would drop it
-	// and let "wt-go.log/" pass as the log file, which no reader can open.
+	// and let "vivaterm.log/" pass as the log file, which no reader can open.
 	if strings.HasSuffix(p, string(filepath.Separator)) || strings.HasSuffix(p, "/") {
 		return false
 	}
 	// A relative path is relative to the working directory, not to either
-	// directory, so it never names a file there: "wt-go.log" alone would
+	// directory, so it never names a file there: "vivaterm.log" alone would
 	// otherwise pass the containment test while naming a file the caller's
 	// directory holds.
 	if !filepath.IsAbs(p) {
@@ -90,7 +90,7 @@ func IsLogPath(p string) bool {
 	return !strings.ContainsRune(rel, filepath.Separator)
 }
 
-// OpenLog opens wt-go.log for appending, moving an oversized one aside first.
+// OpenLog opens vivaterm.log for appending, moving an oversized one aside first.
 func OpenLog() (*os.File, error) {
 	path, err := LogPath()
 	if err != nil {

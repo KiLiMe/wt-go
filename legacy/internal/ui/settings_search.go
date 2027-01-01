@@ -3,7 +3,7 @@ package ui
 import (
 	"sort"
 	"strings"
-	"wtgo/locales"
+	"vivaterm/locales"
 
 	myui "github.com/egoist/mygo/ui"
 )

@@ -8,10 +8,10 @@ import (
 	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/cli"
-	"wtgo/internal/fault"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/cli"
+	"vivaterm/internal/fault"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 const projectPage = "https://github.com/KiLiMe/wt-go"
@@ -93,7 +93,7 @@ func (w *Window) openProjectPage() {
 	}
 	if err := app.OpenURL(w.about.project); err != nil {
 		line := fault.Line(fault.OpenLink, err.Error())
-		log.Printf("wt-go: %s", line)
+		log.Printf("vivaterm: %s", line)
 		w.about.note = locales.ErrOpenLink(line)
 	}
 	w.inv.Invalidate()
@@ -135,7 +135,7 @@ func (w *Window) drawAbout(c *gfx.Canvas, size gfx.Size) {
 	c.Rounded(box, 10, t.card)
 	c.RoundedBorder(box, 10, 1, t.border, t.card)
 	cy := y + 18
-	c.Label("wt-go", gfx.Rect{X: x + 22, Y: cy, Width: width - 44, Height: 28}, gfx.TextStyle{Size: 20, Weight: 600, Color: t.text})
+	c.Label("vivaterm", gfx.Rect{X: x + 22, Y: cy, Width: width - 44, Height: 28}, gfx.TextStyle{Size: 20, Weight: 600, Color: t.text})
 	cy += 28
 	c.Label(a.version, gfx.Rect{X: x + 22, Y: cy, Width: width - 44, Height: 18}, gfx.TextStyle{Size: 12, Color: t.muted})
 	cy += 24

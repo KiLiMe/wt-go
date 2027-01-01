@@ -5,7 +5,7 @@ import (
 
 	"sync/atomic"
 
-	"wtgo/internal/layout"
+	"vivaterm/internal/layout"
 )
 
 // term is a terminal the tree holds without running anything: these tests

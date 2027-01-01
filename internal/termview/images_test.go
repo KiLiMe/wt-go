@@ -20,9 +20,9 @@ import (
 	"github.com/vivaui/viva/gfx"
 	"github.com/vivaui/viva/headless"
 
-	"wtgo/internal/terminal"
-	"wtgo/internal/terminal/pty"
-	"wtgo/internal/terminal/vt"
+	"vivaterm/internal/terminal"
+	"vivaterm/internal/terminal/pty"
+	"vivaterm/internal/terminal/vt"
 )
 
 func imageShellQuote(s string) string {
@@ -69,7 +69,7 @@ func openImageSessionAt(t *testing.T, v *View, width, height int, scale float64,
 		t.Fatal(err)
 	}
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", path}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {
@@ -515,7 +515,7 @@ func TestInlineImageClipsToPane(t *testing.T) {
 	}
 	script := "printf 'READY0\\n'; read _; cat " + imageShellQuote(file) + "; printf 'READY1\\n'; read _"
 	s, err := terminal.Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, func() {})
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

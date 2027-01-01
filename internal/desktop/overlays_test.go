@@ -12,11 +12,11 @@ import (
 
 	"github.com/vivaui/viva/gfx"
 
-	"wtgo/internal/action"
-	"wtgo/internal/cli"
-	"wtgo/internal/store"
-	"wtgo/internal/sys"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/cli"
+	"vivaterm/internal/store"
+	"vivaterm/internal/sys"
+	"vivaterm/locales"
 )
 
 func TestAboutOverlay(t *testing.T) {
@@ -30,7 +30,7 @@ func TestAboutOverlay(t *testing.T) {
 	if w.about == nil {
 		t.Fatal("about did not open")
 	}
-	if !s.HasText("wt-go") || !s.HasText(cli.About().Label()) {
+	if !s.HasText("vivaterm") || !s.HasText(cli.About().Label()) {
 		t.Fatalf("about is missing its version: %q", cli.About().Label())
 	}
 	if !s.HasText(locales.AboutRuntime()) || !s.HasText(locales.AboutMode()) || !s.HasText("MIT") {
@@ -309,7 +309,7 @@ func TestWindowState(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, err := OpenAt(store.Default(), []string{"/bin/sh", "-c", "cat"}, "")
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("MYGO_GHOSTTY_VT") == "" {
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
 		t.Skip(err)
 	}
 	if err != nil {

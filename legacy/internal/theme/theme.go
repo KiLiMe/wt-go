@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/store"
+	"vivaterm/internal/store"
 )
 
 // Terminal is the colors the terminal draws with: the scheme the settings

@@ -4,9 +4,9 @@ import (
 	"github.com/egoist/mygo/plugins/terminal"
 	myui "github.com/egoist/mygo/ui"
 
-	"wtgo/internal/pane"
-	"wtgo/legacy/internal/icons"
-	"wtgo/locales"
+	"vivaterm/internal/pane"
+	"vivaterm/legacy/internal/icons"
+	"vivaterm/locales"
 )
 
 // The find bar's size.

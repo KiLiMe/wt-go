@@ -3,9 +3,9 @@ package app
 import (
 	"strings"
 
-	"wtgo/internal/profile"
-	"wtgo/internal/store"
-	"wtgo/legacy/internal/ui"
+	"vivaterm/internal/profile"
+	"vivaterm/internal/store"
+	"vivaterm/legacy/internal/ui"
 )
 
 // Boundary: the profiles of the settings page -- the list the page shows, the

@@ -5,11 +5,11 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 用法：
-  ./Scripts/build.sh            构建到 build/<os>-<arch>/wt-go（真机测试就用它），
+  ./Scripts/build.sh            构建到 build/<os>-<arch>/vivaterm（真机测试就用它），
   ./Scripts/build.sh --test     编译前先跑 gofmt -l、go vet 与 go test
   ./Scripts/build.sh --clean    先清理 build 里的产物再编译，保留便携模式的 data/
   ./Scripts/build.sh --package  只出分发包：go run ./tools/vivabuild -out dist（不造安装器）
-  ./Scripts/build.sh --install  再装到本机（Linux 桌面）：~/.local/opt/wt-go 与菜单项，
+  ./Scripts/build.sh --install  再装到本机（Linux 桌面）：~/.local/opt/vivaterm 与菜单项，
                                 升级不碰 data/（设置就存在里面）
   ./Scripts/build.sh --expect 0.3.0
                                 断言 viva.toml 里的版本就是这一串（发版时对 tag 用）
@@ -85,7 +85,7 @@ fi
 
 goos=$(go env GOOS)
 goarch=$(go env GOARCH)
-exe="$build_dir/$goos-$goarch/wt-go"
+exe="$build_dir/$goos-$goarch/vivaterm"
 
 if [ "$clean" -eq 1 ]; then
     if [ -L "$build_dir" ]; then
@@ -162,7 +162,7 @@ if [ -d /proc ]; then
         fi
     done
     if [ -n "$pids" ]; then
-        printf '  [ERR] 正在运行的 wt-go（PID %s）占着输出文件：先关掉它的窗口再编译。\n' "$pids" >&2
+        printf '  [ERR] 正在运行的 vivaterm（PID %s）占着输出文件：先关掉它的窗口再编译。\n' "$pids" >&2
         exit 1
     fi
 fi
@@ -183,9 +183,9 @@ if [ "$install" -eq 1 ]; then
         exit 1
     fi
     src=$(dirname -- "$exe")
-    app_dir="$HOME/.local/opt/wt-go"
+    app_dir="$HOME/.local/opt/vivaterm"
     menu_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    manifest="$src/.wt-go-files"
+    manifest="$src/.vivaterm-files"
     if [ ! -f "$manifest" ]; then
         printf '  [ERR] 找不到 %s：安装清单由 vivabuild 写在产物旁边。\n' "$manifest" >&2
         exit 1
@@ -195,10 +195,10 @@ if [ "$install" -eq 1 ]; then
         case "$entry" in
             # data/ is the settings directory, handled below; the menu entry is
             # rewritten with absolute paths, also below.
-            '' | data | wt-go.desktop) continue ;;
+            '' | data | vivaterm.desktop) continue ;;
         esac
         [ -e "$src/$entry" ] || continue
-        # Rename over the old file instead of writing it: a running wt-go holds
+        # Rename over the old file instead of writing it: a running vivaterm holds
         # the binary open and Linux refuses in-place writes (ETXTBSY), while
         # replacing the name is always allowed.
         cp -f -- "$src/$entry" "$app_dir/$entry.new"
@@ -214,13 +214,13 @@ if [ "$install" -eq 1 ]; then
     fi
     # The desktop entry names the binary by name, which only resolves from
     # inside its directory; the installed copy names the paths it installed.
-    sed -e "s|^Exec=.*|Exec=\"$app_dir/wt-go\"|" \
+    sed -e "s|^Exec=.*|Exec=\"$app_dir/vivaterm\"|" \
         -e "s|^Icon=.*|Icon=$app_dir/icon.png|" \
-        -- "$src/wt-go.desktop" >"$app_dir/wt-go.desktop"
-    cp -f -- "$app_dir/wt-go.desktop" "$menu_dir/wt-go.desktop"
+        -- "$src/vivaterm.desktop" >"$app_dir/vivaterm.desktop"
+    cp -f -- "$app_dir/vivaterm.desktop" "$menu_dir/vivaterm.desktop"
     # Menus cache their entries; without this the new one can wait for a login.
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "$menu_dir" >/dev/null 2>&1 || true
     fi
-    printf '  [OK] 已装 v%s 到 %s（菜单项 %s）\n' "$target" "$app_dir" "$menu_dir/wt-go.desktop"
+    printf '  [OK] 已装 v%s 到 %s（菜单项 %s）\n' "$target" "$app_dir" "$menu_dir/vivaterm.desktop"
 fi

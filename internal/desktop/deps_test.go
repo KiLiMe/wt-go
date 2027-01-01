@@ -10,23 +10,23 @@ import (
 // rules are the internal packages each package may import, as
 // docs/代码导读.md draws the graph.
 var rules = map[string][]string{
-	"wtgo":                   {"wtgo/internal/desktop"},
-	"wtgo/internal/desktop":  {"wtgo/internal/action", "wtgo/internal/cli", "wtgo/internal/fault", "wtgo/internal/icons", "wtgo/internal/layout", "wtgo/internal/palette", "wtgo/internal/pane", "wtgo/internal/profile", "wtgo/internal/store", "wtgo/internal/sys", "wtgo/internal/terminal", "wtgo/internal/terminal/pty", "wtgo/internal/termview", "wtgo/locales"},
-	"wtgo/internal/termview": {"wtgo/internal/terminal", "wtgo/internal/terminal/vt"},
-	"wtgo/internal/terminal": {"wtgo/internal/palette", "wtgo/internal/terminal/native", "wtgo/internal/terminal/pty", "wtgo/internal/terminal/vt"},
-	"wtgo/internal/cli":      {"wtgo/internal/fault", "wtgo/internal/mcp", "wtgo/internal/profile", "wtgo/internal/store", "wtgo/internal/sys"},
-	"wtgo/internal/mcp":      {},
-	"wtgo/internal/fault":    {},
-	"wtgo/internal/icons":    {},
-	"wtgo/internal/palette":  {"wtgo/internal/store"},
-	"wtgo/internal/pane":     {"wtgo/internal/layout"},
-	"wtgo/internal/layout":   {},
-	"wtgo/internal/profile":  {"wtgo/internal/store"},
-	"wtgo/internal/store":    {"wtgo/internal/action"},
-	"wtgo/internal/action":   {"wtgo/internal/i18n", "wtgo/locales"},
-	"wtgo/internal/sys":      {"wtgo/internal/terminal/native"},
-	"wtgo/internal/i18n":     {"wtgo/locales"},
-	"wtgo/locales":           {},
+	"vivaterm":                   {"vivaterm/internal/desktop"},
+	"vivaterm/internal/desktop":  {"vivaterm/internal/action", "vivaterm/internal/cli", "vivaterm/internal/fault", "vivaterm/internal/icons", "vivaterm/internal/layout", "vivaterm/internal/palette", "vivaterm/internal/pane", "vivaterm/internal/profile", "vivaterm/internal/store", "vivaterm/internal/sys", "vivaterm/internal/terminal", "vivaterm/internal/terminal/pty", "vivaterm/internal/termview", "vivaterm/locales"},
+	"vivaterm/internal/termview": {"vivaterm/internal/terminal", "vivaterm/internal/terminal/vt"},
+	"vivaterm/internal/terminal": {"vivaterm/internal/palette", "vivaterm/internal/terminal/native", "vivaterm/internal/terminal/pty", "vivaterm/internal/terminal/vt"},
+	"vivaterm/internal/cli":      {"vivaterm/internal/fault", "vivaterm/internal/mcp", "vivaterm/internal/profile", "vivaterm/internal/store", "vivaterm/internal/sys"},
+	"vivaterm/internal/mcp":      {},
+	"vivaterm/internal/fault":    {},
+	"vivaterm/internal/icons":    {},
+	"vivaterm/internal/palette":  {"vivaterm/internal/store"},
+	"vivaterm/internal/pane":     {"vivaterm/internal/layout"},
+	"vivaterm/internal/layout":   {},
+	"vivaterm/internal/profile":  {"vivaterm/internal/store"},
+	"vivaterm/internal/store":    {"vivaterm/internal/action"},
+	"vivaterm/internal/action":   {"vivaterm/internal/i18n", "vivaterm/locales"},
+	"vivaterm/internal/sys":      {"vivaterm/internal/terminal/native"},
+	"vivaterm/internal/i18n":     {"vivaterm/locales"},
+	"vivaterm/locales":           {},
 }
 
 // TestDeps covers the dependency rules: a package imports the internal
@@ -34,7 +34,7 @@ var rules = map[string][]string{
 func TestDeps(t *testing.T) {
 	for pkg, allowed := range rules {
 		for _, imp := range imports(t, pkg, "") {
-			if strings.HasPrefix(imp, "wtgo/") && !slices.Contains(allowed, imp) {
+			if strings.HasPrefix(imp, "vivaterm/") && !slices.Contains(allowed, imp) {
 				t.Errorf("%s imports %s", pkg, imp)
 			}
 		}
@@ -46,7 +46,7 @@ func TestDeps(t *testing.T) {
 // pure package's tests load and write the files the app would, and the package
 // itself could then do so unnoticed.
 func TestPure(t *testing.T) {
-	for _, pkg := range []string{"wtgo/internal/action", "wtgo/internal/cli", "wtgo/internal/fault", "wtgo/internal/i18n", "wtgo/internal/icons", "wtgo/internal/layout", "wtgo/internal/mcp", "wtgo/internal/pane", "wtgo/internal/profile", "wtgo/internal/store", "wtgo/internal/palette", "wtgo/locales"} {
+	for _, pkg := range []string{"vivaterm/internal/action", "vivaterm/internal/cli", "vivaterm/internal/fault", "vivaterm/internal/i18n", "vivaterm/internal/icons", "vivaterm/internal/layout", "vivaterm/internal/mcp", "vivaterm/internal/pane", "vivaterm/internal/profile", "vivaterm/internal/store", "vivaterm/internal/palette", "vivaterm/locales"} {
 		for _, imp := range imports(t, pkg, "") {
 			switch imp {
 			case "io/fs", "os", "os/exec", "path/filepath", "golang.org/x/sys/windows/registry":

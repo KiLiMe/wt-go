@@ -3,9 +3,9 @@ package desktop
 import (
 	"strings"
 
-	"wtgo/internal/pane"
-	"wtgo/internal/terminal"
-	"wtgo/locales"
+	"vivaterm/internal/pane"
+	"vivaterm/internal/terminal"
+	"vivaterm/locales"
 )
 
 // presentClipboardPrompt shows the oldest pending clipboard read for the

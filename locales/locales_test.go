@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"wtgo/internal/action"
-	"wtgo/internal/i18n"
-	"wtgo/locales"
+	"vivaterm/internal/action"
+	"vivaterm/internal/i18n"
+	"vivaterm/locales"
 )
 
 // source is the language the code is written in, which every other language is
