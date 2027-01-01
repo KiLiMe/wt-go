@@ -272,6 +272,17 @@
   "fontAdd": "添加族名",
   "fontGeneric": "monospace（系统等宽）",
   "fontMissing": "本机缺少 {names}。终端的主字体为 {primary}。",
+  "fontInvalid": "已忽略不合法的族名：{names}（族名最多 96 字节，且不能含逗号或控制字符）。终端的主字体为 {primary}。",
+  "@fontInvalid": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
   "@fontMissing": {
     "placeholders": {
       "names": {
@@ -284,6 +295,14 @@
   },
   "fontNoneUsable": "列表中没有可用的字体族，终端使用系统等宽字体 monospace。",
   "fontNote": "终端使用第一个可用的等宽字体族。缺少字形时可使用列表后续字体。没有合适的候选时，使用系统等宽字体 monospace。",
+  "fontTooMany": "只使用前 8 个后备字体族，已省略 {names}。",
+  "@fontTooMany": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "fontSize": "字号",
   "fontSizeNote": "终端文字的大小，单位 DIP。",
   "fontWeight": "字重",

@@ -1952,6 +1952,18 @@ func (msgs Messages) FontMissing(names string, primary string) string {
 	return Catalog.Format(msgs.locale, "fontMissing", map[string]any{"names": names, "primary": primary})
 }
 
+// FontInvalid says "Invalid family names ignored: {names} (a family name must be at most 96 bytes and contain no comma or control character). The terminal uses {primary} as its primary font."
+// in the language the app shows.
+func FontInvalid(names string, primary string) string {
+	return In(Locale()).FontInvalid(names, primary)
+}
+
+// FontInvalid says "Invalid family names ignored: {names} (a family name must be at most 96 bytes and contain no comma or control character). The terminal uses {primary} as its primary font."
+// in the language of msgs.
+func (msgs Messages) FontInvalid(names string, primary string) string {
+	return Catalog.Format(msgs.locale, "fontInvalid", map[string]any{"names": names, "primary": primary})
+}
+
 // FontNoneUsable says "The terminal could not find a usable family in the list. It uses the system monospace font."
 // in the language the app shows.
 func FontNoneUsable() string { return In(Locale()).FontNoneUsable() }
@@ -1969,6 +1981,16 @@ func FontNote() string { return In(Locale()).FontNote() }
 // FontNote says "The terminal uses the first available monospace family. Later families can supply missing glyphs. If no candidate is suitable, the terminal uses the system monospace font."
 // in the language of msgs.
 func (msgs Messages) FontNote() string { return Catalog.Format(msgs.locale, "fontNote", nil) }
+
+// FontTooMany says "Only the first 8 fallback families are used; omitted: {names}."
+// in the language the app shows.
+func FontTooMany(names string) string { return In(Locale()).FontTooMany(names) }
+
+// FontTooMany says "Only the first 8 fallback families are used; omitted: {names}."
+// in the language of msgs.
+func (msgs Messages) FontTooMany(names string) string {
+	return Catalog.Format(msgs.locale, "fontTooMany", map[string]any{"names": names})
+}
 
 // FontSize says "Font size"
 // in the language the app shows.

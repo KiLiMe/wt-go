@@ -81,8 +81,17 @@ func TestSettingsPagesAndSearch(t *testing.T) {
 
 func TestSettingsAppearance(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	swapProcessFontSource(t, newFontSource(func() (fontCatalog, error) {
+		return fontCatalog{
+			installed: []string{"Hack", "Noto Mono"},
+			mono:      []string{"Hack", "Noto Mono"},
+		}, nil
+	}))
 	cfg := store.Default()
 	w, s := openTest(t, cfg)
+	if !pumpUntil(t, s, func() bool { return w.fontsLoaded }) {
+		t.Fatal("font catalog did not load asynchronously")
+	}
 	view := w.active()
 	if err := s.ClickLabel(locales.Settings()); err != nil {
 		t.Fatal(err)
@@ -149,10 +158,11 @@ func TestSettingsAppearance(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Frame()
-	pick := locales.FontGeneric()
-	if len(w.prefs.fonts) > 0 {
-		pick = w.prefs.fonts[0]
+	families := w.monoFamilies()
+	if len(families) == 0 {
+		t.Fatal("loaded catalog offered no monospace family")
 	}
+	pick := families[0]
 	if err := s.ClickLabel(pick); err != nil {
 		t.Fatalf("font pick %q: %v", pick, err)
 	}

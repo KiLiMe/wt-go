@@ -272,6 +272,17 @@
   "fontAdd": "Add a family",
   "fontGeneric": "monospace (the system's)",
   "fontMissing": "Unavailable families: {names}. The terminal uses {primary} as its primary font.",
+  "fontInvalid": "Invalid family names ignored: {names} (a family name must be at most 96 bytes and contain no comma or control character). The terminal uses {primary} as its primary font.",
+  "@fontInvalid": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
   "@fontMissing": {
     "placeholders": {
       "names": {
@@ -284,6 +295,14 @@
   },
   "fontNoneUsable": "The terminal could not find a usable family in the list. It uses the system monospace font.",
   "fontNote": "The terminal uses the first available monospace family. Later families can supply missing glyphs. If no candidate is suitable, the terminal uses the system monospace font.",
+  "fontTooMany": "Only the first 8 fallback families are used; omitted: {names}.",
+  "@fontTooMany": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "fontSize": "Font size",
   "fontSizeNote": "How tall the letters of a terminal are, in DIPs.",
   "fontWeight": "Weight",

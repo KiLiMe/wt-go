@@ -92,6 +92,16 @@ type Window struct {
 	relaunch       func() error
 	appearanceStop func()
 
+	// fontSource overrides the process-level font enumeration in tests; nil
+	// uses processFontSource.
+	fontSource    *fontSource
+	fontsCatalog  fontCatalog
+	fontsLoaded   bool
+	fontsWaiting  bool
+	fontWarned    string
+	fontWarnedSet bool
+	fontLog       func(string)
+
 	// clipboardReader overrides the asynchronous system clipboard read in
 	// tests; nil uses app.ClipboardTextAsync on a worker goroutine.
 	clipboardReader  func(func(string, error))
@@ -109,26 +119,27 @@ type Window struct {
 // embedding caller want; the application's window restores its saved state
 // through OpenAt.
 func Open(settings store.Settings, args []string) (*Window, error) {
-	return openWindow(settings, args, "", false)
+	return openWindow(settings, args, "", false, nil)
 }
 
 func OpenAt(settings store.Settings, args []string, dir string) (*Window, error) {
-	return openWindow(settings, args, dir, true)
+	return openWindow(settings, args, dir, true, nil)
 }
 
-func openWindow(settings store.Settings, args []string, dir string, restore bool) (*Window, error) {
+func openWindow(settings store.Settings, args []string, dir string, restore bool, fonts *fontSource) (*Window, error) {
 	colors := palette.Resolve(settings)
 	var state windowState
 	if restore {
 		state = loadWindowState()
 	}
 	w := &Window{
-		colors:   colors,
-		ui:       resolveChrome(settings, colors).withOpacity(opacityOf(settings.BackgroundOpacity)),
-		startDir: dir,
-		settings: settings,
-		explicit: len(args) > 0,
-		state:    state,
+		colors:     colors,
+		ui:         resolveChrome(settings, colors).withOpacity(opacityOf(settings.BackgroundOpacity)),
+		startDir:   dir,
+		settings:   settings,
+		explicit:   len(args) > 0,
+		state:      state,
+		fontSource: fonts,
 	}
 	language(settings.Language)
 	found := discoverFound()

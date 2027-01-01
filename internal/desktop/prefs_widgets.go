@@ -396,10 +396,7 @@ func (pg *pageCtx) drawPreview() {
 	pg.c.RoundedBorder(box, 10, 1, t.cardLine, bg)
 	padX := min(max(s.Padding.X, 8), float32(28))
 	padY := min(max(s.Padding.Y, 6), float32(18))
-	face := gfx.MonoSystem
-	if names := store.FontNames(s.Font.Family); len(names) > 0 {
-		face = gfx.MonoStack(gfx.MonoFamily(names[0]), names[1:]...)
-	}
+	face := w.faceForSettings(s)
 	size := min(max(s.Font.Size, float32(9)), float32(18))
 	lineH := min(max(s.Font.LineHeight, float32(.8)), float32(2.4))
 	weight := float32(s.Font.Weight)

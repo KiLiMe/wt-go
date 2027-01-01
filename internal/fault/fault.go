@@ -23,7 +23,7 @@ const (
 	BadSettings   Code = "E201" // not JSON, or not settings
 	BadField      Code = "E202" // a field is out of range
 	BadKeybinding Code = "E203" // a keybinding names a key that cannot be read
-	BadFont       Code = "E204" // the font family is not a monospace font
+	BadFont       Code = "E204" // a configured font family is not usable as a monospace font
 	SettingsWrite Code = "E205" // settings.json could not be written
 	SettingsGone  Code = "E206" // settings.json could not be deleted
 	Relaunch      Code = "E207" // the window could not start again
@@ -48,7 +48,7 @@ var about = map[Code]string{
 	BadSettings:   "settings.json is not JSON settings; the copy is kept and the defaults are used",
 	BadField:      "A field of settings.json is out of range; the defaults are used",
 	BadKeybinding: "A keybinding names a key vivaterm cannot read; that one binding is dropped, the rest work",
-	BadFont:       "The font family is not a monospace font, or is not installed; the terminal draws with monospace instead",
+	BadFont:       "The font family list is missing, proportional, invalid, or over the fallback limit; skipped entries fall back to monospace",
 	SettingsWrite: "settings.json could not be written, so the profiles the window found are not in the file",
 	SettingsGone:  "settings.json could not be deleted, so the reset left the file in place",
 	Relaunch:      "the window could not start again after the settings were deleted",

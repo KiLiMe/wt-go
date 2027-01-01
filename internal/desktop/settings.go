@@ -59,8 +59,6 @@ type preferences struct {
 	popup          *prefsPopup
 	editors        map[string]*textEditor
 	fieldByID      map[gfx.ID]string
-	fonts          []string
-	fontsLoaded    bool
 	schemeNames    []string
 	schemeSwatches map[string]schemeSwatch
 }
@@ -214,9 +212,13 @@ func (w *Window) syncView(view *termview.View, s store.Settings) {
 	view.ScrollMultiplier = s.ScrollMultiplier
 	view.LineHeight = s.Font.LineHeight
 	view.Weight = float32(s.Font.Weight)
-	view.Face = gfx.MonoSystem
-	if fonts := store.FontNames(s.Font.Family); len(fonts) > 0 {
-		view.Face = gfx.MonoStack(gfx.MonoFamily(fonts[0]), fonts[1:]...)
+	if cat, ok := w.currentFontCatalog(); ok {
+		choice := selectFontChoice(cat, s.Font.Family)
+		view.Face = fontFace(choice)
+		w.noteFontFault(s.Font.Family, choice)
+	} else {
+		view.Face = gfx.MonoSystem
+		w.requestFonts()
 	}
 	view.Selection = colors.Selection
 	view.Background = colors.Background

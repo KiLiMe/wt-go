@@ -53,6 +53,7 @@ func button(c *gfx.Canvas, t chrome, id gfx.ID, b gfx.Rect, label, glyph string)
 }
 
 func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
+	w.ensureFonts()
 	// Viva delays OnPointer's exit while a press is held, but leaving the
 	// window still ends a scrollbar drag; the hover target is already zero.
 	if c.Hovered().IsZero() {

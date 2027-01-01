@@ -3,7 +3,6 @@ package desktop
 import (
 	"strings"
 
-	"github.com/vivaui/viva/app"
 	"github.com/vivaui/viva/gfx"
 
 	"vivaterm/internal/icons"
@@ -15,10 +14,6 @@ func (pg *pageCtx) appearancePage() {
 	w := pg.w
 	p := pg.p
 	s := &w.settings
-	if !p.fontsLoaded {
-		p.fonts = app.MonospaceFamilies()
-		p.fontsLoaded = true
-	}
 	pg.drawPreview()
 
 	pg.section(locales.AppearanceFace(), func() {
@@ -52,19 +47,7 @@ func (pg *pageCtx) appearancePage() {
 			field := gfx.Rect{X: r.X, Y: r.Y, Width: r.Width - 40, Height: r.Height}
 			pg.text(field, "font.family", locales.Font(), store.DefaultFontFamily(), s.Font.Family, false)
 			if pg.t.icon(pg.c, prefsID("font.add"), add.X, add.Y, add.Width, locales.FontAdd(), icons.AddLine) {
-				opts := make([]popupOption, 0, len(p.fonts)+1)
-				selected := 0
-				current := ""
-				if names := store.FontNames(s.Font.Family); len(names) > 0 {
-					current = names[0]
-				}
-				for i, f := range p.fonts {
-					opts = append(opts, popupOption{value: f, label: f})
-					if strings.EqualFold(current, f) {
-						selected = i
-					}
-				}
-				opts = append(opts, popupOption{value: store.EmptyFontFamily, label: locales.FontGeneric()})
+				opts, selected := w.fontFamilyOptions("")
 				p.popup = &prefsPopup{kind: "fontFamily", options: opts, selected: selected, anchor: add}
 				pg.c.RequestFrame()
 			}
@@ -171,56 +154,81 @@ func (pg *pageCtx) appearancePage() {
 
 func (w *Window) fontNote() (string, bool) {
 	s := w.settings
-	list := store.FontNames(s.Font.Family)
-	if len(list) == 0 {
+	if strings.TrimSpace(s.Font.Family) == "" {
 		return "", false
 	}
-	defaults := store.FontNames(store.DefaultFontFamily())
-	primary := ""
-	var missing []string
-	for _, name := range list {
-		lower := strings.ToLower(name)
-		if lower == "monospace" || isGenericFont(lower) {
-			if primary == "" {
-				primary = name
-			}
-			continue
-		}
-		if w.prefs != nil && containsFold(w.prefs.fonts, name) {
-			if primary == "" {
-				primary = name
-			}
-			continue
-		}
-		if containsFold(defaults, name) {
-			continue
-		}
-		missing = append(missing, name)
+	cat, ok := w.currentFontCatalog()
+	if !ok {
+		return "", false
 	}
-	if primary == "" {
-		return locales.FontNoneUsable(), true
+	choice := selectFontChoice(cat, s.Font.Family)
+	primary := choice.Primary
+	var parts []string
+	switch {
+	case choice.Proportional != "":
+		parts = append(parts, locales.FontWideFirst(choice.Proportional, primary))
+	case choice.SystemFallback:
+		parts = append(parts, locales.FontNoneUsable())
 	}
-	if len(missing) > 0 {
-		return locales.FontMissing(strings.Join(missing, ", "), primary), false
+	if len(choice.Missing) > 0 {
+		parts = append(parts, locales.FontMissing(strings.Join(choice.Missing, ", "), primary))
 	}
-	return "", false
+	if len(choice.Invalid) > 0 {
+		parts = append(parts, locales.FontInvalid(strings.Join(choice.Invalid, ", "), primary))
+	}
+	if len(choice.Truncated) > 0 {
+		parts = append(parts, locales.FontTooMany(strings.Join(choice.Truncated, ", ")))
+	}
+	if len(parts) == 0 {
+		return "", false
+	}
+	danger := choice.Proportional != "" || choice.SystemFallback
+	return strings.Join(parts, " "), danger
 }
 
-func containsFold(list []string, want string) bool {
-	for _, v := range list {
-		if strings.EqualFold(v, want) {
-			return true
+// fontFamilyOptions builds the font picker's menu from the current catalog and
+// selects current (or the settings' first name when current is empty).
+func (w *Window) fontFamilyOptions(current string) ([]popupOption, int) {
+	if current == "" {
+		if names := store.FontNames(w.settings.Font.Family); len(names) > 0 {
+			current = names[0]
 		}
 	}
-	return false
+	families := w.monoFamilies()
+	opts := make([]popupOption, 0, len(families)+1)
+	selected := 0
+	found := false
+	for i, f := range families {
+		opts = append(opts, popupOption{value: f, label: f})
+		if strings.EqualFold(current, f) {
+			selected, found = i, true
+		}
+	}
+	opts = append(opts, popupOption{value: store.EmptyFontFamily, label: locales.FontGeneric()})
+	if !found && strings.EqualFold(current, store.EmptyFontFamily) {
+		selected = len(opts) - 1
+	}
+	return opts, selected
 }
 
-func isGenericFont(name string) bool {
-	switch name {
-	case "monospace", "ui-monospace", "serif", "ui-serif", "sans-serif", "system-ui", "ui-sans-serif", "-apple-system", "blinkmacsystemfont":
-		return true
+// refreshFontPopup rebuilds an open font menu when the catalog arrives, keeping
+// the selected value and scroll position (the scroll is clamped so the choice
+// stays visible).
+func (w *Window) refreshFontPopup() {
+	p := w.prefs
+	if p == nil || p.popup == nil || p.popup.kind != "fontFamily" {
+		return
 	}
-	return false
+	current := ""
+	if p.popup.selected >= 0 && p.popup.selected < len(p.popup.options) {
+		current = p.popup.options[p.popup.selected].value
+	}
+	oldScroll := p.popup.scroll
+	opts, selected := w.fontFamilyOptions(current)
+	p.popup.options = opts
+	p.popup.selected = selected
+	p.popup.scroll = oldScroll
+	w.scrollPopup()
 }
 
 func (w *Window) hasCustomScheme(name string) bool {
