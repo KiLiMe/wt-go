@@ -322,6 +322,9 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 			}
 		}
 	}
+	if res, ok := w.terminalKey(e); ok {
+		return res
+	}
 	if v := w.active(); v != nil {
 		return v.Key(e)
 	}
@@ -555,6 +558,9 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 				return gfx.EventResult{Handled: true, Repaint: true}
 			}
 		}
+	}
+	if res, ok := w.terminalKey(e); ok {
+		return res
 	}
 	return gfx.EventResult{}
 }
