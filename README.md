@@ -7,7 +7,7 @@
 ## 快速开始
 
 ```pwsh
-git clone https://github.com/KiLiMe/wt-go.git; cd wt-go   # 1 取源码
+git clone https://github.com/KiLiMe/vivaterm.git; cd vivaterm   # 1 取源码
 pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：./Scripts/build.sh）
 ./build/windows-amd64/vivaterm.exe                        # 3 运行
 ```

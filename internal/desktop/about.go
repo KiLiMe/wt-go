@@ -14,7 +14,7 @@ import (
 	"vivaterm/locales"
 )
 
-const projectPage = "https://github.com/KiLiMe/wt-go"
+const projectPage = "https://github.com/KiLiMe/vivaterm"
 
 type aboutState struct {
 	version, revision, framework, goVer, platform string
