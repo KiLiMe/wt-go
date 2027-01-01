@@ -22,6 +22,7 @@ func (w *Window) openTabMenu(i int, x, y float32) {
 	}
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	m := &tabMenuState{tab: i, popupMenu: popupMenu{x: x, y: y, width: 196}}
 	m.selected = firstTabMenuItem(w.tabMenuItems(m))
 	w.tabMenu = m

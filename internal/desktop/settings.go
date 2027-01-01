@@ -89,6 +89,7 @@ type popupOption struct {
 func (w *Window) preferences() {
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	if w.settingsTab != nil {
 		for i, tab := range w.tabs.Tabs {
 			if tab == w.settingsTab {

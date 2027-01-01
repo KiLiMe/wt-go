@@ -140,6 +140,7 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 func (w *Window) insertTab(tab *pane.Tab) {
 	w.cancelTabDrag()
 	w.cancelTerminalPointerInteractions()
+	w.clearHeldKeys()
 	if w.settings.NewTabPosition == "first" {
 		w.tabs.Tabs = append([]*pane.Tab{tab}, w.tabs.Tabs...)
 		w.tabs.Active = 0
@@ -165,6 +166,7 @@ func (w *Window) activateTab(i int) {
 		return
 	}
 	w.cancelTerminalPointerInteractions()
+	w.clearHeldKeys()
 	w.tabs.Active = i
 	w.focus = 0
 	w.revealTab()
@@ -374,7 +376,9 @@ func (w *Window) split(dir layout.Dir) error {
 		if v := w.views.Take(id); v != nil {
 			v.Session.Close()
 		}
+		return nil
 	}
+	w.clearHeldKeys()
 	return nil
 }
 
@@ -385,7 +389,11 @@ func (w *Window) closeTab(i int) {
 	w.cancelTabDrag()
 	w.dismiss()
 	tab := w.tabs.Tabs[i]
+	wasActive := i == w.tabs.Active
 	w.tabs.Remove(i)
+	if wasActive {
+		w.clearHeldKeys()
+	}
 	if tab == w.settingsTab {
 		w.closeSettingsState()
 	}
@@ -420,6 +428,43 @@ func (w *Window) active() *termview.View {
 		return w.views.Get(t.Focus.ID)
 	}
 	return nil
+}
+
+// clearHeldKeys forgets terminal presses whose releases must not be paired
+// across a keyboard context change. Every terminal view owns its tracking;
+// only the focused terminal can legitimately hold a key, and Viva may deliver
+// an old target's release after another view became active.
+func (w *Window) clearHeldKeys() {
+	for _, tab := range w.tabs.Tabs {
+		for _, v := range w.views.All(tab) {
+			if v != nil {
+				v.ForgetKeys()
+			}
+		}
+	}
+}
+
+// focusPane moves a terminal tab's focus and drops held-key tracking when the
+// focused pane actually changes.
+func (w *Window) focusPane(tab *pane.Tab, node *pane.Node) {
+	if tab == nil || node == nil || tab.Focus == node {
+		return
+	}
+	tab.Focus = node
+	w.clearHeldKeys()
+}
+
+// movePaneFocus applies a directional pane-focus action and clears tracking
+// only when focus moves to another pane.
+func (w *Window) movePaneFocus(tab *pane.Tab, dir pane.Direction) {
+	if tab == nil || w.isSettingsTab(tab) {
+		return
+	}
+	before := tab.Focus
+	tab.Move(dir, w.room)
+	if tab.Focus != before {
+		w.clearHeldKeys()
+	}
 }
 
 // text resolves the focused text provider and wraps its event handler so any

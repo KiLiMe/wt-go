@@ -36,6 +36,7 @@ func paletteID(name string) gfx.ID { return scopedID(paletteScope, name) }
 func (w *Window) openPalette() {
 	w.closeExclusive()
 	w.dismiss()
+	w.clearHeldKeys()
 	w.pal = &paletteState{editor: text.NewEditor("")}
 	w.inv.Invalidate()
 }

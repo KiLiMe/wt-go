@@ -26,6 +26,7 @@ func (w *Window) openTerminalMenu(v *termview.View, x, y float32) {
 	}
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	text, _ := app.ClipboardText()
 	m := &terminalMenuState{
 		popupMenu: popupMenu{x: x, y: y, width: 196},

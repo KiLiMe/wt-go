@@ -154,6 +154,7 @@ func (w *Window) openFind() {
 	}
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	w.prompt = &prompt{kind: action.Find, session: v.Session}
 }
 

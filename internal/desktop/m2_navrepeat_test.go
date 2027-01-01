@@ -326,11 +326,16 @@ func TestTerminalRepeatsStillWorkWithoutModal(t *testing.T) {
 	w, s := openTest(t, cfg, "/bin/sh", "-c", "while IFS= read -r line; do printf 'got=%s\r\n' \"$line\"; done")
 	view := w.active()
 	s.Frame()
-	// A repeat Enter with no modal reaches the shell.
+	// A repeat Enter with no modal reaches the shell after the initial press.
+	w.key(gfx.KeyEvent{Key: gfx.KeyEnter})
+	if !pumpUntil(t, s, func() bool { return strings.Count(view.Session.Contents(), "got=") >= 1 }) {
+		t.Fatalf("initial Enter did not reach shell: %q", view.Session.Contents())
+	}
 	w.key(gfx.KeyEvent{Key: gfx.KeyEnter, Repeat: true})
-	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "got=") }) {
+	if !pumpUntil(t, s, func() bool { return strings.Count(view.Session.Contents(), "got=") >= 2 }) {
 		t.Fatalf("repeat Enter did not reach shell: %q", view.Session.Contents())
 	}
+	w.key(gfx.KeyEvent{Key: gfx.KeyEnter, Release: true})
 	if err := s.Type("aa"); err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +355,7 @@ func TestTerminalArrowRepeatReachesProgram(t *testing.T) {
 	body := "#!/bin/sh\n" +
 		"stty raw -echo 2>/dev/null || true\n" +
 		"printf 'READY\\r\\n'\n" +
-		"dd bs=3 count=1 of=" + shellQuotePath(leak) + " 2>/dev/null\n" +
+		"dd bs=3 count=2 of=" + shellQuotePath(leak) + " 2>/dev/null\n" +
 		"sleep 1\n"
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
@@ -363,10 +368,11 @@ func TestTerminalArrowRepeatReachesProgram(t *testing.T) {
 		t.Fatalf("arrow script did not start: %q", view.Session.Contents())
 	}
 	time.Sleep(25 * time.Millisecond)
+	w.key(gfx.KeyEvent{Key: gfx.KeyDown})
 	w.key(gfx.KeyEvent{Key: gfx.KeyDown, Repeat: true})
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		if data, err := os.ReadFile(leak); err == nil && string(data) == "\x1b[B" {
+		if data, err := os.ReadFile(leak); err == nil && string(data) == "\x1b[B\x1b[B" {
 			break
 		}
 		if time.Now().After(deadline) {

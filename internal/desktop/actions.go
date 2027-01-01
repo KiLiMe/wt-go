@@ -378,21 +378,13 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 			w.setError(w.split(tab.Auto(w.room)))
 		}
 	case action.PaneFocusLeft:
-		if tab != nil && !w.isSettingsTab(tab) {
-			tab.Move(pane.Left, w.room)
-		}
+		w.movePaneFocus(tab, pane.Left)
 	case action.PaneFocusRight:
-		if tab != nil && !w.isSettingsTab(tab) {
-			tab.Move(pane.Right, w.room)
-		}
+		w.movePaneFocus(tab, pane.Right)
 	case action.PaneFocusUp:
-		if tab != nil && !w.isSettingsTab(tab) {
-			tab.Move(pane.Up, w.room)
-		}
+		w.movePaneFocus(tab, pane.Up)
 	case action.PaneFocusDown:
-		if tab != nil && !w.isSettingsTab(tab) {
-			tab.Move(pane.Down, w.room)
-		}
+		w.movePaneFocus(tab, pane.Down)
 	case action.PaneClose:
 		if tab != nil && w.isSettingsTab(tab) {
 			w.requestTab(w.tabs.Active)
@@ -400,6 +392,7 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 			w.requestTab(w.tabs.Active)
 		} else if tab != nil {
 			id, _ := tab.Close()
+			w.clearHeldKeys()
 			if v := w.views.Take(id); v != nil {
 				v.Session.Close()
 			}
@@ -409,6 +402,7 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 			for _, n := range tab.Panes() {
 				if n != tab.Focus {
 					id, _ := tab.CloseAt(n)
+					w.clearHeldKeys()
 					if v := w.views.Take(id); v != nil {
 						v.Session.Close()
 					}

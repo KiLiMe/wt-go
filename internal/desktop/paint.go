@@ -264,7 +264,7 @@ func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {
 		c.HitWithOptions(id, r, "Terminal", gfx.HitOptions{Role: gfx.RoleTerminal, Cursor: v.Cursor()})
 		if e, ok := c.PointerOn(id); ok {
 			if e.Kind == gfx.PointerDown {
-				t.Focus = n
+				w.focusPane(t, n)
 			}
 			if w.terminalPointer(v, e) {
 				c.Consume()
@@ -272,7 +272,7 @@ func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {
 			c.RequestFrame()
 		}
 		if c.Clicked(id) || c.Pressed() == id {
-			t.Focus = n
+			w.focusPane(t, n)
 		}
 		v.Paint(c, r, n == t.Focus && !w.menu && !w.hasOverlay())
 	}

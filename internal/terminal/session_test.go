@@ -130,6 +130,63 @@ func TestClampPointNearestGridEdge(t *testing.T) {
 	}
 }
 
+// A key that encodes nothing and a release sequence must not clear the user's
+// selection or scroll the viewport back to the bottom.
+func TestSessionKeyEmptyAndReleaseKeepSelectionAndScroll(t *testing.T) {
+	script := "printf '\\033[>2u'; i=0; while [ $i -lt 10 ]; do printf 'line %s\\r\\n' \"$i\"; i=$((i+1)); done; cat"
+	s, err := Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}, Cols: 80, Rows: 5}, func() {})
+	if err != nil {
+		t.Skipf("shell unavailable: %v", err)
+	}
+	defer s.Close()
+	waitContent(t, s, "line 9")
+	if got := s.SelectAll(); !strings.Contains(got, "line 0") || !strings.Contains(got, "line 9") {
+		t.Fatalf("SelectAll = %q", got)
+	}
+	s.Scroll(-100)
+	if sb := s.Scrollbar(); sb.Total <= sb.Len || sb.Offset != 0 {
+		t.Fatalf("scroll setup = %+v, want scrollback at top", sb)
+	}
+	if err := s.Key(vt.KeyEvent{Action: vt.KeyPress, Key: vt.KeyUnidentified}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Selection() == "" || s.Scrollbar().Offset != 0 {
+		t.Fatalf("empty key cleared selection or scrolled: selection %q scrollbar %+v", s.Selection(), s.Scrollbar())
+	}
+	if err := s.Key(vt.KeyEvent{Action: vt.KeyRelease, Key: vt.KeyA, Unshifted: 'a'}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Selection() == "" || s.Scrollbar().Offset != 0 {
+		t.Fatalf("release cleared selection or scrolled: selection %q scrollbar %+v", s.Selection(), s.Scrollbar())
+	}
+}
+
+// A new session turns grapheme clusters on as its mode default, and RIS and
+// Reset come back to that default rather than turning it off.
+func TestSessionGraphemeDefault(t *testing.T) {
+	s, err := Start(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", "cat"}}, func() {})
+	if err != nil {
+		t.Skipf("shell unavailable: %v", err)
+	}
+	defer s.Close()
+	if !s.screen.Mode(vt.ModeGraphemes) {
+		t.Fatal("grapheme mode is not on in a new session")
+	}
+	s.screen.Write([]byte("\x1b[?2027l"))
+	if s.screen.Mode(vt.ModeGraphemes) {
+		t.Fatal("DEC mode 2027 reset did not turn grapheme mode off")
+	}
+	s.screen.Write([]byte("\x1bc"))
+	if !s.screen.Mode(vt.ModeGraphemes) {
+		t.Fatal("RIS did not restore the default grapheme mode")
+	}
+	s.screen.Write([]byte("\x1b[?2027l"))
+	s.screen.Reset()
+	if !s.screen.Mode(vt.ModeGraphemes) {
+		t.Fatal("Reset did not restore the default grapheme mode")
+	}
+}
+
 // TestPointerPaddingDoesNotStartSelection covers P2-5: a press in the pane's
 // padding is outside the grid and must not start a selection at cell (0,0).
 func TestPointerPaddingDoesNotStartSelection(t *testing.T) {

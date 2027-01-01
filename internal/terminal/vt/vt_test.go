@@ -3,6 +3,7 @@ package vt
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"os"
 	"strings"
@@ -96,6 +97,27 @@ func TestTerminal(t *testing.T) {
 	}
 }
 
+// SetTerminfoName is what XTGETTCAP TN answers, so the terminal reports the
+// same terminfo entry the program's TERM names.
+func TestTerminfoName(t *testing.T) {
+	loadLib(t)
+	var reply []string
+	term, err := NewTerminal(80, 24, Effects{WritePTY: func(p []byte) { reply = append(reply, string(p)) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Free()
+	for _, name := range []string{"xterm-256color", "vt100"} {
+		term.SetTerminfoName(name)
+		reply = nil
+		term.Write([]byte("\x1bP+q544e\x1b\\"))
+		want := "\x1bP1+r544E=" + strings.ToUpper(hex.EncodeToString([]byte(name))) + "\x1b\\"
+		if got := strings.Join(reply, ""); got != want {
+			t.Errorf("XTGETTCAP TN for %q = %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestWideAndGraphemes(t *testing.T) {
 	loadLib(t)
 	term, _ := NewTerminal(10, 2, Effects{})
@@ -115,6 +137,96 @@ func TestWideAndGraphemes(t *testing.T) {
 	}
 	if got := string(r.CellGraphemes(2, nil)); got != "👍🏽" {
 		t.Errorf("graphemes = %q", got)
+	}
+}
+
+// Grapheme clusters are the default of a new terminal, as in Ghostty and the
+// legacy terminal: combining marks, emoji modifiers, ZWJ families and flags
+// occupy their width as one cluster. DEC mode 2027 turns the mode off and on
+// again, and RIS and Reset restore the default.
+func TestGraphemesDefaultAndMode(t *testing.T) {
+	loadLib(t)
+	term, _ := NewTerminal(20, 4, Effects{})
+	defer term.Free()
+	term.SetModeDefault(ModeGraphemes, true)
+	if !term.Mode(ModeGraphemes) {
+		t.Fatal("grapheme mode is not on after SetModeDefault")
+	}
+	clusters := func() []string {
+		t.Helper()
+		r, err := NewRenderState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Free()
+		if err := r.Update(term); err != nil {
+			t.Fatal(err)
+		}
+		r.Rows()
+		if !r.NextRow() {
+			t.Fatal("no first row")
+		}
+		var out []string
+		for x, cell := range r.RowCells() {
+			if cell.Codepoint == 0 || cell.Wide == SpacerTail {
+				continue
+			}
+			out = append(out, string(r.CellGraphemes(x, nil)))
+		}
+		return out
+	}
+	const sample = "e\u0301👍🏽👨‍👩‍👧‍👦🇺🇸X"
+	wantOn := []string{"e\u0301", "👍🏽", "👨‍👩‍👧‍👦", "🇺🇸", "X"}
+	same := func(got, want []string) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				return false
+			}
+		}
+		return true
+	}
+	term.Write([]byte(sample))
+	if got := clusters(); !same(got, wantOn) {
+		t.Fatalf("default clusters = %q, want %q", got, wantOn)
+	}
+	if got := term.Text(); got != sample {
+		t.Fatalf("text = %q, want %q", got, sample)
+	}
+
+	term.Write([]byte("\x1b[?2027l"))
+	if term.Mode(ModeGraphemes) {
+		t.Fatal("DEC mode 2027 reset did not turn grapheme mode off")
+	}
+	term.Write([]byte("\x1b[2J\x1b[H" + sample))
+	wantOff := []string{"e\u0301", "👍", "🏽", "👨‍", "👩‍", "👧‍", "👦", "🇺", "🇸", "X"}
+	if got := clusters(); !same(got, wantOff) {
+		t.Fatalf("DEC mode 2027 off clusters = %q, want %q", got, wantOff)
+	}
+
+	term.Write([]byte("\x1b[?2027h\x1b[2J\x1b[H" + sample))
+	if !term.Mode(ModeGraphemes) {
+		t.Fatal("DEC mode 2027 set did not turn grapheme mode on")
+	}
+	if got := clusters(); !same(got, wantOn) {
+		t.Fatalf("re-enabled clusters = %q, want %q", got, wantOn)
+	}
+
+	// A reset restores the default configured at creation, not off.
+	term.Write([]byte("\x1b[?2027l"))
+	term.Write([]byte("\x1bc" + sample))
+	if !term.Mode(ModeGraphemes) {
+		t.Fatal("RIS lost the default grapheme mode")
+	}
+	if got := clusters(); !same(got, wantOn) {
+		t.Fatalf("clusters after RIS = %q, want %q", got, wantOn)
+	}
+	term.Write([]byte("\x1b[?2027l"))
+	term.Reset()
+	if !term.Mode(ModeGraphemes) {
+		t.Fatal("Reset lost the default grapheme mode")
 	}
 }
 

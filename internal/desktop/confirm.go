@@ -20,6 +20,7 @@ type question struct {
 func (w *Window) ask(q question) {
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	w.questionSerial++
 	w.question = &q
 	w.inv.Invalidate()
@@ -30,6 +31,7 @@ func (w *Window) ask(q question) {
 func (w *Window) askClipboard(q question, no string, reject func(), s *terminal.Session) {
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	w.questionSerial++
 	w.question = &q
 	w.questionNo = no

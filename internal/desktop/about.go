@@ -27,6 +27,7 @@ type aboutState struct {
 func (w *Window) openAbout() {
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	self := cli.About()
 	consoleKind, consolePath := consoleSource()
 	w.about = &aboutState{

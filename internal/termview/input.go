@@ -13,7 +13,7 @@ func (v *View) Text(app.TextInputContext) *app.TextInput {
 	if v.Session.Ended() {
 		return nil
 	}
-	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.FontSize, AltSendsEscape: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
+	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.FontSize, AltSendsEscape: true, KeyReleases: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
 		if e.Kind == app.TextInsert || e.Kind == app.TextPaste {
 			v.blinkFocused = false // typing shows the cursor again
 			return app.TextState{}, v.Session.Text(e.Text, e.Kind == app.TextPaste)
@@ -23,21 +23,170 @@ func (v *View) Text(app.TextInputContext) *app.TextInput {
 }
 
 var keys = map[gfx.Key]vt.Key{
-	gfx.KeyTab:       vt.KeyTab,
-	gfx.KeyEnter:     vt.KeyEnter,
-	gfx.KeySpace:     vt.KeySpace,
-	gfx.KeyEscape:    vt.KeyEscape,
-	gfx.KeyLeft:      vt.KeyArrowLeft,
-	gfx.KeyRight:     vt.KeyArrowRight,
-	gfx.KeyUp:        vt.KeyArrowUp,
-	gfx.KeyDown:      vt.KeyArrowDown,
-	gfx.KeyHome:      vt.KeyHome,
-	gfx.KeyEnd:       vt.KeyEnd,
-	gfx.KeyBackspace: vt.KeyBackspace,
-	gfx.KeyDelete:    vt.KeyDelete,
-	gfx.KeyInsert:    vt.KeyInsert,
-	gfx.KeyPageUp:    vt.KeyPageUp,
-	gfx.KeyPageDown:  vt.KeyPageDown,
+	gfx.KeyTab:          vt.KeyTab,
+	gfx.KeyEnter:        vt.KeyEnter,
+	gfx.KeySpace:        vt.KeySpace,
+	gfx.KeyEscape:       vt.KeyEscape,
+	gfx.KeyLeft:         vt.KeyArrowLeft,
+	gfx.KeyRight:        vt.KeyArrowRight,
+	gfx.KeyUp:           vt.KeyArrowUp,
+	gfx.KeyDown:         vt.KeyArrowDown,
+	gfx.KeyHome:         vt.KeyHome,
+	gfx.KeyEnd:          vt.KeyEnd,
+	gfx.KeyBackspace:    vt.KeyBackspace,
+	gfx.KeyDelete:       vt.KeyDelete,
+	gfx.KeyInsert:       vt.KeyInsert,
+	gfx.KeyPageUp:       vt.KeyPageUp,
+	gfx.KeyPageDown:     vt.KeyPageDown,
+	gfx.KeyCapsLock:     vt.KeyCapsLock,
+	gfx.KeyShiftLeft:    vt.KeyShiftLeft,
+	gfx.KeyShiftRight:   vt.KeyShiftRight,
+	gfx.KeyControlLeft:  vt.KeyControlLeft,
+	gfx.KeyControlRight: vt.KeyControlRight,
+	gfx.KeyAltLeft:      vt.KeyAltLeft,
+	gfx.KeyAltRight:     vt.KeyAltRight,
+	gfx.KeyMetaLeft:     vt.KeyMetaLeft,
+	gfx.KeyMetaRight:    vt.KeyMetaRight,
+}
+
+// keyPress identifies a key down so its release can be matched with it. Viva
+// returns the press's Key and Text on its release even after modifiers change.
+type keyPress struct {
+	key  gfx.Key
+	text string
+}
+
+func keyPressOf(e gfx.KeyEvent) keyPress { return keyPress{key: e.Key, text: e.Text} }
+
+// rawKeyEvent translates Viva's raw keyboard event into the event Ghostty's
+// key encoder takes. A release carries only the key's identity: typing must
+// not be replayed on key up. Consumed records modifiers that made the typed
+// character, as Shift does for "A" from "a".
+func rawKeyEvent(e gfx.KeyEvent) vt.KeyEvent {
+	k := vt.KeyEvent{Key: keys[e.Key], Action: vt.KeyPress}
+	if e.Release {
+		k.Action = vt.KeyRelease
+	} else if e.Repeat {
+		k.Action = vt.KeyRepeat
+	}
+	if e.Key >= gfx.KeyF1 && e.Key <= gfx.KeyF12 {
+		k.Key = vt.KeyF1 + vt.Key(e.Key-gfx.KeyF1)
+	}
+	base := rune(0)
+	if e.Text != "" {
+		base, _ = utf8.DecodeRuneInString(e.Text)
+	}
+	if base == 0 && e.Key == gfx.KeySpace {
+		base = ' '
+	}
+	if base != 0 {
+		k.Unshifted = base
+		if e.Key == gfx.KeyUnknown && utf8.RuneCountInString(e.Text) == 1 {
+			if key := keyForRune(base); key != vt.KeyUnidentified {
+				k.Key = key
+			}
+		}
+	}
+	k.Mods = modifiers(e.Modifiers)
+	if e.Release {
+		return k
+	}
+	typed := e.Typed
+	if e.AltGr && typed != "" {
+		// AltGr is a layout level, not a Ctrl+Alt chord; its resolved text
+		// must reach the encoder as typing.
+		k.Mods &^= vt.ModCtrl | vt.ModAlt
+	}
+	if typed != "" {
+		k.Text = typed
+	} else {
+		k.Text = e.Text
+		if e.Key == gfx.KeySpace && k.Mods&(vt.ModCtrl|vt.ModSuper) == 0 {
+			k.Text = " "
+		}
+	}
+	if k.Mods&vt.ModCtrl != 0 {
+		k.Text = ""
+	}
+	if k.Text != "" && base != 0 {
+		if first, _ := utf8.DecodeRuneInString(k.Text); first != base {
+			k.Consumed = k.Mods & (vt.ModShift | vt.ModAlt)
+		}
+	}
+	return k
+}
+
+func keyForRune(r rune) vt.Key {
+	switch {
+	case r == ' ':
+		return vt.KeySpace
+	case r == '`':
+		return vt.KeyBackquote
+	case r == '-':
+		return vt.KeyMinus
+	case r == '=':
+		return vt.KeyEqual
+	case r == '[':
+		return vt.KeyBracketLeft
+	case r == ']':
+		return vt.KeyBracketRight
+	case r == '\\':
+		return vt.KeyBackslash
+	case r == ';':
+		return vt.KeySemicolon
+	case r == '\'':
+		return vt.KeyQuote
+	case r == ',':
+		return vt.KeyComma
+	case r == '.':
+		return vt.KeyPeriod
+	case r == '/':
+		return vt.KeySlash
+	case r >= 'a' && r <= 'z':
+		return vt.KeyA + vt.Key(r-'a')
+	case r >= 'A' && r <= 'Z':
+		return vt.KeyA + vt.Key(r-'A')
+	case r >= '0' && r <= '9':
+		return vt.KeyDigit0 + vt.Key(r-'0')
+	}
+	return vt.KeyUnidentified
+}
+
+// windowsAltGr reports Windows' Ctrl+Alt presentation of AltGr from the
+// console key record. Viva delivers the rendered character as a separate
+// text event on Windows, so the raw key must not also be encoded as a chord.
+func windowsAltGr(e gfx.KeyEvent) bool {
+	const rightAlt, rightControl, leftControl = 0x0001, 0x0004, 0x0008
+	state := e.Win32.ControlState
+	return state&rightAlt != 0 && state&leftControl != 0 && state&rightControl == 0
+}
+
+// ForgetKeys drops presses tracked for release pairing when the terminal
+// loses the keyboard context. Viva releases held keys for the old target
+// itself; any release arriving after the context change must not become an
+// orphan sequence.
+func (v *View) ForgetKeys() { v.keysDown = nil }
+
+func (v *View) markKeyDown(id keyPress) {
+	if v.keysDown == nil {
+		v.keysDown = make(map[keyPress]int)
+	}
+	v.keysDown[id]++
+}
+
+func (v *View) keyIsDown(id keyPress) bool { return v.keysDown[id] > 0 }
+
+func (v *View) markKeyUp(id keyPress) bool {
+	n := v.keysDown[id]
+	if n <= 0 {
+		return false
+	}
+	if n == 1 {
+		delete(v.keysDown, id)
+	} else {
+		v.keysDown[id] = n - 1
+	}
+	return true
 }
 
 func (v *View) Key(e gfx.KeyEvent) gfx.EventResult {
@@ -47,35 +196,27 @@ func (v *View) Key(e gfx.KeyEvent) gfx.EventResult {
 	if !e.Release {
 		v.blinkFocused = false // a key shows the cursor on the next frame
 	}
-	k := vt.KeyEvent{Key: keys[e.Key], Action: vt.KeyPress, Text: e.Text}
+	if windowsAltGr(e) {
+		return gfx.EventResult{Handled: true}
+	}
+	k := rawKeyEvent(e)
+	id := keyPressOf(e)
 	if e.Release {
-		k.Action = vt.KeyRelease
-	} else if e.Repeat {
-		k.Action = vt.KeyRepeat
-	}
-	if e.Key >= gfx.KeyF1 && e.Key <= gfx.KeyF12 {
-		k.Key = vt.KeyF1 + vt.Key(e.Key-gfx.KeyF1)
-	}
-	if e.Text != "" {
-		r, _ := utf8.DecodeRuneInString(e.Text)
-		k.Unshifted = r
-		if e.Modifiers&gfx.ModifierControl != 0 {
-			k.Text = ""
+		if !v.markKeyUp(id) {
+			return gfx.EventResult{Handled: true}
 		}
-		switch {
-		case r == '[':
-			k.Key = vt.KeyBracketLeft
-		case r == ']':
-			k.Key = vt.KeyBracketRight
-		case r >= 'a' && r <= 'z':
-			k.Key = vt.KeyA + vt.Key(r-'a')
-		case r >= '0' && r <= '9':
-			k.Key = vt.KeyDigit0 + vt.Key(r-'0')
-		}
+		v.err = v.Session.Key(k)
+		return gfx.EventResult{Handled: true}
 	}
-	k.Mods = modifiers(e.Modifiers)
 	if k.Mods == vt.ModCtrl|vt.ModShift && k.Key == vt.KeyC {
 		return gfx.EventResult{Handled: true, ClipboardText: v.Session.Selection()}
+	}
+	if e.Repeat {
+		if !v.keyIsDown(id) {
+			return gfx.EventResult{Handled: true}
+		}
+	} else {
+		v.markKeyDown(id)
 	}
 	v.err = v.Session.Key(k)
 	return gfx.EventResult{Handled: true, Repaint: true}

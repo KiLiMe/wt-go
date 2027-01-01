@@ -60,6 +60,7 @@ type View struct {
 	pointerMods        gfx.Modifiers
 	pressed, moved     bool
 	pressX, pressY     float32
+	keysDown           map[keyPress]int
 	hoverKind          string
 	hoverText          string
 	hoverRow           int

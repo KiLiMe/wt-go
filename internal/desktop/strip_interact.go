@@ -62,6 +62,7 @@ func (w *Window) windowActivated() { w.windowInactive = false }
 func (w *Window) windowDeactivated() gfx.EventResult {
 	w.windowInactive = true
 	w.cancelTerminalPointerInteractions()
+	w.clearHeldKeys()
 	res := w.cancelTabDragForWindow()
 	res.Repaint = true
 	return res
@@ -69,6 +70,7 @@ func (w *Window) windowDeactivated() gfx.EventResult {
 
 func (w *Window) windowFocusLost() gfx.EventResult {
 	w.cancelTerminalPointerInteractions()
+	w.clearHeldKeys()
 	res := w.cancelTabDragForWindow()
 	res.Repaint = true
 	return res
@@ -213,6 +215,9 @@ func (w *Window) moveTab(from, to int) {
 	wasActive := w.tabs.Active == from
 	w.tabs.Move(from, to)
 	if !wasActive {
+		// Moving another tab in front changes the active terminal; moving the
+		// active tab keeps the same terminal and its held keys stay paired.
+		w.clearHeldKeys()
 		w.focus = 0
 	}
 	w.revealTab()

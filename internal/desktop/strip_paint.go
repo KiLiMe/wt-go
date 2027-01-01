@@ -205,6 +205,7 @@ func (w *Window) drawStripControls(c *gfx.Canvas, t chrome, g *stripGeometry) {
 	if w.stripIconButton(c, t, controlID(301), g.profiles, locales.Profiles(), icons.ArrowDownSLine, t.text) {
 		w.dismiss()
 		w.closeExclusive()
+		w.clearHeldKeys()
 		w.menu = true
 		w.menuSerial++
 		w.menuIndex = 0

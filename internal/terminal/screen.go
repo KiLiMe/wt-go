@@ -20,9 +20,6 @@ func (s *Session) SelectAll() string {
 	return text
 }
 
-// ClearScreen clears the scrollback and the screen above the cursor's line,
-// moving the cursor to the top of its line, as main's Clear Terminal does.
-// The alternate screen belongs to a full-screen program and is left alone.
 // ScrollPage scrolls the main screen's scrollback by pages, using the same
 // page size as the legacy terminal (all rows but the cursor's), and reports
 // whether the main screen took the scroll. A full-screen program's alternate
@@ -56,6 +53,9 @@ func (s *Session) ScrollToBottom() bool {
 	return true
 }
 
+// ClearScreen clears the scrollback and the screen above the cursor's line,
+// moving the cursor to the top of its line, as main's Clear Terminal does.
+// The alternate screen belongs to a full-screen program and is left alone.
 func (s *Session) ClearScreen() bool {
 	if s.screen == nil || s.screen.AltScreen() {
 		return false

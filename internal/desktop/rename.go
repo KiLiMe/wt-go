@@ -24,6 +24,7 @@ func (w *Window) beginRename(i int) {
 	}
 	w.dismiss()
 	w.closeExclusive()
+	w.clearHeldKeys()
 	w.renaming = &renameState{tab: i, editor: text.NewEditor(w.tabs.Tabs[i].Name)}
 	w.inv.Invalidate()
 }

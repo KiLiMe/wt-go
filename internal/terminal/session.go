@@ -93,6 +93,8 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 	if o.Cols <= 0 || o.Rows <= 0 {
 		o.Cols, o.Rows = 80, 24
 	}
+	env, terminfo := terminalEnvironment(o.Env)
+	o.Env = env
 	s := &Session{cols: o.Cols, rows: o.Rows, cw: 8, ch: 16, output: make(chan []byte, 16), input: make(chan []byte, 128), done: make(chan struct{}), onPointer: hooks.OnPointer, closeGrace: 2 * time.Second, askClipboard: hooks.AskClipboard, clipboardDeny: hooks.ClipboardDeny, clipboardRead: hooks.ClipboardRead}
 	effects := vt.Effects{Size: func() (int, int, int, int) { return s.cols, s.rows, s.cw, s.ch }}
 	if pty.PassesReplies() {
@@ -110,6 +112,10 @@ func StartWith(o pty.Options, hooks Hooks, invalidate func()) (*Session, error) 
 		return nil, err
 	}
 	s.screen.SetImageLimit(vt.DefaultImageLimit)
+	s.screen.SetTerminfoName(terminfo)
+	// Grapheme clusters take the cells of their width, as in Ghostty and the
+	// legacy terminal; a reset restores this default.
+	s.screen.SetModeDefault(vt.ModeGraphemes, true)
 	defer func() {
 		if err != nil {
 			s.Close()
@@ -280,8 +286,6 @@ func (s *Session) Text(text string, paste bool) error {
 }
 
 func (s *Session) Key(k vt.KeyEvent) error {
-	s.screen.SetSelection(nil)
-	s.screen.ScrollToBottom()
 	s.keys.Sync(s.screen, false)
 	b := s.keys.Encode(k)
 	if len(b) == 0 {
@@ -291,6 +295,15 @@ func (s *Session) Key(k vt.KeyEvent) error {
 		if legacy := legacyKey(s.screen, k); legacy != nil {
 			b = legacy
 		}
+	}
+	if len(b) == 0 {
+		return nil
+	}
+	// Releases belong to a key a program asked to see as a pair; they must
+	// not clear the selection or scroll the user's viewport.
+	if k.Action != vt.KeyRelease {
+		s.screen.SetSelection(nil)
+		s.screen.ScrollToBottom()
 	}
 	return s.send(b)
 }

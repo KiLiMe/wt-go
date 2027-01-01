@@ -93,6 +93,7 @@ func (w *Window) openTabsListAt(focus gfx.ID) {
 	}
 	w.closeExclusive()
 	w.dismiss()
+	w.clearHeldKeys()
 	w.focusRestore = gfx.ID{}
 	w.tabsList = &tabsListState{editor: text.NewEditor(""), focusBefore: focus, fromSettings: fromSettings}
 	w.inv.Invalidate()
