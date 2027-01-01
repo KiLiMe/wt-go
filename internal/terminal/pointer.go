@@ -176,15 +176,44 @@ func (s *Session) CancelPointer() {
 
 func (s *Session) Selection() string { text, _ := s.screen.SelectionText(); return text }
 
+// Wheel handles a vertical wheel gesture in rows: a program tracking the
+// mouse receives wheel reports, a full-screen program in alternate-scroll
+// mode 1007 receives arrow keys, and otherwise the scrollback moves. Shift
+// keeps the wheel for the terminal when the program tracks the mouse.
 func (s *Session) Wheel(rows int, mods vt.Mods, x, y float32) error {
-	if !s.screen.MouseTracking() || mods&vt.ModShift != 0 {
-		s.Scroll(rows)
+	if s.screen == nil || rows == 0 {
 		return nil
 	}
-	button := vt.WheelDown
+	if s.screen.MouseTracking() && mods&vt.ModShift == 0 {
+		return s.WheelAxis(rows, false, mods, x, y)
+	}
+	if s.screen.AltScreen() && s.screen.Mode(vt.ModeAltScroll) {
+		return s.AltScroll(rows)
+	}
+	s.Scroll(rows)
+	return nil
+}
+
+// WheelAxis sends wheel reports for one axis to a program that tracks the
+// mouse: buttons 4/5 vertically and 6/7 horizontally. rows' sign is positive
+// down or right, matching Viva's scroll deltas.
+func (s *Session) WheelAxis(rows int, horizontal bool, mods vt.Mods, x, y float32) error {
+	if s.screen == nil || s.mouse == nil || rows == 0 {
+		return nil
+	}
+	direction := 1
 	if rows < 0 {
-		button = vt.WheelUp
+		direction = -1
 		rows = -rows
+	}
+	button := vt.WheelDown
+	if horizontal {
+		button = vt.WheelRight
+		if direction < 0 {
+			button = vt.WheelLeft
+		}
+	} else if direction < 0 {
+		button = vt.WheelUp
 	}
 	s.mouse.Sync(s.screen, s.cols*s.cw, s.rows*s.ch, s.cw, s.ch, 0, 0, s.pressed != 0)
 	rx, ry := s.clampPoint(x, y)

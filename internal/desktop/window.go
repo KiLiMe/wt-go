@@ -577,7 +577,6 @@ func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
 	if w.showingSettings() {
 		return w.preferencesScroll(e)
 	}
-	e.DeltaY *= w.settings.ScrollMultiplier
 	if tab, ok := w.tabs.Front(); ok {
 		for _, id := range tab.IDs() {
 			if e.Target == terminalID(id) {

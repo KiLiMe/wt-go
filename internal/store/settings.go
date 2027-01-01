@@ -62,8 +62,9 @@ type Settings struct {
 	// ConfirmCloseWindow is whether the window asks before it closes with the
 	// tabs it holds.
 	ConfirmCloseWindow bool `json:"confirmCloseWindow"`
-	// ScrollMultiplier scales how far the wheel and the touchpad scroll:
-	// 1 scrolls the way the wheel's own setting says.
+	// ScrollMultiplier scales how far the wheel and the touchpad scroll: a
+	// discrete wheel notch scrolls 3 * ScrollMultiplier rows and precise
+	// motion keeps its distance scaled by it. 1 is the default.
 	ScrollMultiplier float32 `json:"scrollMultiplier"`
 	// ClipboardRead is what a program reading the clipboard gets:
 	// "deny", "allow" or "ask". ClipboardWrite is whether a program may

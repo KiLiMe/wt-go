@@ -1,6 +1,10 @@
 package terminal
 
-import "strconv"
+import (
+	"strconv"
+
+	"vivaterm/internal/terminal/vt"
+)
 
 // AltScreen reports whether the alternate screen is active.
 func (s *Session) AltScreen() bool {
@@ -51,6 +55,26 @@ func (s *Session) ScrollToBottom() bool {
 	}
 	s.screen.ScrollToBottom()
 	return true
+}
+
+// AltScroll sends arrow keys for a wheel notch when a full-screen program
+// enabled alternate scroll (DEC mode 1007), as the legacy terminal did. Wheel
+// modifiers are not applied to the arrow, matching Ghostty's alternate scroll.
+func (s *Session) AltScroll(rows int) error {
+	if s.screen == nil || s.keys == nil || rows == 0 {
+		return nil
+	}
+	key, count := vt.KeyArrowDown, rows
+	if rows < 0 {
+		key, count = vt.KeyArrowUp, -rows
+	}
+	s.keys.Sync(s.screen, false)
+	for range count {
+		if err := s.send(s.keys.Encode(vt.KeyEvent{Action: vt.KeyPress, Key: key})); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ClearScreen clears the scrollback and the screen above the cursor's line,

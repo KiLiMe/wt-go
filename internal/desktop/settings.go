@@ -210,7 +210,8 @@ func (w *Window) syncTabMarks() {
 func (w *Window) syncView(view *termview.View, s store.Settings) {
 	colors := w.colors
 	view.Session.SetColors(colors)
-	view.FontSize = s.Font.Size
+	view.SetBaseFontSize(s.Font.Size)
+	view.ScrollMultiplier = s.ScrollMultiplier
 	view.LineHeight = s.Font.LineHeight
 	view.Weight = float32(s.Font.Weight)
 	view.Face = gfx.MonoSystem

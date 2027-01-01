@@ -401,8 +401,9 @@ func (w *Window) dispatch(id string, repeat bool) bool {
 		if tab != nil && !w.isSettingsTab(tab) {
 			for _, n := range tab.Panes() {
 				if n != tab.Focus {
+					// Closing another pane leaves the focused terminal unchanged,
+					// so its held key tracking stays paired.
 					id, _ := tab.CloseAt(n)
-					w.clearHeldKeys()
 					if v := w.views.Take(id); v != nil {
 						v.Session.Close()
 					}

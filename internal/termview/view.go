@@ -29,6 +29,7 @@ type View struct {
 	Selection          uint32
 	Session            *terminal.Session
 	FontSize           float32
+	ScrollMultiplier   float32
 	Opacity            float32
 	MinimumContrast    float32
 	CopyOnSelect       bool
@@ -52,8 +53,12 @@ type View struct {
 	paneBounds         gfx.Rect
 	cursor             gfx.Rect
 	wheel              float32
+	wheelX             float32
+	zoomWheel          float32
+	scrollZoom         bool
 	err                error
 	cellW, cellH       float32
+	renderedFontSize   float32
 	scale              float32
 	pointerX, pointerY float32
 	pointerIn          bool
@@ -61,6 +66,7 @@ type View struct {
 	pressed, moved     bool
 	pressX, pressY     float32
 	keysDown           map[keyPress]int
+	fontZoom           float32
 	hoverKind          string
 	hoverText          string
 	hoverRow           int
@@ -99,16 +105,51 @@ func (v *View) Config(inv *app.Invalidator) app.Config {
 	return app.Config{Title: "vivaterm", Width: 960, Height: 600, Invalidator: inv, Paint: v.paint, OnKey: v.Key, TextInput: v.Text, OnScroll: v.Scroll}
 }
 
-func (v *View) Scroll(e gfx.ScrollEvent) gfx.EventResult {
-	v.wheel += e.DeltaY / max(1, v.cursor.Height)
-	n := int(v.wheel)
-	v.wheel -= float32(n)
-	if n != 0 {
-		s := v.renderScale()
-		v.err = v.Session.Wheel(n, modifiers(e.Modifiers), (e.X-v.bounds.X)*s, (e.Y-v.bounds.Y)*s)
-		v.syncAutoscroll()
+// EffectiveFontSize is the configured base size plus this terminal's temporary
+// zoom offset. Zooming never changes the persisted settings.
+func (v *View) EffectiveFontSize() float32 {
+	base := v.FontSize
+	if base <= 0 {
+		base = 15
 	}
-	return gfx.EventResult{Handled: true, Repaint: n != 0}
+	return max(base+v.fontZoom, 1)
+}
+
+// SetBaseFontSize applies the settings font size. A changed baseline resets
+// the local zoom offset, like the legacy terminal's SetFont.
+func (v *View) SetBaseFontSize(size float32) {
+	if v.FontSize == size {
+		return
+	}
+	v.FontSize = size
+	v.fontZoom = 0
+}
+
+// ZoomFont adds steps to this terminal's local font size and reports whether
+// the effective size changed. Sizes stop at 1 DIP, matching the legacy view.
+func (v *View) ZoomFont(steps int) bool {
+	if steps == 0 {
+		return false
+	}
+	base := v.FontSize
+	if base <= 0 {
+		base = 15
+	}
+	next := max(v.EffectiveFontSize()+float32(steps), 1)
+	if next-base == v.fontZoom {
+		return false
+	}
+	v.fontZoom = next - base
+	return true
+}
+
+// ResetFontZoom returns this terminal to the settings font size.
+func (v *View) ResetFontZoom() bool {
+	if v.fontZoom == 0 {
+		return false
+	}
+	v.fontZoom = 0
+	return true
 }
 
 func (v *View) paint(c *gfx.Canvas, size gfx.Size) {
@@ -166,9 +207,11 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 	v.paneBounds = bounds
 	c.Clip(bounds)
 	defer c.Unclip()
-	w, h := c.MonoCellSize(v.FontSize, v.Face)
+	fontSize := v.EffectiveFontSize()
+	v.renderedFontSize = fontSize
+	w, h := c.MonoCellSize(fontSize, v.Face)
 	if v.LineHeight > 0 {
-		h = max(1, float32(math.Round(float64(v.FontSize*v.LineHeight))))
+		h = max(1, float32(math.Round(float64(fontSize*v.LineHeight))))
 	}
 	v.cellW, v.cellH = w, h
 	v.scale = validScale(c.SnapScale())
@@ -193,7 +236,7 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		}
 		line := gfx.Rect{X: inner.X, Y: inner.Y + inner.Height - h, Width: inner.Width, Height: h}
 		c.Fill(line, v.fade(gfx.RGB24(0x323640)))
-		c.Label(msg, line, gfx.TextStyle{Size: v.FontSize, Color: v.fade(gfx.RGB24(0xffffff))})
+		c.Label(msg, line, gfx.TextStyle{Size: fontSize, Color: v.fade(gfx.RGB24(0xffffff))})
 	}
 }
 

@@ -296,7 +296,7 @@ func (v *View) drawCursor(c *gfx.Canvas, bar gfx.Rect, style vt.CursorStyle, col
 // highlights, images below text, block cursor fill, text and decorations,
 // images above text, link hover, non-block cursor, then the scrollbar.
 func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, h float32, focused bool) gfx.Rect {
-	size, selection := v.FontSize, v.Selection
+	size, selection := v.EffectiveFontSize(), v.Selection
 	colors := r.Colors()
 	c.Fill(bounds, v.fade(color(colors.Background)))
 	cur := r.Cursor()

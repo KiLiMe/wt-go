@@ -13,7 +13,7 @@ func (v *View) Text(app.TextInputContext) *app.TextInput {
 	if v.Session.Ended() {
 		return nil
 	}
-	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.FontSize, AltSendsEscape: true, KeyReleases: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
+	return &app.TextInput{Bounds: v.cursor, CopyOverride: true, CopyText: v.Session.Selection, FontSize: v.EffectiveFontSize(), AltSendsEscape: true, KeyReleases: true, OnEvent: func(e app.TextEvent) (app.TextState, error) {
 		if e.Kind == app.TextInsert || e.Kind == app.TextPaste {
 			v.blinkFocused = false // typing shows the cursor again
 			return app.TextState{}, v.Session.Text(e.Text, e.Kind == app.TextPaste)

@@ -22,6 +22,9 @@ const (
 	terminalShortcutScrollPageDown
 	terminalShortcutScrollTop
 	terminalShortcutScrollBottom
+	terminalShortcutZoomIn
+	terminalShortcutZoomOut
+	terminalShortcutZoomReset
 )
 
 // terminalShortcutFor maps a normalized key chord to the terminal action it
@@ -61,6 +64,12 @@ func terminalShortcutFor(goos, chord string) terminalShortcut {
 			return terminalShortcutScrollTop
 		case "super+end":
 			return terminalShortcutScrollBottom
+		case "super+equal", "shift+super+equal", "super+shift+equal":
+			return terminalShortcutZoomIn
+		case "super+minus":
+			return terminalShortcutZoomOut
+		case "super+0":
+			return terminalShortcutZoomReset
 		}
 	case "windows":
 		switch chord {
@@ -72,6 +81,12 @@ func terminalShortcutFor(goos, chord string) terminalShortcut {
 			return terminalShortcutScrollTop
 		case "ctrl+shift+end":
 			return terminalShortcutScrollBottom
+		case "ctrl+equal", "ctrl+shift+equal":
+			return terminalShortcutZoomIn
+		case "ctrl+minus":
+			return terminalShortcutZoomOut
+		case "ctrl+0":
+			return terminalShortcutZoomReset
 		}
 	default:
 		switch chord {
@@ -79,6 +94,12 @@ func terminalShortcutFor(goos, chord string) terminalShortcut {
 			return terminalShortcutScrollTop
 		case "shift+end":
 			return terminalShortcutScrollBottom
+		case "ctrl+equal", "ctrl+shift+equal":
+			return terminalShortcutZoomIn
+		case "ctrl+minus":
+			return terminalShortcutZoomOut
+		case "ctrl+0":
+			return terminalShortcutZoomReset
 		}
 	}
 	return terminalShortcutNone
@@ -140,6 +161,15 @@ func (w *Window) terminalKey(e gfx.KeyEvent) (gfx.EventResult, bool) {
 		if !s.ScrollToBottom() {
 			return gfx.EventResult{}, false
 		}
+		return gfx.EventResult{Handled: true, Repaint: true}, true
+	case terminalShortcutZoomIn:
+		v.ZoomFont(1)
+		return gfx.EventResult{Handled: true, Repaint: true}, true
+	case terminalShortcutZoomOut:
+		v.ZoomFont(-1)
+		return gfx.EventResult{Handled: true, Repaint: true}, true
+	case terminalShortcutZoomReset:
+		v.ResetFontZoom()
 		return gfx.EventResult{Handled: true, Repaint: true}, true
 	}
 	return gfx.EventResult{}, false
