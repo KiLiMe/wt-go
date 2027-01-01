@@ -2,7 +2,7 @@
 
 只保留仍具参考价值的决定、核心理由与关键代价；测试清单、调查过程与实现行号已省略（以代码与 `git log` 为准）。
 
-> 历史说明：本表保留从 legacy MyGo 到 Viva 的决策演进。ADR-01..107 中涉及 mygo 框架、mygo 控件/字体/标题栏或 `internal/app` 路径的实现细节属于 legacy 历史（局部已标「legacy 历史」）；当前主程序以 Viva 实现、[Viva 迁移说明](Viva迁移.md) 与 **ADR-108、ADR-110** 为准；ADR-01、ADR-41 由 ADR-108 明确取代。
+> 历史说明：本表保留从 legacy MyGo 到 Viva 的决策演进。ADR-01..107 中涉及 mygo 框架、mygo 控件/字体/标题栏或 `internal/app` 路径的实现细节属于 legacy 历史（局部已标「legacy 历史」）；当前主程序以 Viva 实现、[Viva 迁移说明](Viva迁移.md) 与 **ADR-108、ADR-110、ADR-111** 为准；ADR-01、ADR-41 由 ADR-108 明确取代。
 
 ## 总表
 
@@ -118,6 +118,7 @@
 | ADR-108 | 迁移到 Viva 后的构建与发布：桌面框架由 mygo 改为 Viva v0.7.2（取代 ADR-01；`legacy/` 仅作独立对照模块）；图标与文案分别由 `go generate ./internal/icons`（`go tool viva icons` / Remix SVG）与 `go generate ./locales`（`tools/gencatalog`）生成（取代 ADR-41）；`viva.toml` 为唯一版本/打包源（当前 0.5.2），`go tool viva build` 生成程序，`tools/vivabuild` 组装便携包与 `.wt-go-files`，`tools/ghostty` 按固定 SHA-256 获取 libghostty-vt，`packaged.go` 把 `viva.toml` 版本注入 `internal/cli`；`Scripts/build.sh`（`--test/--package/--install/--clean/--expect`）与 `build.ps1`（`-Test/-Package/-Clean/-Version`）是本地入口，CI 跑 gofmt/vet/race test、macOS 测试、Linux/Windows 便携 zip 与 tag 版本核对，不产 `.deb`/`.rpm`/NSIS/PKGBUILD | 有效（名称由 ADR-110 修订） |
 | ADR-109 | GPU 加速设置对齐 main：`gpuAcceleration` 取 `auto`（默认，Viva 用可用 GPU：Linux Vulkan、Windows Direct3D 11、macOS Metal）或 `off`；`off` 在读取设置后、`OpenAt`/OpenWindow 创建窗口前设置 `VIVA_SOFTWARE_RENDERING=1`，由 Viva 走 CPU 光栅器（Linux/macOS）或 WARP（Windows）；环境已有非空 `VIVA_SOFTWARE_RENDERING` 时以环境为准；下次启动生效；设置页外观与排版、搜索索引和保存/热重载与其他字段一致；main 的 ADR-91 在本分支采用新编号 ADR-109（ADR-91 已是模态重复键决策） | 有效 |
 | ADR-110 | 产品、二进制与发布身份由 `wt-go` 改名为 `vivaterm`：`viva.toml` 的 `name`/`executable` 为 `vivaterm`，应用 id 为 `com.kilime.vivaterm`，版本仍由 `viva.toml` 单一来源提供（当前 0.5.2）；构建产物、便携包、desktop 入口、安装清单、安装目录与桌面/日志/缓存路径统一为 `vivaterm` / `vivaterm.desktop` / `.vivaterm-files` / `~/.local/opt/vivaterm` / `vivaterm.log`；环境变量前缀改为 `VIVATERM_*`（`VIVATERM_GHOSTTY_VT`、`VIVATERM_CONPTY`），MCP 服务与工具/资源改为 `vivaterm` / `vivaterm_*` / `vivaterm://*`；仓库 URL 为 `https://github.com/KiLiMe/vivaterm`（GitHub 仓库由 `KiLiMe/wt-go` 改名为 `KiLiMe/vivaterm`，旧地址由 GitHub 重定向）；根 module 改为 `vivaterm`，`legacy/go.mod` 的 module/require/replace 与 `legacy` 内 import 同步更新；本条同时修订 ADR-50、ADR-59、ADR-108 中涉及的旧产品名/安装清单名，历史正文保留原样；采用干净切换、不提供旧名数据/环境变量兼容：旧 `wt-go` 的配置与日志不被自动读取，安装版需手动迁移配置，便携版沿用 `data/` 目录；旧 `mygo/natives` 缓存不再读取，原生库需重新准备或放到 exe 旁；旧 `MYGO_*` 环境变量不再读取 | 有效 |
+| ADR-111 | 上游 Viva GUI 改动暂停，本仓库优先处理应用层可修项；以下需 Viva 上游 API 的能力暂列已知限制并持续跟踪：① 标题栏运行时高度（旧版窗口化 38 DIP / 最大化 30 DIP，当前固定 38 DIP）；② 公开最大化/还原切换 API（标题栏窗口菜单 Restore/Maximize 受此限制，Minimize/Close/Settings 可应用层处理）；③ 窗口控制按钮隐藏/改序/摆放（Windows/Linux 的 `WindowCustomTitlebar` 固定尾端三按钮，`WindowControlsStyle` 仅外观/文案/配色，不能隐藏、改序或左置；macOS 保持原生 traffic lights）；④ `DrawBitmapRegion` 的区域绘制 `DevicePixels`（分数缩放 Kitty 图片网格边缘最多 1 设备像素 bleed）；⑤ 运行期 GPU/软件渲染器切换（当前经 `VIVA_SOFTWARE_RENDERING` 在创建窗口前决定，改设置需重启，环境变量优先）。仅为暂停上游等待 API，待 Viva 上游提供后再重新评估；应用层问题不在此列 | 有效（上游暂停；待 Viva API 后重新评估） |
 
 ---
 
@@ -126,7 +127,7 @@
 
 ## 核心架构与技术边界
 
-> 下表与条目同时保留 legacy MyGo 时期的决策背景；Viva 当前实现以本文 ADR-108、ADR-110、[Viva 迁移说明](Viva迁移.md) 与当前代码/测试为准。表中标注「legacy 历史」的条目只说明旧前端为何那样做，不再约束主程序。
+> 下表与条目同时保留 legacy MyGo 时期的决策背景；Viva 当前实现以本文 ADR-108、ADR-110、ADR-111、[Viva 迁移说明](Viva迁移.md) 与当前代码/测试为准。表中标注「legacy 历史」的条目只说明旧前端为何那样做，不再约束主程序。
 
 ### 基础选型与包边界（ADR-01..09, 33, 41, 108）
 - **GUI 与终端核心（ADR-02/08/33/108）**：当前桌面框架是 Viva v0.7.2（ADR-01 的 mygo 已被取代，旧实现留在 `legacy/`），终端内核仍用 `libghostty-vt`（不自研 VT/解析器）。消息唯一来源为 `locales/*.json`，`go generate ./locales` 生成 `locales/catalog_gen.go`（`internal/i18n` 只是薄门面，取代 ADR-41）；图标为 `internal/icons` 的 Remix SVG 经 `go generate ./internal/icons` 生成，由 Viva `gfx` 绘制。
@@ -154,7 +155,17 @@
 - **外观与字体（ADR-10, 29, 34, 36, 47, 64, 70, 77, 79, 80, 109）**：`theme` 管窗口、`colorScheme` 管终端，仅活动标签随窗格底色；`gpuAcceleration`（`auto`/`off`）在下次启动创建窗口前映射为 Viva 的 `VIVA_SOFTWARE_RENDERING=1`（`off` 且环境未显式设置时），用于强制 CPU/WARP 软件绘制；配色仅保留带色板预览的可搜索列表（自定义 > 内置 7 套 > Ghostty 617 套）；字体栏为逗号列表输入框，粗体字重由框架从单一 `font.weight` 派生；`paddingColor` 支持 background/extend/always。
 - **字体回落（ADR-29）**：默认候选表点名常见等宽族、泛名兜底，规则由 `internal/store/defaults_other.go` 与设置页共享；legacy 版逐名判定、跳过比例/不可用族并记录 `E204`（`legacy/internal/app/font.go` 的 `selectFont`/fontconfig census 对照）；Viva 桌面把候选表交给 Viva 字体匹配，不再产生 E204。
 - **默认字体与字号普查（ADR-87/88）**：默认候选规则和字号预填属于 legacy 设置页细节；当前 Viva 外观页继续使用 `store.DefaultFontFamily` 的默认候选表与「默认值不写入文件」语义，字体选择器不再依赖 fontconfig 普查弹层。
-- **标签栏高度随最大化（ADR-90）**：ADR-90 的 40/32 DIP 与 tab 底对齐是 legacy MyGo/WinUI 复刻；当前 Viva 标题栏/标签条固定 38 DIP 高、30 DIP 标签，最小窗口 483 DIP（ADR-95/98），不随最大化改变高度。
+- **标签栏高度随最大化（ADR-90）**：ADR-90 的 40/32 DIP 与 tab 底对齐是 legacy MyGo/WinUI 复刻；当前 Viva 标题栏/标签条固定 38 DIP 高、30 DIP 标签，最小窗口 483 DIP（ADR-95/98），不随最大化改变高度（运行时高度待 Viva 上游 API，见 ADR-111）。
 - **标签、窗口与交互（ADR-11, 13, 24, 26, 45, 46, 48, 52, 63, 65, 74, 76, 78, 86, 95..98）**：窗口几何存入 `window-state.json`；浮层同时只保留一个并经 `closeExclusive`/`dismiss` 清理；按住连发只作用于 `Action.Repeats`（翻标签、移焦点）；标签条几何/拖动/滚动/全部标签列表按 ADR-95/96/98 与 legacy 对照；标签图标支持 12 套预设图形、单字形或命令猜测；模态按键/重复键由 `modalkeys.go` 统一处理（ADR-91/97）。
 - **终端收尾与边界（ADR-100..107）**：内联图片（Kitty、320 MiB 预算、HiDPI 精确网格、占位符文本语义）、滚动条（12 DIP 命中带/6 DIP thumb、极矮窗格不显示）、查找（跨视口端点裁剪、ViewportPoint 视口判定、重叠匹配选中优先、查找栏布局与极窄/短高度降级）、拖选自动滚动（40 ms 帧时钟、Ghostty auto-tick 不重复滚动）与块光标/1 设备像素 bleed 均以 Viva 实现为准，详见 ADR-100..107 与 [Viva 迁移说明](Viva迁移.md)。
 - **Profile 与路径解析（ADR-35, 44, 49, 50, 53, 54, 56, 62, 71, 75, 85）**：仅首次写配置时探测 shell；`defaultProfile` 留空时按固定优先级显式解析本机首个可用 shell（跳过隐藏项与 Docker WSL 发行版）；`hidden` 为单条属性，列表全量展示以便取消隐藏；内建项支持单条「重置为内置」；起始目录统一回落家目录，`current`/`home` 为保留词，`-d` 覆盖单次启动目录。
+
+### Viva 上游暂停与已知限制（ADR-111）
+
+上游 Viva GUI 修改已暂停，当前优先处理本仓库应用层可修项；以下能力需要 Viva 上游提供新 API，暂列已知限制并持续跟踪，**待上游提供 API 后再重新评估**，不代表永久无法实现，也**不包含应用层问题**：
+
+1. **标题栏运行时高度**：旧版窗口化 38 DIP、最大化 30 DIP；当前 `Config.TitlebarHeight` 在创建窗口时固定为 38 DIP，最大化不收缩。
+2. **公开最大化/还原切换 API**：`app.Window` 只有最大化/全屏状态查询与 `Minimize`，没有设置最大化/还原的公开方法；标题栏窗口菜单中的 Restore/Maximize 受此限制（Minimize/Close/Settings 可应用层实现）。
+3. **窗口控制按钮隐藏/改序/摆放**：Windows/Linux 的自定义标题栏由 Viva 固定绘制尾端最小化/最大化(还原)/关闭三按钮；`WindowControlsStyle` 只能改颜色、文案、悬停外观等，不能隐藏、改序或放到左侧；macOS 保留系统原生 traffic lights。
+4. **`DrawBitmapRegion` 的区域绘制 `DevicePixels`**：区域绘制 API 不能标记 `DevicePixels`；分数缩放（125%/150%）下 Kitty 图片网格边缘最多 1 设备像素 bleed（现有实现与测试已覆盖该边界）。
+5. **运行期 GPU/软件渲染器切换**：当前 `gpuAcceleration=off` 在创建窗口前设置 `VIVA_SOFTWARE_RENDERING=1`；环境变量已有非空值时优先，改设置需重启（ADR-109）。

@@ -23,19 +23,29 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：.
 | Viva | `v0.7.2` | `go.mod` |
 | libghostty-vt | `befcdfd2c3a1`，构建时校验 SHA-256 | `internal/terminal/native/ghostty.json` |
 | Windows | Windows 10 1809+ / 11（ConPTY） | 主要支持与验证目标 |
-| Linux（实验性） | X11 或 XWayland、XCB、Pango、Cairo、CJK 字体，可选 Vulkan | 见下方安装命令 |
+| Linux（实验性） | X11/XWayland 使用 XCB、Pango、Cairo、CJK 字体，可选 Vulkan；Wayland 会话与 GTK3 可选走原生 GTK Wayland，无 GTK3 回退 XWayland | 见下方安装命令与说明 |
 | macOS（实验性） | 可编译，CI 仅跑测试不打包 | `.github/workflows/ci.yml` |
 
 Linux 运行库与字体安装：
 
 ```sh
-# Debian / Ubuntu
+# Debian / Ubuntu：X11/XWayland 必需（XCB、文字渲染与 CJK 字体）
 sudo apt install libxcb1 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-noto-cjk
-# Fedora
+# Debian / Ubuntu：GTK3 可选，仅 Wayland 会话下的原生 GTK Wayland 需要（Ubuntu 24.04+ 包名为 libgtk-3-0t64）
+sudo apt install libgtk-3-0
+
+# Fedora：X11/XWayland 必需
 sudo dnf install libxcb cairo pango pangocairo google-noto-sans-cjk-fonts
-# Arch
+# Fedora：GTK3 可选
+sudo dnf install gtk3
+
+# Arch：X11/XWayland 必需
 sudo pacman -S libxcb cairo pango noto-fonts-cjk
+# Arch：GTK3 可选
+sudo pacman -S gtk3
 ```
+
+Linux 后端选择（Viva v0.7.2 实际行为）：X11/XWayland 使用 XCB；处于 Wayland 会话且系统安装了 GTK3（3.22+）时，启动会先尝试 GTK Wayland（需要 GTK3 系统库，属可选的 Wayland 原生依赖，**不是** X11/XWayland 的必需依赖）；GTK3 不可用或无法连接 Wayland 时回退 XWayland（需要可用的 X11/XWayland `DISPLAY`）；既无 GTK3 又无 XWayland 时无法启动。`GDK_BACKEND=x11` 可强制 XCB 路径。Linux 支持仍为实验性，原生 Wayland 路径未在本分支做真机验证。
 
 ## 文档
 
