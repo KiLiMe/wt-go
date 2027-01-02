@@ -38,12 +38,12 @@ func modalKeyOf(e gfx.KeyEvent) (modalKeyID, bool) {
 // the next one, settings leaving or opening its popup) moves the keys the old
 // context consumed into the swallow set.
 type modalToken struct {
-	renaming, about, question, pal, tabsList, tabMenu, termMenu, prompt uintptr
-	settings                                                            bool
-	prefs, popup                                                        uintptr
-	recording                                                           string
-	menu                                                                bool
-	menuSerial, questionSerial                                          uint64
+	renaming, about, question, pal, tabsList, winMenu, tabMenu, termMenu, prompt uintptr
+	settings                                                                     bool
+	prefs, popup                                                                 uintptr
+	recording                                                                    string
+	menu                                                                         bool
+	menuSerial, questionSerial                                                   uint64
 }
 
 func pointerOf(v any) uintptr {
@@ -64,6 +64,7 @@ func (w *Window) modalTokenNow() modalToken {
 		question:       pointerOf(w.question),
 		pal:            pointerOf(w.pal),
 		tabsList:       pointerOf(w.tabsList),
+		winMenu:        pointerOf(w.winMenu),
 		tabMenu:        pointerOf(w.tabMenu),
 		termMenu:       pointerOf(w.termMenu),
 		prompt:         pointerOf(w.prompt),
@@ -111,7 +112,7 @@ func (w *Window) syncModalContext() {
 // closes, so comparing the whole token would make the empty state look busy.
 func (t modalToken) active() bool {
 	return t.renaming != 0 || t.about != 0 || t.question != 0 || t.pal != 0 ||
-		t.tabsList != 0 || t.tabMenu != 0 || t.termMenu != 0 || t.prompt != 0 ||
+		t.tabsList != 0 || t.winMenu != 0 || t.tabMenu != 0 || t.termMenu != 0 || t.prompt != 0 ||
 		t.settings || t.menu
 }
 
@@ -128,7 +129,7 @@ func (w *Window) hasModalContext() bool {
 // while global shortcuts stay live and must not be marked as consumed.
 func (w *Window) modalConsumesAllKeys() bool {
 	if w.renaming != nil || w.about != nil || w.question != nil || w.pal != nil ||
-		w.tabsList != nil || w.tabMenu != nil || w.termMenu != nil || w.menu || w.prompt != nil {
+		w.tabsList != nil || w.winMenu != nil || w.tabMenu != nil || w.termMenu != nil || w.menu || w.prompt != nil {
 		return true
 	}
 	return w.showingSettings() && w.prefs != nil && (w.prefs.popup != nil || w.prefs.recording != "")

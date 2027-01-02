@@ -5,13 +5,14 @@ import (
 )
 
 var (
-	aboutScope    = widgetIDs.Feature("desktop.about")
-	renameScope   = widgetIDs.Feature("desktop.rename")
-	paletteScope  = widgetIDs.Feature("desktop.palette")
-	popupScope    = widgetIDs.Feature("desktop.popup")
-	tabMenuScope  = widgetIDs.Feature("desktop.tabmenu")
-	termMenuScope = widgetIDs.Feature("desktop.termmenu")
-	tabsListScope = widgetIDs.Feature("desktop.tabslist")
+	aboutScope      = widgetIDs.Feature("desktop.about")
+	renameScope     = widgetIDs.Feature("desktop.rename")
+	paletteScope    = widgetIDs.Feature("desktop.palette")
+	popupScope      = widgetIDs.Feature("desktop.popup")
+	tabMenuScope    = widgetIDs.Feature("desktop.tabmenu")
+	termMenuScope   = widgetIDs.Feature("desktop.termmenu")
+	windowMenuScope = widgetIDs.Feature("desktop.windowmenu")
+	tabsListScope   = widgetIDs.Feature("desktop.tabslist")
 )
 
 // closeExclusive drops the modal overlays and the settings page's select
@@ -27,6 +28,7 @@ func (w *Window) closeExclusive() {
 	w.about = nil
 	w.renaming = nil
 	w.clearQuestion()
+	w.winMenu = nil
 	w.tabMenu = nil
 	w.termMenu = nil
 	if w.prefs != nil {
@@ -37,7 +39,7 @@ func (w *Window) closeExclusive() {
 // hasOverlay reports whether a modal overlay or the profile menu holds the
 // keyboard, so the settings page and terminal behind it stay still.
 func (w *Window) hasOverlay() bool {
-	return w.about != nil || w.renaming != nil || w.question != nil || w.pal != nil || w.tabsList != nil || w.menu || w.tabMenu != nil || w.termMenu != nil
+	return w.about != nil || w.renaming != nil || w.question != nil || w.pal != nil || w.tabsList != nil || w.menu || w.winMenu != nil || w.tabMenu != nil || w.termMenu != nil
 }
 
 func overlayButton(c *gfx.Canvas, t chrome, id gfx.ID, r gfx.Rect, title string, primary, disabled bool) bool {

@@ -64,6 +64,9 @@ func (w *Window) windowDeactivated() gfx.EventResult {
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
 	w.clearPreedit()
+	if w.winMenu != nil {
+		w.closeWindowMenu()
+	}
 	res := w.cancelTabDragForWindow()
 	res.Repaint = true
 	return res
@@ -73,9 +76,21 @@ func (w *Window) windowFocusLost() gfx.EventResult {
 	w.cancelTerminalPointerInteractions()
 	w.clearHeldKeys()
 	w.clearPreedit()
+	if w.winMenu != nil {
+		w.closeWindowMenu()
+	}
 	res := w.cancelTabDragForWindow()
 	res.Repaint = true
 	return res
+}
+
+// windowResized closes the titlebar window menu because its rows are laid out
+// for the old window bounds and would otherwise keep a stale edge position.
+func (w *Window) windowResized(_ gfx.Size) {
+	if w.winMenu != nil {
+		w.closeWindowMenu()
+		w.inv.Invalidate()
+	}
 }
 
 // cancelTerminalPointerInteractions stops active scrollbar drags, selection
@@ -156,9 +171,17 @@ func (w *Window) windowPointer(ev gfx.PointerEvent) gfx.EventResult {
 		res.Repaint = true
 		return res
 	}
-	if ev.Kind == gfx.PointerDown && w.viewForTarget(ev.Target) == nil {
-		w.clearPreedit()
-		return gfx.EventResult{}
+	if ev.Kind == gfx.PointerDown {
+		if ev.Button == gfx.PointerButtonSecondary && !w.hasOverlay() &&
+			w.stripGeom.blankWindowMenuPoint(ev.X, ev.Y) {
+			w.clearPreedit()
+			w.openWindowMenu(ev.X, ev.Y)
+			return gfx.EventResult{Handled: true, Repaint: true}
+		}
+		if w.viewForTarget(ev.Target) == nil {
+			w.clearPreedit()
+			return gfx.EventResult{}
+		}
 	}
 	if ev.Kind != gfx.PointerMove {
 		return gfx.EventResult{}

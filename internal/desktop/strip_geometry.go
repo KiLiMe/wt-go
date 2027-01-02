@@ -44,6 +44,7 @@ type stripTabGeom struct {
 // are pure once the canvas has measured tab names.
 type stripGeometry struct {
 	width                      float32
+	insetLeft, insetRight      float32
 	contentLeft, contentRight  float32
 	viewport                   gfx.Rect
 	tabs                       []stripTabGeom
@@ -105,7 +106,7 @@ func intersectRect(a, b gfx.Rect) gfx.Rect {
 
 func (w *Window) layoutStrip(c *gfx.Canvas, width float32) stripGeometry {
 	insetLeft, insetRight := c.TitlebarInsets()
-	g := stripGeometry{width: width, active: w.tabs.Active}
+	g := stripGeometry{width: width, insetLeft: insetLeft, insetRight: insetRight, active: w.tabs.Active}
 	g.contentLeft = insetLeft + stripGutter
 	g.settings = gfx.Rect{X: width - insetRight - 6 - settingsButtonWidth, Y: 10, Width: settingsButtonWidth, Height: 26}
 	// The reserved dragRoom begins at the strip's right content edge and ends

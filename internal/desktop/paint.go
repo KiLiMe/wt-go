@@ -112,6 +112,9 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	if w.prompt != nil && w.syncPromptTarget() {
 		w.drawPrompt(c, size)
 	}
+	if w.winMenu != nil {
+		w.drawWindowMenu(c, size)
+	}
 	if w.tabMenu != nil {
 		w.drawTabMenu(c, size)
 	}

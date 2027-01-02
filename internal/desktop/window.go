@@ -38,6 +38,7 @@ type Window struct {
 	watch                  *app.DirectoryWatch
 	found                  []profile.Found
 	CloseWindow            func()
+	MinimizeWindow         func() error
 	native                 *app.Window
 	startDir               string
 	prefs                  *preferences
@@ -58,6 +59,7 @@ type Window struct {
 	pal                    *paletteState
 	about                  *aboutState
 	renaming               *renameState
+	winMenu                *windowMenuState
 	tabMenu                *tabMenuState
 	termMenu               *terminalMenuState
 	tabsList               *tabsListState
@@ -303,7 +305,7 @@ func (w *Window) Config() app.Config {
 		OnTransparentChange: w.transparentChanged,
 		OnCloseRequest:      w.requestClose, OnWake: w.wake,
 		OnPointer: w.windowPointer, OnActivate: w.windowActivated, OnDeactivate: w.windowDeactivated, OnFocusLost: w.windowFocusLost,
-		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged, OnFullscreen: w.fullscreenChanged,
+		OnResize: w.windowResized, OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged, OnFullscreen: w.fullscreenChanged,
 		WindowTransparency: func() bool {
 			return w.opacity(w.settings.BackgroundOpacity) < 1
 		},
@@ -471,6 +473,7 @@ func (w *Window) closeTab(i int) {
 }
 
 func (w *Window) Close() {
+	w.closeWindowMenu()
 	if w.appearanceStop != nil {
 		w.appearanceStop()
 		w.appearanceStop = nil
@@ -615,13 +618,13 @@ func (w *Window) rawText(ctx app.TextInputContext) *app.TextInput {
 		w.clearPreedit()
 		return w.tabsListText()
 	}
+	if w.menu || w.winMenu != nil || w.tabMenu != nil || w.termMenu != nil {
+		w.clearPreedit()
+		return nil
+	}
 	if w.showingSettings() {
 		w.clearPreedit()
 		return w.preferencesText(ctx)
-	}
-	if w.menu || w.tabMenu != nil || w.termMenu != nil {
-		w.clearPreedit()
-		return nil
 	}
 	if w.prompt != nil {
 		w.clearPreedit()
@@ -645,7 +648,7 @@ func (w *Window) rawText(ctx app.TextInputContext) *app.TextInput {
 }
 
 func (w *Window) scroll(e gfx.ScrollEvent) gfx.EventResult {
-	if w.about != nil || w.renaming != nil || w.question != nil || w.tabMenu != nil || w.termMenu != nil {
+	if w.about != nil || w.renaming != nil || w.question != nil || w.winMenu != nil || w.tabMenu != nil || w.termMenu != nil {
 		return gfx.EventResult{Handled: true}
 	}
 	if w.pal != nil {

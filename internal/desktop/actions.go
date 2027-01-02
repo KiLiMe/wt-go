@@ -275,6 +275,12 @@ func (w *Window) key(e gfx.KeyEvent) gfx.EventResult {
 		}
 		return gfx.EventResult{}
 	}
+	if w.winMenu != nil {
+		if !e.Release {
+			w.windowMenuKey(e)
+		}
+		return gfx.EventResult{Handled: true, Repaint: true}
+	}
 	if w.tabMenu != nil {
 		if !e.Release {
 			w.tabMenuKey(e)
@@ -463,14 +469,17 @@ func (w *Window) shortcutKey(e gfx.KeyEvent) gfx.EventResult {
 	// Popup menus capture printable letters here because OnShortcut sees a
 	// letter before the text system does; forwarding it to the menu keeps
 	// first-letter navigation working from the real keyboard and headless.
-	if w.tabMenu != nil || w.termMenu != nil {
+	if w.winMenu != nil || w.tabMenu != nil || w.termMenu != nil {
 		if e.Text != "" && e.Modifiers&(gfx.ModifierControl|gfx.ModifierAlt|gfx.ModifierMeta) == 0 {
 			if e.Repeat {
 				return gfx.EventResult{Handled: true}
 			}
-			if w.termMenu != nil {
+			switch {
+			case w.winMenu != nil:
+				w.windowMenuKey(gfx.KeyEvent{Text: e.Text})
+			case w.termMenu != nil:
 				w.terminalMenuKey(gfx.KeyEvent{Text: e.Text})
-			} else {
+			default:
 				w.tabMenuKey(gfx.KeyEvent{Text: e.Text})
 			}
 			return gfx.EventResult{Handled: true, Repaint: true}
