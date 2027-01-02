@@ -36,6 +36,10 @@ func Run() int {
 	// stay silent instead of writing to a stderr nobody can see.
 	cleanupLog := startDesktopLog(sys.OpenLog)
 	defer cleanupLog()
+	// Started after the log is ready so a listen failure lands in vivaterm.log.
+	// Only the window process reaches this point; CLI commands returned above.
+	stopProfile := startProfileFromEnv()
+	defer stopProfile()
 	defer func() {
 		if r := recover(); r != nil {
 			reportCrash(r)

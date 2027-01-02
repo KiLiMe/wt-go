@@ -96,7 +96,7 @@
 | ADR-86 | Win10 自绘标题栏的顶部 1px 归 mygo：让出客户区第 0 行并用黑刷露出 DWM 的边框线 | legacy 历史（Viva 自绘标题栏） |
 | ADR-87 | 默认字体先点名常见等宽族、泛名兜底，不把 `monospace` 交给 fontconfig 按语言打分 | 有效 |
 | ADR-88 | 字体普查固定字号，外观页菜单先用自报等宽预填 | legacy 历史（Viva 无普查弹层） |
-| ADR-89 | 开发者剖析走 `WTGO_PPROF` 的本机 pprof，不扩 MCP | legacy 历史（Viva 版未接 pprof） |
+| ADR-89 | 开发者剖析走 `WTGO_PPROF` 的本机 pprof，不扩 MCP | legacy 历史（Viva 版由 C1 以独立新入口 `VIVATERM_PPROF` 提供，非旧名兼容） |
 | ADR-90 | 窗口化时标签栏比最大化高 8 DIP，tab 底对齐：复刻 Windows Terminal 的 40/32 | legacy 历史（Viva 标题栏固定 38 DIP） |
 | ADR-91 | 模态浮层仅激活键（Enter/Esc/首字母）忽略 `e.Repeat`，方向键导航 repeat 保留；`modalOwner` 记录当前模态/native 文本上下文消费的键，上下文关闭/切换时转入 `swallowModalKeys`，其 repeat/release 被吞到 release 或下一次 fresh 非 repeat 按下（覆盖按钮/背景关闭、设置/查找/调色板/重命名文本输入） | 有效 |
 | ADR-92 | 剪贴板 `ask` 预览取请求时文本、允许时重读当前剪贴板；Kitty list-only 空剪贴板返回空成功列表；队列上限 16 | 有效 |
@@ -147,7 +147,7 @@
 - **子进程与关闭确认（ADR-19/25/39/59）**：Windows 将自身加入带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 与 `BREAKAWAY_OK` 的 Job Object（重置重启时脱离）；关闭确认读取内核子进程信息判断（不下探到程序自己 fork 的外部工具），`confirmClose` 为 `never` 时跳过整轮扫描。
 - **便携模式（ADR-83）**：exe 同目录存在 `data` 目录即便携版，配置/日志/崩溃日志均收进 `data/{config,logs,crashes}`；Viva 版由 `internal/sys` 的 `DataDir/ConfigDir/LogDir/CrashDir` 统一提供，便携包在 `tools/vivabuild` 中保留已有 `data/`。
 - **诊断与日志（ADR-20..22, 27, 68）**：panic 写 `crash-*.log` 后重抛；已知故障统一走 `internal/fault` 编号；`vivaterm diag [--json] [--redact]` 检查原生库、设置、shell/profile、便携/ConPTY 等；Linux 额外以纯 Go 动态加载静态探测文字栈 Pango/PangoCairo/Cairo/GObject/fontconfig、按后端要求的 XCB/GTK3、可选 Vulkan、Wayland/X11 会话与后端（E306 条件必需库缺失、E307 无可用显示后端；CJK 仅提示不实检；非 Linux 不检查）；桌面仅在 `vivaterm.log` 打开成功后安装 Viva diagnostics handler（Info+，写入 `vivaterm: viva ...`，重复 1 秒内合并，已有监听器不替换，退出清理）；`OnTransparentChange` 变化或设置页 `apply` 修改 `backgroundOpacity` 时写应用日志 `vivaterm: transparency active/inactive ...`（非 Viva 诊断；1→<1 立即记录、<1→1 重置后再次启用重新记录，同状态不刷屏，值为进入状态时值），硬件渲染器成功无法从日志确认；`vivaterm mcp` 只走 stdio（JSON-RPC 2.0），提供 diag/status/settings/profiles/log 工具与两个资源；`version` 显示构建版本及 `(packaged 0.5.2)`。
-- **性能剖析（ADR-89）**：`WTGO_PPROF` 的 `internal/app/pprof.go` 是 legacy 实现，Viva 主程序未接该本地 pprof 入口；需要剖析时以 Viva `frametrace`/内置帧率读数与 Go 工具链为准。
+- **本机 pprof（ADR-89/110）**：legacy 的 `WTGO_PPROF`（`internal/app/pprof.go`）是历史实现；Viva 主程序按 ADR-110 的 `VIVATERM_*` 命名提供独立新入口 `VIVATERM_PPROF`（不兼容旧名）：仅 `desktop.Run` 窗口进程在日志就绪后且变量非空时按用户地址启动 `net/http/pprof`（默认 mux），空值/未设置不监听，CLI `diag`/`mcp`/`version` 不启动；监听/端口失败只写 `vivaterm: the profile server on <地址>: <原因>` 到 `vivaterm.log` 且不阻塞窗口；只按用户给定地址监听，文档明确它是无认证/TLS 的本机调试入口，不应暴露公网；`startProfileServer` 返回实际地址与幂等 stop 便于测试（`127.0.0.1:0`、`/debug/pprof/` 200）。
 - **Linux 字体渲染（ADR-32）**：ADR-32 的 fontconfig `rgba=none` 属于 legacy cairo/GTK 渲染路径；Viva 使用自身文本渲染，`internal/sys/textcolor_linux.go` 的规则仅供共享兼容/测试保留，不作为当前 Linux 启动步骤。
 
 ### 设置、外观与交互设计（ADR-10..17, 23..26, 29..31, 34..38, 43..56, 60..67, 74..80, 85, 91..98, 100..107）
