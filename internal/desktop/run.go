@@ -191,6 +191,7 @@ func run(dir string, args []string) error {
 		window.native = native
 		window.CloseWindow = native.Close
 		window.syncTitle()
+		window.restoreFullscreen(native.SetFullscreen)
 		_ = native.SetAlwaysOnTop(window.settings.AlwaysOnTop)
 		return nil
 	})

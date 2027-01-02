@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -317,11 +318,12 @@ func TestWindowState(t *testing.T) {
 	}
 	defer w.Close()
 	cfg := w.Config()
-	if cfg.Width != 800 || cfg.Height != 500 || cfg.Maximized != true || cfg.Origin == nil || cfg.Origin.X != 120 || cfg.Origin.Y != 80 {
-		t.Fatalf("config geometry = %dx%d max=%v origin=%+v", cfg.Width, cfg.Height, cfg.Maximized, cfg.Origin)
+	wantMax := windowMaximizeSupported(runtime.GOOS)
+	if cfg.Width != 800 || cfg.Height != 500 || cfg.Maximized != wantMax || cfg.Origin == nil || cfg.Origin.X != 120 || cfg.Origin.Y != 80 {
+		t.Fatalf("config geometry = %dx%d max=%v origin=%+v (want max=%v)", cfg.Width, cfg.Height, cfg.Maximized, cfg.Origin, wantMax)
 	}
-	w.frameChanged(gfx.Rect{X: 30, Y: 40, Width: 900, Height: 620})
 	w.maximizedChanged(false)
+	w.frameChanged(gfx.Rect{X: 30, Y: 40, Width: 900, Height: 620})
 	w.Close()
 	var states windowStates
 	data, ok, err := sys.ReadWindowState()

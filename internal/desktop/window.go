@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -77,6 +78,8 @@ type Window struct {
 	settingsData           []byte
 	state                  windowState
 	stateWritten           time.Time
+	maximized              bool
+	fullscreen             bool
 	profiles               []profile.Profile
 	device, defaultProfile profile.Profile
 	inv                    app.Invalidator
@@ -136,6 +139,11 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 	if restore {
 		state = loadWindowState()
 	}
+	if !windowMaximizeSupported(runtime.GOOS) {
+		// Viva ignores Config.Maximized and never reports OnMaximize on macOS;
+		// do not keep a saved flag the platform cannot restore or observe.
+		state.Maximized = false
+	}
 	w := &Window{
 		colors:     colors,
 		ui:         resolveChrome(settings, colors),
@@ -143,6 +151,7 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 		settings:   settings,
 		explicit:   len(args) > 0,
 		state:      state,
+		maximized:  state.Maximized,
 		fontSource: fonts,
 	}
 	language(settings.Language)
@@ -294,7 +303,7 @@ func (w *Window) Config() app.Config {
 		OnTransparentChange: w.transparentChanged,
 		OnCloseRequest:      w.requestClose, OnWake: w.wake,
 		OnPointer: w.windowPointer, OnActivate: w.windowActivated, OnDeactivate: w.windowDeactivated, OnFocusLost: w.windowFocusLost,
-		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged,
+		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged, OnFullscreen: w.fullscreenChanged,
 		WindowTransparency: func() bool {
 			return w.opacity(w.settings.BackgroundOpacity) < 1
 		},
