@@ -310,7 +310,6 @@ func TestRowRunsCacheIdentityAndWideCells(t *testing.T) {
 	if v.textBuilds <= beforeSearch {
 		t.Fatal("search span did not invalidate row cache")
 	}
-	_ = ident
 }
 
 func TestTextIdentityUniqueAcrossViewsAndFallback(t *testing.T) {

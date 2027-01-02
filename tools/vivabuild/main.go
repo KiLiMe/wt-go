@@ -181,10 +181,32 @@ func buildDarwin(arch, root string) (err error) {
 	if err := writeFileList(tmp); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(out); err != nil {
+	return replaceDir(tmp, out)
+}
+
+// replaceDir swaps newDir into oldDir while keeping the previous tree until
+// the new one is in place, so a failed rename does not destroy the last build.
+func replaceDir(newDir, oldDir string) error {
+	if _, err := os.Stat(oldDir); os.IsNotExist(err) {
+		return os.Rename(newDir, oldDir)
+	} else if err != nil {
 		return err
 	}
-	return os.Rename(tmp, out)
+	backup, err := os.MkdirTemp(filepath.Dir(oldDir), ".vivaterm-backup-*")
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(backup); err != nil {
+		return err
+	}
+	if err := os.Rename(oldDir, backup); err != nil {
+		return err
+	}
+	if err := os.Rename(newDir, oldDir); err != nil {
+		_ = os.Rename(backup, oldDir)
+		return err
+	}
+	return os.RemoveAll(backup)
 }
 
 func copyFile(src, dst string) error {

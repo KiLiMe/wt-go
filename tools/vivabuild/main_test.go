@@ -56,6 +56,53 @@ func TestAssetsIncludeThirdPartyLicenses(t *testing.T) {
 	}
 }
 
+func TestReplaceDirSwapsBuildAndCleansBackup(t *testing.T) {
+	root := t.TempDir()
+	out := filepath.Join(root, "darwin-arm64")
+	if err := os.MkdirAll(filepath.Join(out, "old"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	tmp, err := os.MkdirTemp(root, ".vivaterm-darwin-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(tmp, "new"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceDir(tmp, out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "new")); err != nil {
+		t.Fatalf("new tree missing after replace: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "old")); !os.IsNotExist(err) {
+		t.Fatalf("old tree survived replace: %v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"darwin-arm64"}) {
+		t.Fatalf("build root entries = %v, want only darwin-arm64", names)
+	}
+
+	fresh := filepath.Join(root, "darwin-amd64")
+	src := filepath.Join(root, ".source")
+	if err := os.MkdirAll(src, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceDir(src, fresh); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("fresh target missing after replace: %v", err)
+	}
+}
+
 func TestDarwinPackagingRequiresMacOSHost(t *testing.T) {
 	for _, host := range []string{"linux", "windows"} {
 		err := hostBuildError("darwin", host)

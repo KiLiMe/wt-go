@@ -50,7 +50,7 @@ var about = map[Code]string{
 	BadSettings:   "settings.json is not JSON settings; the copy is kept and the defaults are used",
 	BadField:      "A field of settings.json is out of range; the defaults are used",
 	BadKeybinding: "A keybinding names a key vivaterm cannot read; that one binding is dropped, the rest work",
-	BadFont:       "The font family list is missing, proportional, invalid, or over the fallback limit; skipped entries fall back to monospace",
+	BadFont:       "The font family list was partly skipped (non-monospace, invalid, or over the fallback limit) or has no usable monospace family; remaining families are used, or the built-in monospace as a last resort",
 	SettingsWrite: "settings.json could not be written, so the profiles the window found are not in the file",
 	SettingsGone:  "settings.json could not be deleted, so the reset left the file in place",
 	Relaunch:      "the window could not start again after the settings were deleted",

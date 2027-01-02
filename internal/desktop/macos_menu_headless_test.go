@@ -231,6 +231,23 @@ func TestMacMenuFileActionsBlockedByModal(t *testing.T) {
 		t.Fatal("settings popup was dismissed by a blocked File menu action")
 	}
 	w.prefs.popup = nil
+	// Settings keybinding recording also blocks File actions.
+	w.prefs.recording = "test"
+	tabs, active = len(w.tabs.Tabs), w.tabs.Active
+	invokeBlocked("settings recording", tabs, active)
+	if w.prefs == nil || w.prefs.recording != "test" {
+		t.Fatalf("settings recording changed: prefs=%v recording=%q", w.prefs != nil, w.prefs.recording)
+	}
+	w.prefs.recording = ""
+
+	// A plain settings page has no popup or recording and still allows global
+	// File actions, matching shortcutKey's modal rules.
+	tabs = len(w.tabs.Tabs)
+	macMenuItem(t, w, locales.File(), action.Title(action.TabNew)).OnSelect()
+	s.Frame()
+	if len(w.tabs.Tabs) != tabs+1 {
+		t.Fatalf("File New Tab on plain settings changed tabs to %d, want %d", len(w.tabs.Tabs), tabs+1)
+	}
 	w.closePreferences()
 	s.Frame()
 }

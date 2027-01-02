@@ -199,6 +199,9 @@ func TestTerminalPaneCloseOthersKeepsHeldKey(t *testing.T) {
 		t.Fatal("no focused terminal tab")
 	}
 	origID := tab.Focus.ID
+	// split reuses defaultProfile; give the new pane a plain shell so it does
+	// not rerun the key-log script and truncate the original pane's log.
+	w.defaultProfile = profile.Profile{Name: "other", Command: "/bin/sh", Args: []string{"-c", "cat"}}
 	if err := w.split(layout.SideBySide); err != nil {
 		t.Fatal(err)
 	}

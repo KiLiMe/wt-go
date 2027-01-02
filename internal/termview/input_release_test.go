@@ -90,10 +90,16 @@ func TestKeyReleasesFollowKittyKeyboardEventTypes(t *testing.T) {
 	})
 }
 
-// TestKeyReleasesThroughViva drives the real Viva keyboard path: KeyReleases
-// makes printable keys raw presses/releases and keeps input-method text on
-// the text event path, without typing the letter twice.
+// TestKeyReleasesThroughViva drives the real Viva keyboard path where
+// KeyReleases defaults to true (Linux/Windows): printable keys are raw
+// presses/releases and input-method text stays on the text event path
+// without typing the letter twice. macOS defaults KeyReleases to false so
+// printable input goes through Viva's text insertion path there; the Kitty
+// flag release path is covered by TestKeyReleasesThroughVivaWithKittyFlags.
 func TestKeyReleasesThroughViva(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("default macOS keeps KeyReleases off; Kitty release path is tested in TestKeyReleasesThroughVivaWithKittyFlags")
+	}
 	script := rawKeyScript("", 4) // Shift+a (A) + IME commit ("你")
 	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, terminal.Hooks{}, func() {})
 	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
@@ -209,8 +215,9 @@ func TestKittyFlagsUseRawCSIU(t *testing.T) {
 }
 
 func TestKeyReleasesThroughVivaWithKittyFlags(t *testing.T) {
-	// Flags 2 (event types) switch dynamic macOS KeyReleases on; the press is
-	// text and the release is the Kitty release sequence through Viva.
+	// Flags 2 (event types) keep/enable KeyReleases on every platform,
+	// including macOS's dynamic switch; the press is text and the release is
+	// the Kitty release sequence through Viva.
 	want := "a\x1b[97;1:3u"
 	script := rawKeyScript("\033[>2u", len(want))
 	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, terminal.Hooks{}, func() {})

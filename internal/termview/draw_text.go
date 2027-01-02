@@ -221,7 +221,6 @@ func (v *View) hashTextRow(colors *vt.Colors, cells []vt.Cell, cols, row int, w,
 		hh.u32(math.Float32bits(tc.weight))
 		hh.bool(tc.italic)
 		hh.i32(tc.underline)
-		hh.color(tc.ulColor)
 		hh.bool(tc.strike)
 		hh.bool(tc.over)
 		// Blink is ignored visually (as in the legacy view), so it is not in

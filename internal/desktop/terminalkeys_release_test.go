@@ -18,6 +18,9 @@ import (
 	"vivaterm/internal/termview"
 )
 
+// writeKeyLogScript writes a raw-mode script that logs stdin bytes to logPath.
+// Each session must use its own logPath: two panes running the same script
+// would truncate each other's log when cat opens it.
 func writeKeyLogScript(t *testing.T, logPath string) string {
 	t.Helper()
 	script := filepath.Join(t.TempDir(), "keys.sh")
@@ -38,7 +41,25 @@ func openKeyLogTerminal(t *testing.T, cfg store.Settings, logPath string) (*Wind
 	}) {
 		t.Fatalf("key log terminal did not start: %q", view.Session.Contents())
 	}
+	waitKeyLogReady(t, logPath)
 	return w, s, view
+}
+
+// waitKeyLogReady waits until the shell has redirected cat to the log file.
+// After that no other process reads the PTY, so bytes sent by the test queue
+// in the kernel until cat consumes them.
+func waitKeyLogReady(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("key log %q was not opened", path)
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func waitKeyLogContains(t *testing.T, path, want string) {
@@ -156,6 +177,7 @@ func openTwoKeyLogTabs(t *testing.T, cfg store.Settings, logA, logB string) (*Wi
 	}) {
 		t.Fatalf("second terminal did not start: %q", viewB.Session.Contents())
 	}
+	waitKeyLogReady(t, logB)
 	for i, tab := range w.tabs.Tabs {
 		if tab == tabA {
 			w.activateTab(i)
@@ -300,6 +322,7 @@ func TestTerminalHeldKeySwitchTabRepeatDropped(t *testing.T) {
 	}) {
 		t.Fatalf("second terminal did not start: %q", second.Session.Contents())
 	}
+	waitKeyLogReady(t, log2)
 	// A repeat for the old view's held key must not reach the new terminal.
 	w.key(gfx.KeyEvent{Key: gfx.KeyUnknown, Text: "c", Typed: "c", Repeat: true})
 	w.key(gfx.KeyEvent{Key: gfx.KeyUnknown, Text: "x", Typed: "x"})

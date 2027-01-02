@@ -82,6 +82,7 @@ func TestURLAtLineProduction(t *testing.T) {
 		{"see (http://x.org/y), now", "x.org", "http://x.org/y"},
 		{"https://u:p@example.com:8080/a_b~c%20d?x=1&y=2#frag;z,w!v$*q(r)[s]-./", "example", "https://u:p@example.com:8080/a_b~c%20d?x=1&y=2#frag;z,w!v$*q(r)[s]-./"},
 		{"https://[::1]:8080/a", "::1", "https://[::1]:8080/a"},
+		{"https://example.com/a+b", "example", "https://example.com/a+b"},
 		{"HTTPS://Example.COM/A", "Example", "HTTPS://Example.COM/A"},
 		{"file:///tmp/a", "tmp", "file:///tmp/a"},
 		{"mailto:me@example.com", "me@", "mailto:me@example.com"},
