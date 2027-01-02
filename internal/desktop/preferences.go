@@ -331,8 +331,8 @@ func (w *Window) drawPreferences(c *gfx.Canvas, size gfx.Size) {
 		// A validation error stays above the page, red and readable, while the
 		// draft itself stays untouched for the person to correct.
 		ban := gfx.Rect{X: x, Y: top, Width: width, Height: 34}
-		c.Rounded(ban, 6, t.danger.WithAlpha(.14))
-		c.RoundedBorder(ban, 6, 1, t.danger.WithAlpha(.5), t.danger.WithAlpha(.14))
+		c.Rounded(ban, 6, withAlpha(t.danger, .14))
+		c.RoundedBorder(ban, 6, 1, withAlpha(t.danger, .5), withAlpha(t.danger, .14))
 		c.LabelOrEllipsis(p.validation, gfx.Rect{X: ban.X + 10, Y: ban.Y, Width: ban.Width - 20, Height: ban.Height}, gfx.TextStyle{Size: 12, Color: t.danger})
 		top += 40
 	}

@@ -113,7 +113,7 @@ func (pg *pageCtx) reveal(key string, row gfx.Rect) {
 		return
 	}
 	shade := 1 - float32(elapsed)/(float32(700*time.Millisecond))
-	pg.c.Rounded(row, 6, pg.t.accent.WithAlpha(.18*shade))
+	pg.c.Rounded(row, 6, withAlpha(pg.t.accent, .18*shade))
 }
 
 func (pg *pageCtx) text(r gfx.Rect, key, label, placeholder, initial string, readonly bool) {
@@ -336,6 +336,12 @@ func drawMarkAlpha(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, comm
 	if alpha <= 0 {
 		alpha = 1
 	}
+	// Chrome colors already carry the effective window opacity; raw profile
+	// colors must receive the same factor once so marks fade with the window.
+	opacity := t.background.Alpha
+	if opacity <= 0 {
+		opacity = 1
+	}
 	mark := icon
 	if mark == "" {
 		mark = profile.IconFor(store.Profile{Command: command, Icon: icon})
@@ -343,11 +349,11 @@ func drawMarkAlpha(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, comm
 	if glyph := profile.Glyph(mark); glyph != "" {
 		face, ink := t.border, t.text
 		if color != "" {
-			face = gfx.RGB24(palette.Mark(color, 0xcccccc))
+			face = withAlpha(gfx.RGB24(palette.Mark(color, 0xcccccc)), opacity)
 			ink = readableOn(face, t.background, t.text)
 		}
 		if alpha < 1 {
-			face = face.WithAlpha(face.Alpha * alpha)
+			face.Alpha *= alpha
 		}
 		c.Rounded(r, r.Width*.3, face)
 		c.LabelCenter(glyph, r, gfx.TextStyle{Size: min(r.Height-2, r.Width*.72), Color: ink})
@@ -357,7 +363,7 @@ func drawMarkAlpha(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, comm
 		if ic, ok := icons.Preset(key); ok {
 			// The preset brings its own face and mark colors; DrawIcon's tint
 			// only contributes alpha to layered icons.
-			c.DrawIcon(ic, r, gfx.RGBA(255, 255, 255, alpha))
+			c.DrawIcon(ic, r, gfx.RGBA(255, 255, 255, alpha*opacity))
 			return
 		}
 	}
@@ -365,11 +371,11 @@ func drawMarkAlpha(c *gfx.Canvas, r gfx.Rect, icon, color string, t chrome, comm
 	// terminal mark on the profile's color, as main's tab mark does.
 	face, ink := t.border, t.text
 	if color != "" {
-		face = gfx.RGB24(palette.Mark(color, 0xcccccc))
+		face = withAlpha(gfx.RGB24(palette.Mark(color, 0xcccccc)), opacity)
 		ink = readableOn(face, t.background, t.text)
 	}
 	if alpha < 1 {
-		face = face.WithAlpha(face.Alpha * alpha)
+		face.Alpha *= alpha
 	}
 	c.Rounded(r, r.Width*.3, face)
 	size := r.Width * .62
@@ -386,9 +392,11 @@ func (pg *pageCtx) drawPreview() {
 	if !ok {
 		colors = w.colors
 	}
-	bg := gfx.RGB24(colors.Background).Mix(t.background, float32(1-w.opacity(s.BackgroundOpacity)))
-	fg := gfx.RGB24(colors.Foreground)
-	cursorColor := gfx.RGB24(colors.Cursor)
+	op := w.effectiveOpacity()
+	baseChrome := resolveChrome(s, w.colors)
+	bg := w.fade(gfx.RGB24(colors.Background).Mix(baseChrome.background, float32(1-op)))
+	fg := w.fade(gfx.RGB24(colors.Foreground))
+	cursorColor := w.fade(gfx.RGB24(colors.Cursor))
 	height := float32(118)
 	box := gfx.Rect{X: pg.x, Y: pg.y, Width: pg.width, Height: height}
 	pg.cards = append(pg.cards, box)
@@ -426,7 +434,7 @@ func (pg *pageCtx) drawPreview() {
 	if swatch > 3 {
 		for row := 0; row < 2; row++ {
 			for i := 0; i < 8; i++ {
-				col := gfx.RGB24(colors.Palette[row*8+i])
+				col := w.fade(gfx.RGB24(colors.Palette[row*8+i]))
 				r := gfx.Rect{X: box.X + padX + float32(i)*(swatch+4), Y: box.Y + box.Height - padY/2 - float32(2-row)*(swatch+3) - swatch, Width: swatch, Height: swatch}
 				pg.c.Rounded(r, 3, col)
 				pg.c.RoundedBorder(r, 3, 1, t.cardLine, col)

@@ -71,13 +71,12 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 	if t := w.settings.Theme; t == "" || t == "system" {
 		// Follow the desktop's light or dark look while the appearance changes
 		// under the window.
-		w.ui = resolveChrome(w.settings, w.colors).withOpacity(w.opacity(w.settings.BackgroundOpacity))
+		w.ui = resolveChrome(w.settings, w.colors).withOpacity(w.effectiveOpacity())
 	}
 	if w.showFrames {
 		w.meter.tick(time.Now())
 		c.RequestFrame()
 	}
-	c.Fill(gfx.Rect{Width: size.Width, Height: size.Height}, w.chrome().background)
 	for i, t := range w.tabs.Tabs {
 		if i != w.tabs.Active || w.isSettingsTab(t) || w.hasOverlay() {
 			for _, v := range w.views.All(t) {
@@ -96,6 +95,10 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 		w.panes(c, tab)
 	} else {
 		w.focus = 0
+		room := rectangle(w.room)
+		if room.Height > 0 {
+			c.Fill(room, w.chrome().background)
+		}
 		if button(c, w.chrome(), gfx.Item(2), gfx.Rect{X: size.Width/2 - 80, Y: size.Height/2 - 18, Width: 160, Height: 36}, locales.NewTab(), locales.NewTab()) {
 			w.setError(w.openTab(w.defaultProfile))
 			c.RequestFrame()
@@ -142,8 +145,8 @@ func (w *Window) paint(c *gfx.Canvas, size gfx.Size) {
 		c.PushLayer(layError)
 		defer c.PopLayer()
 		b := gfx.Rect{Y: size.Height - 28, Height: 28, Width: size.Width}
-		c.Fill(b, gfx.RGB24(0x662e32))
-		c.LabelOrEllipsis(w.err.Error(), b, gfx.TextStyle{Size: 13, Color: gfx.RGB24(0xffffff)})
+		c.Fill(b, w.fade(gfx.RGB24(0x662e32)))
+		c.LabelOrEllipsis(w.err.Error(), b, gfx.TextStyle{Size: 13, Color: w.fade(gfx.RGB24(0xffffff))})
 	}
 }
 
@@ -263,10 +266,13 @@ func (w *Window) panes(c *gfx.Canvas, t *pane.Tab) {
 		if d.Dir == layout.Stacked {
 			cursor = gfx.PointerCursorResizeVertical
 		}
-		c.HitWithOptions(id, rectangle(d.Line), "Resize", gfx.HitOptions{Cursor: cursor, SkipFocus: true})
+		line := rectangle(d.Line)
+		c.HitWithOptions(id, line, "Resize", gfx.HitOptions{Cursor: cursor, SkipFocus: true})
+		fill := w.chrome().background
 		if c.Hovered() == id || c.Pressed() == id {
-			c.Fill(rectangle(d.Line), gfx.RGB24(0x75c5fa))
+			fill = w.fade(gfx.RGB24(0x75c5fa))
 		}
+		c.Fill(line, fill)
 		if e, ok := c.PointerOn(id); ok {
 			pos := e.X
 			if d.Dir == layout.Stacked {

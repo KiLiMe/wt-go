@@ -34,6 +34,12 @@ func (v *View) ClearPreedit() {
 	v.preedit = app.TextState{}
 }
 
+// imageFade is Viva's DrawBitmapShaded fade (1-opacity), so terminal images
+// fade with the same effective opacity as the rest of the view.
+func (v *View) imageFade() float32 {
+	return 1 - v.opacity()
+}
+
 // preeditColor is the terminal's current default foreground, faded with the
 // view's opacity so a composition matches committed grid text. Viva's
 // TextInput has no background or selection-color field; its terminal preedit

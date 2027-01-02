@@ -65,7 +65,7 @@ func (w *Window) drawRename(c *gfx.Canvas, size gfx.Size) {
 	c.PushLayer(layOverlay)
 	defer c.PopLayer()
 	screen := gfx.Rect{Width: size.Width, Height: size.Height}
-	c.Fill(screen, gfx.RGBA(0, 0, 0, .56))
+	c.Fill(screen, w.scrim(.56))
 	c.HitWithOptions(renameID("backdrop"), screen, locales.RenameTab(), gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	if c.Clicked(renameID("backdrop")) {
 		w.cancelRename()

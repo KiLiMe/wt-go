@@ -172,6 +172,13 @@ func linear(v float32) float64 {
 	return math.Pow((f+.055)/1.055, 2.4)
 }
 
+// withAlpha multiplies a color's alpha by factor, preserving any alpha the
+// color already carries from the window opacity.
+func withAlpha(c gfx.Color, factor float32) gfx.Color {
+	c.Alpha *= factor
+	return c
+}
+
 // withOpacity scales every color's alpha by the window's opacity.
 func (c chrome) withOpacity(opacity float64) chrome {
 	if opacity >= 1 || opacity <= 0 {

@@ -31,6 +31,7 @@ type Window struct {
 	menuX                  float32
 	colors                 palette.Colors
 	ui                     chrome
+	transparentActive      bool
 	watch                  *app.DirectoryWatch
 	found                  []profile.Found
 	CloseWindow            func()
@@ -59,6 +60,7 @@ type Window struct {
 	tabsList               *tabsListState
 	tabStrip               tabStripState
 	stripGeom              stripGeometry
+	stripCorners           [2]stripCornerCache
 	tabDrag                *tabDragState
 	lastFocused            gfx.ID
 	lastSettingsFocus      gfx.ID
@@ -134,7 +136,7 @@ func openWindow(settings store.Settings, args []string, dir string, restore bool
 	}
 	w := &Window{
 		colors:     colors,
-		ui:         resolveChrome(settings, colors).withOpacity(opacityOf(settings.BackgroundOpacity)),
+		ui:         resolveChrome(settings, colors),
 		startDir:   dir,
 		settings:   settings,
 		explicit:   len(args) > 0,
@@ -285,9 +287,10 @@ func (w *Window) Config() app.Config {
 		Transparent:    true,
 		WindowControls: w.captionStyle,
 		MinWidth:       minWindowWidth, MinHeight: 180,
-		Invalidator:    &w.inv,
-		Delivery:       &w.delivery,
-		OnCloseRequest: w.requestClose, OnWake: w.wake,
+		Invalidator:         &w.inv,
+		Delivery:            &w.delivery,
+		OnTransparentChange: w.transparentChanged,
+		OnCloseRequest:      w.requestClose, OnWake: w.wake,
 		OnPointer: w.windowPointer, OnActivate: w.windowActivated, OnDeactivate: w.windowDeactivated, OnFocusLost: w.windowFocusLost,
 		OnFrameChange: w.frameChanged, OnMaximize: w.maximizedChanged,
 		WindowTransparency: func() bool {

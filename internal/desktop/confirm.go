@@ -155,7 +155,7 @@ func (w *Window) drawQuestion(c *gfx.Canvas, size gfx.Size) {
 	c.PushLayer(layOverlay)
 	defer c.PopLayer()
 	screen := gfx.Rect{Width: size.Width, Height: size.Height}
-	c.Fill(screen, gfx.RGBA(0, 0, 0, .56))
+	c.Fill(screen, w.scrim(.56))
 	c.HitWithOptions(controlID(100), screen, q.title, gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	width := min(size.Width-24, float32(460))
 	height := float32(164)

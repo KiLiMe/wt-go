@@ -91,14 +91,18 @@ func (v *View) drawPadExtension(c *gfx.Canvas, pads []padRow, pane, bounds gfx.R
 			c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: ry, Width: padR, Height: h}, v.fade(color(last.c)))
 		}
 	}
+	base := v.fade(gfx.RGB24(v.Background))
 	vertical := func(row padRow, y0, y1 float32) {
 		if y1 <= y0 || len(row.spans) == 0 || !extends(row) {
 			return
 		}
-		for _, sp := range row.spans {
-			if sp.cursor {
-				continue
+		x := pane.X
+		fill := func(x0, x1 float32, col gfx.Color) {
+			if x1 > x0 {
+				c.Fill(gfx.Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}, col)
 			}
+		}
+		for _, sp := range row.spans {
 			x0 := bounds.X + float32(sp.x0)*w
 			x1 := bounds.X + float32(sp.x1)*w
 			if sp.x0 == 0 {
@@ -107,39 +111,164 @@ func (v *View) drawPadExtension(c *gfx.Canvas, pads []padRow, pane, bounds gfx.R
 			if sp.x1 >= cols {
 				x1 = pane.X + pane.Width
 			}
-			c.Fill(gfx.Rect{X: x0, Y: y0, Width: x1 - x0, Height: y1 - y0}, v.fade(color(sp.c)))
+			if x0 > x {
+				fill(x, x0, base)
+			}
+			if sp.cursor {
+				fill(x0, x1, base)
+			} else {
+				fill(x0, x1, v.fade(color(sp.c)))
+			}
+			x = max(x, x1)
+		}
+		if x < pane.X+pane.Width {
+			fill(x, pane.X+pane.Width, base)
 		}
 	}
 	vertical(pads[0], pane.Y, bounds.Y)
-	vertical(pads[len(pads)-1], bounds.Y+float32(rows)*h, pane.Y+pane.Height)
+	vertical(pads[len(pads)-1], bounds.Y+bounds.Height, pane.Y+pane.Height)
 }
 
-// drawBackgrounds draws every cell background and selection highlight in one
-// pass, before the below-text image layer.
-func (v *View) drawBackgrounds(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bounds gfx.Rect, cols, rows int, w, h float32, selection uint32) {
+// drawPaddingBackground paints the pane padding with the palette background,
+// skipping only the padding areas that PaddingColor extension fills, so no
+// padding pixel receives two semi-transparent layers.
+func (v *View) drawPaddingBackground(c *gfx.Canvas, pads []padRow, pane, bounds gfx.Rect, cols, rows int, w, h float32, doExtend, always bool) {
+	if pane.Width <= 0 || pane.Height <= 0 {
+		return
+	}
+	base := v.fade(gfx.RGB24(v.Background))
+	padL := max(bounds.X-pane.X, 0)
+	padR := max(pane.X+pane.Width-(bounds.X+bounds.Width), 0)
+	padT := max(bounds.Y-pane.Y, 0)
+	padB := max(pane.Y+pane.Height-(bounds.Y+bounds.Height), 0)
+	fillTop := func() {
+		if padT > 0 {
+			c.Fill(gfx.Rect{X: pane.X, Y: pane.Y, Width: pane.Width, Height: padT}, base)
+		}
+	}
+	fillBottom := func() {
+		if padB > 0 {
+			c.Fill(gfx.Rect{X: pane.X, Y: bounds.Y + bounds.Height, Width: pane.Width, Height: padB}, base)
+		}
+	}
+	if !doExtend || len(pads) == 0 {
+		fillTop()
+		fillBottom()
+		if padL > 0 {
+			c.Fill(gfx.Rect{X: pane.X, Y: bounds.Y, Width: padL, Height: bounds.Height}, base)
+		}
+		if padR > 0 {
+			c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: bounds.Y, Width: padR, Height: bounds.Height}, base)
+		}
+		return
+	}
+	extends := func(row padRow) bool { return always || row.filled }
+	if !extends(pads[0]) {
+		fillTop()
+	}
+	if !extends(pads[len(pads)-1]) {
+		fillBottom()
+	}
+	for y := 0; y < rows && y < len(pads); y++ {
+		ry := bounds.Y + float32(y)*h
+		row := pads[y]
+		ext := extends(row) && len(row.spans) > 0
+		leftCovered := ext && row.spans[0].x0 == 0 && !row.spans[0].cursor
+		rightCovered := ext && row.spans[len(row.spans)-1].x1 >= cols && !row.spans[len(row.spans)-1].cursor
+		if padL > 0 && !leftCovered {
+			c.Fill(gfx.Rect{X: pane.X, Y: ry, Width: padL, Height: h}, base)
+		}
+		if padR > 0 && !rightCovered {
+			c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: ry, Width: padR, Height: h}, base)
+		}
+	}
+	usedBottom := bounds.Y + float32(rows)*h
+	if usedBottom < bounds.Y+bounds.Height {
+		rem := bounds.Y + bounds.Height - usedBottom
+		if padL > 0 {
+			c.Fill(gfx.Rect{X: pane.X, Y: usedBottom, Width: padL, Height: rem}, base)
+		}
+		if padR > 0 {
+			c.Fill(gfx.Rect{X: bounds.X + bounds.Width, Y: usedBottom, Width: padR, Height: rem}, base)
+		}
+	}
+}
+
+// drawBackgrounds paints each cell background exactly once (default,
+// non-default, selection or search highlight) before the below-text image
+// layer, so adjacent background regions never stack their alphas.
+func (v *View) drawBackgrounds(c *gfx.Canvas, r *vt.RenderState, colors *vt.Colors, bounds gfx.Rect, cols, rows int, w, h float32, selection uint32, spans []terminal.SearchSpan) {
 	r.Rows()
+	defaultBG := v.fade(color(colors.Background))
+	fill := func(x0, x1, y int, col gfx.Color) {
+		if x1 <= x0 {
+			return
+		}
+		rect := gfx.Rect{X: bounds.X + w*float32(x0), Y: bounds.Y + h*float32(y), Width: w * float32(x1-x0), Height: h}
+		c.Fill(rect, col)
+	}
 	for y := 0; r.NextRow() && y < rows; y++ {
 		start, end, selected := r.RowSelection()
 		cells := r.RowCells()
-		for x := 0; x < len(cells) && x < cols; x++ {
-			cell := cells[x]
-			if cell.Wide == vt.SpacerTail || cell.Wide == vt.SpacerHead {
-				continue
-			}
-			width := 1
-			if cell.Wide == vt.WideChar {
-				width = 2
-			}
-			style := cellStyleAt(r, cell, x)
-			_, bg, _ := cellColors(style, cell, colors)
-			if selected && x >= start && x <= end {
-				bg = selectedBG(selection)
-			}
-			if bg != colors.Background {
-				rect := gfx.Rect{X: bounds.X + w*float32(x), Y: bounds.Y + h*float32(y), Width: w * float32(width), Height: h}
-				c.Fill(rect, v.fade(color(bg)))
+		runStart, runEnd := 0, 0
+		var runColor vt.RGB
+		have := false
+		flush := func() {
+			if have {
+				fill(runStart, runEnd, y, v.fade(color(runColor)))
+				have = false
 			}
 		}
+		for x := 0; x < cols; {
+			bg := colors.Background
+			width := 1
+			blank := true
+			if x < len(cells) {
+				cell := cells[x]
+				switch cell.Wide {
+				case vt.WideChar:
+					width = 2
+					blank = false
+				case vt.SpacerTail, vt.SpacerHead:
+					// A wide character's tail or wrapped head is a layout
+					// marker, not a colored cell; keep it at the default row
+					// background even when selection/search reaches it.
+				default:
+					blank = false
+				}
+				if !blank {
+					style := cellStyleAt(r, cell, x)
+					_, bg, _ = cellColors(style, cell, colors)
+				}
+			}
+			if !blank {
+				if selected && x >= start && x <= end {
+					bg = selectedBG(selection)
+				}
+				if searchBG, ok := searchBackgroundAt(spans, y, x); ok {
+					bg = searchBG
+				}
+			}
+			if have && bg == runColor && x == runEnd {
+				runEnd = min(x+width, cols)
+			} else {
+				flush()
+				runStart, runEnd, runColor, have = x, min(x+width, cols), bg, true
+			}
+			x += width
+		}
+		flush()
+		if runEnd < cols {
+			fill(runEnd, cols, y, defaultBG)
+		}
+	}
+	// Fill the unused grid remainder inside the padded inner rectangle with the
+	// render default background once, never stacked over a cell/row layer.
+	if remW := bounds.Width - float32(cols)*w; remW > 0 {
+		c.Fill(gfx.Rect{X: bounds.X + float32(cols)*w, Y: bounds.Y, Width: remW, Height: bounds.Height}, defaultBG)
+	}
+	if remH := bounds.Height - float32(rows)*h; remH > 0 {
+		c.Fill(gfx.Rect{X: bounds.X, Y: bounds.Y + float32(rows)*h, Width: min(bounds.Width, float32(cols)*w), Height: remH}, defaultBG)
 	}
 }
 
@@ -280,7 +409,6 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	size, selection := v.EffectiveFontSize(), v.Selection
 	colors := r.Colors()
 	v.foreground, v.colorsSet = colors.Foreground, true
-	c.Fill(bounds, v.fade(color(colors.Background)))
 	cur := r.Cursor()
 	cursor := gfx.Rect{X: bounds.X + float32(cur.X)*w, Y: bounds.Y + float32(cur.Y)*h, Width: w, Height: h}
 	cols, rows := max(1, int(bounds.Width/w)), max(1, int(bounds.Height/h))
@@ -292,6 +420,9 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	var pads []padRow
 	if doExtend {
 		pads = v.computePads(r, &colors, cols, rows)
+	}
+	v.drawPaddingBackground(c, pads, pane, bounds, cols, rows, w, h, doExtend, always)
+	if doExtend {
 		v.drawPadExtension(c, pads, pane, bounds, cols, rows, w, h, always)
 	}
 	if len(v.virtual) > 0 {
@@ -305,8 +436,7 @@ func (v *View) draw(c *gfx.Canvas, r *vt.RenderState, bounds, pane gfx.Rect, w, 
 	grid := gfx.Rect{X: bounds.X, Y: bounds.Y, Width: float32(cols) * w, Height: float32(rows) * h}
 	v.drawImages(c, imageLayerBelowBackground, grid)
 
-	v.drawBackgrounds(c, r, &colors, bounds, cols, rows, w, h, selection)
-	v.drawSearchHighlights(c, spans, bounds, w, h)
+	v.drawBackgrounds(c, r, &colors, bounds, cols, rows, w, h, selection, spans)
 	v.drawImages(c, imageLayerBelowText, grid)
 
 	showCursor := cur.Visible && cur.InView

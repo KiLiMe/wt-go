@@ -1066,6 +1066,26 @@ func About() string { return In(Locale()).About() }
 // in the language of msgs.
 func (msgs Messages) About() string { return Catalog.Format(msgs.locale, "about", nil) }
 
+// AboutTransparency says "Window transparency"
+// in the language the app shows.
+func AboutTransparency() string { return In(Locale()).AboutTransparency() }
+
+// AboutTransparency says "Window transparency"
+// in the language of msgs.
+func (msgs Messages) AboutTransparency() string {
+	return Catalog.Format(msgs.locale, "aboutTransparency", nil)
+}
+
+// AboutTransparencyInactive says "Requested but not active on this desktop (no compositor or backend support)"
+// in the language the app shows.
+func AboutTransparencyInactive() string { return In(Locale()).AboutTransparencyInactive() }
+
+// AboutTransparencyInactive says "Requested but not active on this desktop (no compositor or backend support)"
+// in the language of msgs.
+func (msgs Messages) AboutTransparencyInactive() string {
+	return Catalog.Format(msgs.locale, "aboutTransparencyInactive", nil)
+}
+
 // FrameRate says "Frame Rate"
 // in the language the app shows.
 func FrameRate() string { return In(Locale()).FrameRate() }
@@ -1724,6 +1744,16 @@ func BackgroundOpacityNote() string { return In(Locale()).BackgroundOpacityNote(
 // in the language of msgs.
 func (msgs Messages) BackgroundOpacityNote() string {
 	return Catalog.Format(msgs.locale, "backgroundOpacityNote", nil)
+}
+
+// BackgroundOpacityInactive says "The desktop did not activate window transparency here; the window stays opaque while the saved value is kept."
+// in the language the app shows.
+func BackgroundOpacityInactive() string { return In(Locale()).BackgroundOpacityInactive() }
+
+// BackgroundOpacityInactive says "The desktop did not activate window transparency here; the window stays opaque while the saved value is kept."
+// in the language of msgs.
+func (msgs Messages) BackgroundOpacityInactive() string {
+	return Catalog.Format(msgs.locale, "backgroundOpacityInactive", nil)
 }
 
 // NewTabPosition says "New tab position"

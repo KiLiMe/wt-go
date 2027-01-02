@@ -30,7 +30,7 @@ func (pg *pageCtx) appearancePage() {
 			"auto", locales.GpuAuto(),
 			"off", locales.GpuOff(),
 		))
-		pg.field("backgroundOpacity", locales.BackgroundOpacity(), locales.BackgroundOpacityNote(), func(r gfx.Rect) {
+		pg.field("backgroundOpacity", locales.BackgroundOpacity(), w.backgroundOpacityNote(), func(r gfx.Rect) {
 			pg.stepper(r, "backgroundOpacity", locales.BackgroundOpacity(), float32(s.BackgroundOpacity), .3, 1, .05, formatNumber(float32(s.BackgroundOpacity)), func(v float32) {
 				w.settings.BackgroundOpacity = float64(v)
 				w.apply(w.settings)
@@ -132,9 +132,10 @@ func (pg *pageCtx) appearancePage() {
 	pg.section(locales.ColorSchemes(), func() {
 		pg.field("colorScheme", locales.Scheme(), locales.ColorSchemeNote(), func(r gfx.Rect) {
 			bg, fg := w.schemeSwatch(s.ColorScheme)
+			bg, fg = w.fade(bg), w.fade(fg)
 			sw := gfx.Rect{X: r.X, Y: r.Y + (r.Height-22)/2, Width: 26, Height: 22}
 			pg.c.Rounded(sw, 4, bg)
-			pg.c.RoundedBorder(sw, 4, 1, fg.WithAlpha(.4), bg)
+			pg.c.RoundedBorder(sw, 4, 1, withAlpha(fg, .4), bg)
 			pg.c.Rounded(gfx.Rect{X: sw.X + 8, Y: sw.Y + 10, Width: 10, Height: 2}, 1, fg)
 			copyW := min(float32(184), r.Width-40)
 			copyBtn := gfx.Rect{X: r.X + r.Width - copyW, Y: r.Y, Width: copyW, Height: r.Height}
@@ -150,6 +151,15 @@ func (pg *pageCtx) appearancePage() {
 		})
 		pg.schemePicker()
 	})
+}
+
+// backgroundOpacityNote tells the appearance page whether the configured
+// opacity is actually active on this desktop.
+func (w *Window) backgroundOpacityNote() string {
+	if w.transparencyInactive() {
+		return locales.BackgroundOpacityInactive()
+	}
+	return locales.BackgroundOpacityNote()
 }
 
 func (w *Window) fontNote() (string, bool) {
@@ -292,9 +302,10 @@ func (pg *pageCtx) schemePicker() {
 			pg.c.Rounded(row, 5, t.surface)
 		}
 		bg, fg := w.schemeSwatch(name)
+		bg, fg = w.fade(bg), w.fade(fg)
 		sw := gfx.Rect{X: row.X + 6, Y: row.Y + 8, Width: 16, Height: 12}
 		pg.c.Rounded(sw, 3, bg)
-		pg.c.RoundedBorder(sw, 3, 1, fg.WithAlpha(.4), bg)
+		pg.c.RoundedBorder(sw, 3, 1, withAlpha(fg, .4), bg)
 		pg.c.Rounded(gfx.Rect{X: sw.X + 5, Y: sw.Y + 5, Width: 6, Height: 2}, 1, fg)
 		nameRect := gfx.Rect{X: sw.X + 24, Y: row.Y, Width: row.Width - 46, Height: rowH}
 		if custom {

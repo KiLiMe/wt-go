@@ -224,7 +224,7 @@ func (v *View) drawImages(c *gfx.Canvas, layer int, grid gfx.Rect) {
 			continue
 		}
 		dst := gfx.Rect{X: grid.X + im.x, Y: grid.Y + im.y, Width: im.w, Height: im.h}
-		c.DrawBitmapRegion(im.bmp, im.src, dst)
+		c.DrawBitmapShaded(im.bmp, im.src, dst, 0, v.imageFade())
 	}
 	v.drawHolders(c, layer, grid)
 	c.Unclip()

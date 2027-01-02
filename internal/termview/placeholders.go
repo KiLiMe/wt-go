@@ -196,7 +196,7 @@ func (v *View) drawHolders(c *gfx.Canvas, layer int, grid gfx.Rect) {
 			dst.Y = grid.Y + float32(y)*v.cellH + dst.Y/scale
 			dst.Width /= scale
 			dst.Height /= scale
-			c.DrawBitmapRegion(vi.bmp, src, dst)
+			c.DrawBitmapShaded(vi.bmp, src, dst, 0, v.imageFade())
 		}
 	}
 }

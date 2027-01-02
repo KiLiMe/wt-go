@@ -253,7 +253,7 @@ func (w *Window) drawTabsList(c *gfx.Canvas, size gfx.Size) {
 	c.PushLayer(layOverlay)
 	defer c.PopLayer()
 	screen := gfx.Rect{Width: size.Width, Height: size.Height}
-	c.Fill(screen, gfx.RGBA(0, 0, 0, .44))
+	c.Fill(screen, w.scrim(.44))
 	c.HitWithOptions(tabsListID("backdrop"), screen, locales.AllTabs(), gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	if c.Clicked(tabsListID("backdrop")) {
 		w.closeTabsList()
@@ -352,7 +352,7 @@ func (w *Window) drawTabsList(c *gfx.Canvas, size gfx.Size) {
 		if w.isSettingsTab(tab) {
 			bg := t.accent
 			if !activeRow {
-				bg = bg.WithAlpha(.85)
+				bg = withAlpha(bg, .85)
 			}
 			c.Rounded(markRect, 5, bg)
 			c.DrawIcon(icons.Settings3Line, gfx.Rect{X: markRect.X + 3, Y: markRect.Y + 3, Width: 10, Height: 10}, t.accentText)

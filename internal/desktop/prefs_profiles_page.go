@@ -148,7 +148,7 @@ func (pg *pageCtx) profileFields() {
 			sw := gfx.Rect{X: r.X, Y: r.Y + (r.Height-22)/2, Width: 22, Height: 22}
 			pg.c.Rounded(sw, 4, pg.t.background)
 			if col, ok := colorOf(pr.Color); ok {
-				pg.c.Rounded(sw, 4, col)
+				pg.c.Rounded(sw, 4, w.fade(col))
 			}
 			pg.c.RoundedBorder(sw, 4, 1, pg.t.border, pg.t.background)
 			field := gfx.Rect{X: r.X + 30, Y: r.Y, Width: min(float32(180), r.Width-30), Height: r.Height}

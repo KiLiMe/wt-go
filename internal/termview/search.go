@@ -66,3 +66,21 @@ func searchSpanAt(spans []terminal.SearchSpan, row, x int) (terminal.SearchSpan,
 	}
 	return terminal.SearchSpan{}, false
 }
+
+// searchBackgroundAt resolves the highlight background covering a cell with
+// the selected match taking precedence over overlapping plain matches.
+func searchBackgroundAt(spans []terminal.SearchSpan, row, x int) (vt.RGB, bool) {
+	var bg vt.RGB
+	found := false
+	for _, sp := range spans {
+		if sp.Row != row || x < sp.X0 || x > sp.X1 {
+			continue
+		}
+		bg, _ = searchRGB(sp.Selected)
+		found = true
+		if sp.Selected {
+			return bg, true
+		}
+	}
+	return bg, found
+}

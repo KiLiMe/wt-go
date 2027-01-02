@@ -217,7 +217,7 @@ func (pg *pageCtx) dangerSection(title string, body func()) {
 		pg.cards = append(pg.cards, gfx.Rect{X: pg.x, Y: start, Width: pg.width, Height: end - start})
 		// A danger tint is painted as a band over the card's top edge only in
 		// the content layer; the card itself stays the normal surface.
-		pg.c.Fill(gfx.Rect{X: pg.x, Y: start, Width: pg.width, Height: 2}, pg.t.danger.WithAlpha(.45))
+		pg.c.Fill(gfx.Rect{X: pg.x, Y: start, Width: pg.width, Height: 2}, withAlpha(pg.t.danger, .45))
 	}
 	pg.y = end + 14
 	pg.maxY = max(pg.maxY, pg.y-pg.body.Y+pg.scroll)
@@ -414,7 +414,7 @@ func (pg *pageCtx) keyRow(id string, clashes map[string]int) {
 	if clashing {
 		// A conflict marks the whole row, so it is the action, not only its
 		// key cell, that reads as wrong.
-		c.Rounded(row, 6, t.danger.WithAlpha(.12))
+		c.Rounded(row, 6, withAlpha(t.danger, .12))
 	}
 	switch {
 	case p.recording == id:
@@ -450,7 +450,7 @@ func (pg *pageCtx) keyRow(id string, clashes map[string]int) {
 	c.LabelOrEllipsis(action.Title(id), gfx.Rect{X: titleX, Y: row.Y, Width: titleW, Height: rowH}, gfx.TextStyle{Size: 13, Color: titleInk})
 	if changed {
 		b := gfx.Rect{X: row.X + row.Width - rightW + 4, Y: row.Y + 11, Width: 52, Height: 22}
-		c.Rounded(b, 4, t.warning.WithAlpha(.16))
+		c.Rounded(b, 4, withAlpha(t.warning, .16))
 		c.LabelCenter(locales.Changed(), b, gfx.TextStyle{Size: 10, Color: t.warning})
 	}
 	if overlayButton(c, t, prefsID("resetkey."+id), reset, locales.ResetKey(), false, !changed) {

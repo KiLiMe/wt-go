@@ -207,13 +207,13 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		return
 	}
 	// The pane fills its whole room; the grid is inset by the padding setting.
-	c.Fill(bounds, v.fade(gfx.RGB24(v.Background)))
 	inner := bounds
 	inner.X += v.PaddingX
 	inner.Y += v.PaddingY
 	inner.Width -= 2 * v.PaddingX
 	inner.Height -= 2 * v.PaddingY
 	if inner.Width <= 0 || inner.Height <= 0 {
+		c.Fill(bounds, v.fade(gfx.RGB24(v.Background)))
 		return
 	}
 	v.bounds = inner
@@ -244,6 +244,9 @@ func (v *View) Paint(c *gfx.Canvas, bounds gfx.Rect, focused bool) {
 		v.err = err
 	} else {
 		v.cursor = v.draw(c, frame, inner, bounds, w, h, focused)
+	}
+	if v.err != nil {
+		c.Fill(bounds, v.fade(gfx.RGB24(v.Background)))
 	}
 	if v.err != nil || v.Session.Ended() {
 		msg := "[process exited]"

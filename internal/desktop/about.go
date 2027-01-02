@@ -21,7 +21,7 @@ type aboutState struct {
 	portable                                      bool
 	terminalKind, terminalPath                    string
 	settingsPath, logPath                         string
-	project, note                                 string
+	project, note, transparency                   string
 }
 
 func (w *Window) openAbout() {
@@ -109,7 +109,7 @@ func (w *Window) drawAbout(c *gfx.Canvas, size gfx.Size) {
 	c.PushLayer(layOverlay)
 	defer c.PopLayer()
 	screen := gfx.Rect{Width: size.Width, Height: size.Height}
-	c.Fill(screen, gfx.RGBA(0, 0, 0, .56))
+	c.Fill(screen, w.scrim(.56))
 	c.HitWithOptions(aboutID("backdrop"), screen, locales.About(), gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	if c.Clicked(aboutID("backdrop")) {
 		w.closeAbout()
@@ -117,6 +117,11 @@ func (w *Window) drawAbout(c *gfx.Canvas, size gfx.Size) {
 		return
 	}
 	width := min(size.Width-24, float32(420))
+	if w.transparencyInactive() {
+		a.transparency = locales.AboutTransparencyInactive()
+	} else {
+		a.transparency = ""
+	}
 	lines := aboutLines(a)
 	height := float32(120)
 	for _, line := range lines {
@@ -188,6 +193,7 @@ func aboutLines(a *aboutState) []aboutLineRow {
 		mode = locales.AboutModePortable()
 	}
 	add(locales.AboutMode(), mode)
+	add(locales.AboutTransparency(), a.transparency)
 	term := locales.AboutTerminalInherent()
 	switch a.terminalKind {
 	case "app":

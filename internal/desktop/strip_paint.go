@@ -61,14 +61,8 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 
 	c.HitWithOptions(id, vis, name, gfx.HitOptions{Role: gfx.RoleButton, SkipFocus: true})
 	if active {
-		activeBg := w.fade(gfx.RGB24(w.colors.Background))
-		if w.isSettingsTab(tab) {
-			// The settings page has no terminal below it, so its tab joins the
-			// chrome background instead of painting a terminal-colored pill.
-			activeBg = t.background
-		}
-		c.Rounded(r, 8, activeBg)
-		c.Fill(gfx.Rect{X: r.X, Y: r.Y + 17, Width: r.Width, Height: 13}, activeBg)
+		// The active tab background is painted once by strip() before the tab
+		// contents; only hover feedback belongs to the tab paint itself.
 	} else if tabHovered {
 		c.Rounded(r, 6, t.hover)
 	}
@@ -98,7 +92,7 @@ func (w *Window) drawStripTab(c *gfx.Canvas, t chrome, g *stripGeometry, tg stri
 		if w.isSettingsTab(tab) {
 			bg := t.accent
 			if !active {
-				bg = bg.WithAlpha(.85)
+				bg = withAlpha(bg, .85)
 			}
 			c.Rounded(markRect, 5, bg)
 			c.DrawIcon(icons.Settings3Line, gfx.Rect{X: markRect.X + 3, Y: markRect.Y + 3, Width: 10, Height: 10}, t.accentText)
@@ -169,10 +163,10 @@ func (w *Window) drawStripControls(c *gfx.Canvas, t chrome, g *stripGeometry) {
 	if g.scrollControls {
 		leftInk, rightInk := t.text, t.text
 		if w.tabStrip.scroll <= 0.01 {
-			leftInk = t.muted.WithAlpha(.45)
+			leftInk = withAlpha(t.muted, .45)
 		}
 		if w.tabStrip.scroll >= g.maxScroll-0.01 {
-			rightInk = t.muted.WithAlpha(.45)
+			rightInk = withAlpha(t.muted, .45)
 		}
 		if w.stripIconButton(c, t, controlID(304), g.leftArrow, locales.ScrollTabsLeft(), icons.ArrowLeftSLine, leftInk) {
 			w.scrollTabs(-tabStep)

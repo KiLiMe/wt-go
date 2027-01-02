@@ -149,14 +149,68 @@ func (w *Window) opacity(v float64) float64 {
 	return v
 }
 
-// fade applies the window's opacity to a color painted directly on the canvas.
+// effectiveOpacity is the opacity the window can actually show: the setting
+// still has a value, but an unavailable desktop compositor (OnTransparentChange
+// false) falls back to a fully opaque window instead of darkening it.
+func (w *Window) effectiveOpacity() float64 {
+	if !w.transparentActive {
+		return 1
+	}
+	return w.opacity(w.settings.BackgroundOpacity)
+}
+
+// transparencyRequested reports whether settings ask for a see-through window.
+func (w *Window) transparencyRequested() bool {
+	return w.opacity(w.settings.BackgroundOpacity) < 1
+}
+
+// transparencyInactive reports that opacity is configured but the desktop could
+// not composite the window, so the window is drawn opaque.
+func (w *Window) transparencyInactive() bool {
+	return w.transparencyRequested() && !w.transparentActive
+}
+
+// transparentChanged handles Viva's composition notification on the window
+// thread: it records the real state, reapplies opacity to chrome and views,
+// and repaints. The user's setting is left untouched.
+func (w *Window) transparentChanged(active bool) {
+	if w.transparentActive == active {
+		return
+	}
+	w.transparentActive = active
+	w.syncOpacity()
+	w.inv.Invalidate()
+}
+
+// syncOpacity applies the effective opacity to the window chrome and every
+// terminal view without rewriting settings.
+func (w *Window) syncOpacity() {
+	o := w.effectiveOpacity()
+	w.ui = resolveChrome(w.settings, w.colors).withOpacity(o)
+	for _, tab := range w.tabs.Tabs {
+		for _, v := range w.views.All(tab) {
+			if v != nil {
+				v.Opacity = float32(o)
+			}
+		}
+	}
+}
+
+// fade applies the effective window opacity to a color painted directly on the
+// canvas.
 func (w *Window) fade(c gfx.Color) gfx.Color {
-	o := w.opacity(w.settings.BackgroundOpacity)
+	o := w.effectiveOpacity()
 	if o >= 1 {
 		return c
 	}
 	c.Alpha *= float32(o)
 	return c
+}
+
+// scrim fades a modal backdrop by the same effective opacity as the rest of
+// the window.
+func (w *Window) scrim(alpha float32) gfx.Color {
+	return w.fade(gfx.RGBA(0, 0, 0, alpha))
 }
 
 // apply makes s the window's settings and gives every part of the window what
@@ -167,7 +221,7 @@ func (w *Window) apply(s store.Settings) {
 	w.syncTabMarks()
 	language(s.Language)
 	w.colors = palette.Resolve(s)
-	w.ui = resolveChrome(s, w.colors).withOpacity(w.opacity(s.BackgroundOpacity))
+	w.ui = resolveChrome(s, w.colors).withOpacity(w.effectiveOpacity())
 	if w.ui.dark {
 		app.SetNativeAppearance(app.AppearanceDark)
 	} else {
@@ -222,7 +276,7 @@ func (w *Window) syncView(view *termview.View, s store.Settings) {
 	}
 	view.Selection = colors.Selection
 	view.Background = colors.Background
-	view.Opacity = float32(w.opacity(s.BackgroundOpacity))
+	view.Opacity = float32(w.effectiveOpacity())
 	view.MinimumContrast = s.MinimumContrast
 	view.CopyOnSelect = s.CopyOnSelect
 	view.Links = linkSettings(s.Links)

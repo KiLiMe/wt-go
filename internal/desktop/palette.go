@@ -319,7 +319,7 @@ func (w *Window) drawPalette(c *gfx.Canvas, size gfx.Size) {
 	c.PushLayer(layOverlay)
 	defer c.PopLayer()
 	screen := gfx.Rect{Width: size.Width, Height: size.Height}
-	c.Fill(screen, gfx.RGBA(0, 0, 0, .44))
+	c.Fill(screen, w.scrim(.44))
 	c.HitWithOptions(paletteID("backdrop"), screen, locales.CommandPalette(), gfx.HitOptions{SkipFocus: true, Backdrop: true})
 	if c.Clicked(paletteID("backdrop")) {
 		w.closePalette()
@@ -358,7 +358,7 @@ func (w *Window) drawPalette(c *gfx.Canvas, size gfx.Size) {
 		if i == p.selected {
 			c.Rounded(r, 5, t.hover)
 		} else if c.Hovered() == id {
-			c.Rounded(r, 5, t.hover.WithAlpha(.6))
+			c.Rounded(r, 5, withAlpha(t.hover, .6))
 		}
 		keyWidth := float32(0)
 		if item.key != "" {
