@@ -12,8 +12,8 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：.
 ./build/windows-amd64/vivaterm.exe                        # 3 运行
 ```
 
-发布页每个平台一个便携 zip：Windows 含 `vivaterm.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `vivaterm`、`libghostty-vt.so`、`data/`，均带 `LICENSE` 与随包第三方许可/声明文件（`Viva-LICENSE.txt`、`Viva-NOTICE.txt`、`Viva-THIRD_PARTY_NOTICES.md`、`Ghostty-LICENSE.txt`、`purego-LICENSE.txt`、`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`、`x-text-LICENSE.txt`、`x-text-PATENTS.txt`、`Go-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；解压即用，没有安装器或 `.deb`。
-构建脚本参数：`-Test` / `--test` 先跑 gofmt 与 vet、测试，`-Clean` / `--clean` 清理 `build/` 里的产物（保留便携模式的 `data/`），`-Package` / `--package` 只出 `dist/`，`--install` 装到本机（Linux：`~/.local/opt/vivaterm` 与 `vivaterm.desktop` 菜单项，`data/` 原样保留）。
+发布页每个平台一个便携 zip：Windows 含 `vivaterm.exe`、`ghostty-vt.dll`、`conpty\` 与 `data\`（便携模式），Linux 含 `vivaterm`、`libghostty-vt.so`、`data/`，均带 `LICENSE` 与随包第三方许可/声明文件（`Viva-LICENSE.txt`、`Viva-NOTICE.txt`、`Viva-THIRD_PARTY_NOTICES.md`、`Ghostty-LICENSE.txt`、`purego-LICENSE.txt`、`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`、`x-text-LICENSE.txt`、`x-text-PATENTS.txt`、`Go-LICENSE.txt`、`MyGo-LICENSE.txt`、`RemixIcon-*`，Windows 另带 `conpty/ConPTY-LICENSE.txt`）；macOS 便携 zip 是**未签名、未公证**的 `vivaterm.app`（含 `Contents/MacOS/libghostty-vt.dylib` 与 `Contents/Resources/` 许可证/图标），首次打开可能被 Gatekeeper 拦截，需右键「打开」或本机临时签名，正式分发需 Apple 开发者证书；解压即用，没有安装器或 `.deb`。
+构建脚本参数：`-Test` / `--test` 先跑 gofmt 与 vet、测试，`-Clean` / `--clean` 清理 `build/` 里的产物（保留便携模式的 `data/`），`-Package` / `--package` 只出 `dist/`，`--install` 装到本机（Linux：`~/.local/opt/vivaterm` 与 `vivaterm.desktop` 菜单项，`data/` 原样保留）。macOS（实验性）须在 macOS 宿主构建（Viva 的 Cocoa/Metal 桥使用 cgo，不能从 Linux/Windows 交叉编译）：`./Scripts/build.sh --package` 产出 `dist/darwin-<arch>/vivaterm.app`（未签名），`go run ./tools/vivabuild -target darwin` 在其他宿主会明确报错；签名/公证尚未接入 CI。
 
 ## 依赖环境
 
@@ -24,7 +24,7 @@ pwsh ./Scripts/build.ps1                                  # 2 构建（Linux：.
 | libghostty-vt | `befcdfd2c3a1`，构建时校验 SHA-256 | `internal/terminal/native/ghostty.json` |
 | Windows | Windows 10 1809+ / 11（ConPTY） | 主要支持与验证目标 |
 | Linux（实验性） | X11/XWayland 使用 XCB、Pango、Cairo、CJK 字体，可选 Vulkan；Wayland 会话与 GTK3 可选走原生 GTK Wayland，无 GTK3 回退 XWayland | 见下方安装命令与说明 |
-| macOS（实验性） | 可编译，CI 仅跑测试不打包 | `.github/workflows/ci.yml` |
+| macOS（实验性） | macOS 13+；需在 macOS 宿主构建（Cocoa/Metal cgo），CI 跑测试并打包未签名 `.app` zip；真机窗口/菜单/Option 未验证，签名/公证需开发者证书 | `.github/workflows/ci.yml` |
 
 Linux 运行库与字体安装：
 
@@ -68,6 +68,6 @@ vivaterm 采用 [MIT 许可证](LICENSE)（Copyright (c) 2026 KiLiMe）。随二
 | golang.org/x/sys | 系统调用（v0.50.0） | BSD-3-Clause（`x-sys-LICENSE.txt`、`x-sys-PATENTS.txt`，源文件 `resources/licenses/`） |
 | golang.org/x/text | 语言与文本处理（v0.44.0） | BSD-3-Clause（`x-text-LICENSE.txt`、`x-text-PATENTS.txt`，源文件 `resources/licenses/`） |
 | mygo（`KiLiMe/mygo`） | VT/PTY 绑定与 legacy 对照（代码来源与测试参考） | MIT（`MyGo-LICENSE.txt`，源文件 `internal/terminal/LICENSE`） |
-| libghostty-vt（Ghostty） | 终端内核（`ghostty-vt.dll` / `libghostty-vt.so`） | MIT（`Ghostty-LICENSE.txt`，源文件 `resources/licenses/Ghostty-LICENSE.txt`） |
+| libghostty-vt（Ghostty） | 终端内核（`ghostty-vt.dll` / `libghostty-vt.so` / `libghostty-vt.dylib`） | MIT（`Ghostty-LICENSE.txt`，源文件 `resources/licenses/Ghostty-LICENSE.txt`） |
 | Windows Terminal ConPTY | Windows 随包控制台（`conpty.dll` / `OpenConsole.exe`，随 Windows 包装 `conpty/ConPTY-LICENSE.txt`） | MIT（源文件 `resources/windows-*/conpty/ConPTY-LICENSE.txt`） |
 | Remix Icon v4.8.0 | 界面图标（`internal/icons/svg/`） | Apache-2.0（随包 `RemixIcon-LICENSE.txt` / `RemixIcon-NOTICE.txt`，源文件 `internal/icons/LICENSE`、`internal/icons/NOTICE`） |

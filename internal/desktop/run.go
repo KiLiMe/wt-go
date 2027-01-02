@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -191,6 +192,9 @@ func run(dir string, args []string) error {
 		window.native = native
 		window.CloseWindow = native.Close
 		window.MinimizeWindow = native.Minimize
+		if runtime.GOOS == "darwin" {
+			window.enableMenuBar(application.SetMenuBar)
+		}
 		window.syncTitle()
 		window.restoreFullscreen(native.SetFullscreen)
 		_ = native.SetAlwaysOnTop(window.settings.AlwaysOnTop)

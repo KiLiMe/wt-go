@@ -39,6 +39,8 @@ type Window struct {
 	found                  []profile.Found
 	CloseWindow            func()
 	MinimizeWindow         func() error
+	setMenuBar             func([]app.Menu) error
+	menuLanguage           string
 	native                 *app.Window
 	startDir               string
 	prefs                  *preferences

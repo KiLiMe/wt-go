@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -40,8 +41,8 @@ func TestKeyReleasesDefaultNoReleaseBytesAndIME(t *testing.T) {
 	// Modifier presses and every release must add nothing in the default mode.
 	got := runRawKeyScript(t, "", 5, func(v *View) {
 		input := v.Text(app.TextInputContext{Terminal: true})
-		if input == nil || !input.KeyReleases {
-			t.Fatal("terminal TextInput did not ask for key releases")
+		if input == nil || input.KeyReleases != keyReleases(runtime.GOOS, 0) {
+			t.Fatalf("default terminal KeyReleases = %v, want %v", input != nil && input.KeyReleases, keyReleases(runtime.GOOS, 0))
 		}
 		v.Key(gfx.KeyEvent{Key: gfx.KeyShiftLeft, Modifiers: gfx.ModifierShift})
 		v.Key(gfx.KeyEvent{Key: gfx.KeyUnknown, Modifiers: gfx.ModifierShift, Text: "a", Typed: "A"})
@@ -138,6 +139,115 @@ func TestKeyReleasesThroughViva(t *testing.T) {
 	got := strings.Join(strings.Fields(s.Contents()), "")
 	if want := "41e4bda0"; !strings.Contains(got, want) {
 		t.Fatalf("PTY bytes = %q, want hex %s", got, want)
+	}
+}
+
+// TestViewTextKeyReleasesUpdatesNextFrameOnDarwin checks the dynamic policy
+// against Viva's headless driver: default macOS keeps KeyReleases off, and a
+// program switching to Kitty event types turns it on on the next published
+// frame. Linux/Windows always request releases, so the test is Darwin-only.
+func TestViewTextKeyReleasesUpdatesNextFrameOnDarwin(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("dynamic KeyReleases is macOS-only")
+	}
+	script := "printf 'READY\\r\\n'; IFS= read -r line; printf '\\033[>2u'; printf 'GO\\r\\n'; cat"
+	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, terminal.Hooks{}, func() {})
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
+		t.Skip(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	v := &View{Session: s}
+	var inv app.Invalidator
+	win, err := headless.Open(v.Config(&inv), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(win.Close)
+	if err := win.Resize(640, 320); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.ClickLabel("Terminal"); err != nil {
+		t.Fatal(err)
+	}
+	waitHeadless(t, s, win, "READY")
+	if win.Driver().HoldsKeys() {
+		t.Fatal("default macOS terminal requested KeyReleases")
+	}
+	if err := s.Text("go\n", false); err != nil {
+		t.Fatal(err)
+	}
+	waitHeadless(t, s, win, "GO")
+	if !win.Driver().HoldsKeys() {
+		t.Fatal("Kitty event types did not update KeyReleases on the next frame")
+	}
+}
+
+func TestKittyFlagsUseRawCSIU(t *testing.T) {
+	// CSI > 9 u enables disambiguate plus "report all keys as escape codes":
+	// a plain printable key must reach Ghostty's encoder and become CSI 97 u,
+	// not bypass it as text.
+	const want = "\x1b[97u"
+	got := runRawKeyScript(t, "\033[>9u", len(want), func(v *View) {
+		input := v.Text(app.TextInputContext{Terminal: true})
+		if input == nil || !input.KeyReleases {
+			t.Fatalf("Kitty flags 9 KeyReleases = %v, want true", input != nil && input.KeyReleases)
+		}
+		if input.AltSendsEscape != altSendsEscape(runtime.GOOS) {
+			t.Fatalf("Kitty flags 9 AltSendsEscape = %v, want %v", input.AltSendsEscape, altSendsEscape(runtime.GOOS))
+		}
+		if v.Session.KittyKeyboardFlags() == 0 {
+			t.Fatal("Kitty flags were not set")
+		}
+		v.Key(gfx.KeyEvent{Key: gfx.KeyUnknown, Text: "a", Typed: "a"})
+	})
+	if hexWant := hex.EncodeToString([]byte(want)); !strings.Contains(got, hexWant) {
+		t.Fatalf("Kitty flags 9 PTY bytes = %q, want hex %s", got, hexWant)
+	}
+}
+
+func TestKeyReleasesThroughVivaWithKittyFlags(t *testing.T) {
+	// Flags 2 (event types) switch dynamic macOS KeyReleases on; the press is
+	// text and the release is the Kitty release sequence through Viva.
+	want := "a\x1b[97;1:3u"
+	script := rawKeyScript("\033[>2u", len(want))
+	s, err := terminal.StartWith(pty.Options{Path: "/bin/sh", Args: []string{"sh", "-c", script}}, terminal.Hooks{}, func() {})
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("VIVATERM_GHOSTTY_VT") == "" {
+		t.Skip(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	v := &View{Session: s}
+	var inv app.Invalidator
+	win, err := headless.Open(v.Config(&inv), nil, headless.Options{Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(win.Close)
+	if err := win.Resize(640, 320); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.ClickLabel("Terminal"); err != nil {
+		t.Fatal(err)
+	}
+	waitHeadless(t, s, win, "READY")
+	if !win.Driver().HoldsKeys() {
+		t.Fatal("KeyReleases was not enabled after Kitty flags")
+	}
+	if err := win.KeyDown("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := win.KeyUp("a"); err != nil {
+		t.Fatal(err)
+	}
+	waitHeadless(t, s, win, "DONE")
+	got := strings.Join(strings.Fields(s.Contents()), "")
+	if hexWant := hex.EncodeToString([]byte(want)); !strings.Contains(got, hexWant) {
+		t.Fatalf("PTY bytes = %q, want hex %s", got, hexWant)
 	}
 }
 

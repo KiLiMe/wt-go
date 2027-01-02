@@ -439,6 +439,9 @@ func (s *Session) MouseShape() int       { return s.screen.MouseShape() }
 func (s *Session) MouseShapeAsked() bool { return s.screen.MouseShapeAsked() }
 func (s *Session) MouseTracking() bool   { return s.screen.MouseTracking() }
 
+// KittyKeyboardFlags returns the Kitty keyboard protocol flags the program set.
+func (s *Session) KittyKeyboardFlags() int { return s.screen.KittyKeyboardFlags() }
+
 // Placements calls fn with each Kitty graphics placement that shows on the
 // current screen.
 func (s *Session) Placements(fn func(vt.Placement)) {

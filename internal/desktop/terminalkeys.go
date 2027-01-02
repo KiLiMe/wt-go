@@ -4,6 +4,8 @@ import (
 	"runtime"
 
 	"github.com/vivaui/viva/gfx"
+
+	"vivaterm/internal/termview"
 )
 
 // terminalShortcut is a built-in key of the terminal, as mygo's terminal
@@ -104,6 +106,18 @@ func terminalShortcutFor(goos, chord string) terminalShortcut {
 	return terminalShortcutNone
 }
 
+// selectAllTerminal selects the session's scrollback and copies it when the
+// view copies on select, as the select-all shortcut and menu both do.
+func (w *Window) selectAllTerminal(v *termview.View) {
+	if v == nil || v.Session == nil {
+		return
+	}
+	if text := v.Session.SelectAll(); text != "" && v.CopyOnSelect {
+		_ = w.setClipboardText(text)
+	}
+	w.inv.Invalidate()
+}
+
 // terminalKey handles the terminal's built-in shortcuts for the active pane.
 // Callers only reach it outside modals, overlays, settings, find bars and the
 // right-click menus, after the user's window keybindings had their say.
@@ -132,9 +146,7 @@ func (w *Window) terminalKey(e gfx.KeyEvent) (gfx.EventResult, bool) {
 		w.pasteClipboard(v)
 		return gfx.EventResult{Handled: true, Repaint: true}, true
 	case terminalShortcutSelectAll:
-		if text := s.SelectAll(); text != "" && v.CopyOnSelect {
-			_ = w.setClipboardText(text)
-		}
+		w.selectAllTerminal(v)
 		return gfx.EventResult{Handled: true, Repaint: true}, true
 	case terminalShortcutClear:
 		if !s.ClearScreen() {

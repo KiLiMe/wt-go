@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	target := flag.String("target", runtime.GOOS, "linux or windows")
+	target := flag.String("target", runtime.GOOS, "linux, windows or darwin")
 	arch := flag.String("arch", runtime.GOARCH, "amd64 or arm64")
 	root := flag.String("out", "build/viva", "artifact root")
 	flag.Parse()
@@ -68,9 +68,25 @@ func assetsFor(target, arch string) map[string]string {
 	return assets
 }
 
+// hostBuildError rejects targets that need a host platform's native toolchain.
+// Viva builds macOS through cgo against Cocoa and its Metal bridge refuses to
+// cross-compile, so darwin packaging only runs on a macOS host.
+func hostBuildError(target, host string) error {
+	if target == "darwin" && host != "darwin" {
+		return fmt.Errorf("darwin packaging requires macOS: Viva's Cocoa/Metal bridge uses cgo and cannot be cross-compiled")
+	}
+	return nil
+}
+
 func build(target, arch, root string) error {
-	if (target != "linux" && target != "windows") || (arch != "amd64" && arch != "arm64") {
+	if (target != "linux" && target != "windows" && target != "darwin") || (arch != "amd64" && arch != "arm64") {
 		return fmt.Errorf("unsupported platform %s/%s", target, arch)
+	}
+	if err := hostBuildError(target, runtime.GOOS); err != nil {
+		return err
+	}
+	if target == "darwin" {
+		return buildDarwin(arch, root)
 	}
 	platform := target + "-" + arch
 	out := filepath.Join(root, platform)
@@ -112,6 +128,97 @@ func build(target, arch, root string) error {
 		}
 	}
 	if err := run("tool", "viva", "build", "--target", target, "--arch", arch, "-o", filepath.Join(out, exe)); err != nil {
+		return err
+	}
+	slices.Sort(files)
+	return os.WriteFile(filepath.Join(out, ".vivaterm-files"), []byte(strings.Join(files, "\n")+"\n"), 0644)
+}
+
+// buildDarwin assembles the unsigned macOS application bundle. Viva's package
+// command builds the Cocoa/cgo executable and Info.plist/icon; vivabuild then
+// puts the pinned Ghostty dylib beside the executable and the license files in
+// Resources. Signing and notarization need an Apple identity and are not done
+// here; run viva package directly with credentials for a signed distribution.
+func buildDarwin(arch, root string) (err error) {
+	platform := "darwin-" + arch
+	out := filepath.Join(root, platform)
+	parent := filepath.Dir(out)
+	_, parentErr := os.Stat(parent)
+	parentExisted := parentErr == nil
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil && !parentExisted {
+			// Remove only removes an empty parent: a failed first package run
+			// leaves neither dist/darwin-<arch> nor an empty dist behind.
+			_ = os.Remove(parent)
+		}
+	}()
+	tmp, err := os.MkdirTemp(parent, ".vivaterm-darwin-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	app := filepath.Join(tmp, "vivaterm.app")
+	if err := run("tool", "viva", "package", "--target", "darwin", "--arch", arch, "--format", "app", "--no-sign", "-o", app); err != nil {
+		return err
+	}
+	if err := run("run", "./tools/ghostty", "-target", platform, "-out", filepath.Join(app, "Contents", "MacOS")); err != nil {
+		return err
+	}
+	resources := filepath.Join(app, "Contents", "Resources")
+	for src, rel := range assetsFor("darwin", arch) {
+		// A data directory inside Contents/MacOS would switch the app into
+		// portable mode; macOS bundles keep settings in Application Support.
+		if rel == "data/README.txt" {
+			continue
+		}
+		if err := copyFile(src, filepath.Join(resources, filepath.FromSlash(rel))); err != nil {
+			return err
+		}
+	}
+	if err := writeFileList(tmp); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(out); err != nil {
+		return err
+	}
+	return os.Rename(tmp, out)
+}
+
+func copyFile(src, dst string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(dst, data, 0644)
+}
+
+func writeFileList(out string) error {
+	var files []string
+	err := filepath.Walk(out, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(out, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == ".vivaterm-files" {
+			return nil
+		}
+		files = append(files, rel)
+		return nil
+	})
+	if err != nil {
 		return err
 	}
 	slices.Sort(files)

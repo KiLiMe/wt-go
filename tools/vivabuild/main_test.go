@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -19,7 +20,7 @@ func TestAssetsIncludeThirdPartyLicenses(t *testing.T) {
 		"x-text-LICENSE.txt", "x-text-PATENTS.txt", "Go-LICENSE.txt",
 		"RemixIcon-LICENSE.txt", "RemixIcon-NOTICE.txt", "data/README.txt",
 	}
-	for _, target := range []struct{ os, arch string }{{"linux", "amd64"}, {"windows", "amd64"}} {
+	for _, target := range []struct{ os, arch string }{{"linux", "amd64"}, {"windows", "amd64"}, {"darwin", "arm64"}} {
 		assets := assetsFor(target.os, target.arch)
 		names := make([]string, 0, len(assets))
 		for src, rel := range assets {
@@ -47,6 +48,28 @@ func TestAssetsIncludeThirdPartyLicenses(t *testing.T) {
 				if !slices.Contains(names, conpty) {
 					t.Errorf("windows assets %v lack %q", names, conpty)
 				}
+			}
+		}
+		if target.os == "darwin" && slices.Contains(names, "conpty/conpty.dll") {
+			t.Errorf("darwin assets %v carry Windows ConPTY", names)
+		}
+	}
+}
+
+func TestDarwinPackagingRequiresMacOSHost(t *testing.T) {
+	for _, host := range []string{"linux", "windows"} {
+		err := hostBuildError("darwin", host)
+		if err == nil || !strings.Contains(err.Error(), "requires macOS") {
+			t.Fatalf("hostBuildError(darwin, %s) = %v, want macOS requirement", host, err)
+		}
+	}
+	if err := hostBuildError("darwin", "darwin"); err != nil {
+		t.Fatalf("hostBuildError(darwin, darwin) = %v", err)
+	}
+	for _, target := range []string{"linux", "windows"} {
+		for _, host := range []string{"linux", "windows", "darwin"} {
+			if err := hostBuildError(target, host); err != nil {
+				t.Fatalf("hostBuildError(%s, %s) = %v", target, host, err)
 			}
 		}
 	}

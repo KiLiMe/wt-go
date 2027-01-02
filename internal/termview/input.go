@@ -1,6 +1,7 @@
 package termview
 
 import (
+	"runtime"
 	"unicode/utf8"
 
 	"github.com/vivaui/viva/app"
@@ -8,6 +9,28 @@ import (
 
 	"vivaterm/internal/terminal/vt"
 )
+
+// altSendsEscape reports whether Viva should deliver printable Option/Alt
+// chords to the terminal as raw Meta keys rather than letting the macOS text
+// system compose accented characters and dead keys. Legacy MyGo left
+// OptionAsAlt unset (false), so macOS keeps Option for text composition while
+// Linux and Windows keep their existing Alt routing.
+func altSendsEscape(goos string) bool { return goos != "darwin" }
+
+// keyReleases decides whether Viva should deliver the whole keyboard raw.
+// Linux and Windows keep requesting releases unconditionally. On macOS, Viva
+// v0.7.2 prioritizes KeyReleases over AltSendsEscape and sends printable Option
+// chords raw when releases are requested, dropping AppKit's composed text. Keep
+// releases off by default so Option composes, and turn them on as soon as a
+// program enables any Kitty keyboard flag: printable keys must reach Ghostty's
+// key encoder for disambiguate, alternate keys, report-all-keys and event-type
+// modes instead of bypassing it as TextInsert.
+func keyReleases(goos string, kittyFlags int) bool {
+	if goos != "darwin" {
+		return true
+	}
+	return kittyFlags != 0
+}
 
 func (v *View) Text(app.TextInputContext) *app.TextInput {
 	if v.Session == nil || v.Session.Ended() {
@@ -22,8 +45,8 @@ func (v *View) Text(app.TextInputContext) *app.TextInput {
 		State:          v.preedit,
 		CopyOverride:   true,
 		CopyText:       v.Session.Selection,
-		AltSendsEscape: true,
-		KeyReleases:    true,
+		AltSendsEscape: altSendsEscape(runtime.GOOS),
+		KeyReleases:    keyReleases(runtime.GOOS, v.Session.KittyKeyboardFlags()),
 		OnEvent:        v.textEvent,
 	}
 }

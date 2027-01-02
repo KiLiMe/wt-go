@@ -5,6 +5,7 @@ version = "0.5.2"
 executable = "vivaterm"
 package = "."
 icon = "resources/icon.png"
+languages = ["en", "zh-Hans"]
 
 [build]
 tags = ["packaged"]
@@ -12,3 +13,8 @@ out = "build/viva"
 
 [linux]
 comment = "Terminal with tabs, split panes and profiles"
+
+[mac]
+min_system = "13.0"
+category = "public.app-category.developer-tools"
+copyright = "Copyright © 2026 KiLiMe"

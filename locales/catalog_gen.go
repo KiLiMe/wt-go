@@ -232,6 +232,22 @@ func Window() string { return In(Locale()).Window() }
 // in the language of msgs.
 func (msgs Messages) Window() string { return Catalog.Format(msgs.locale, "window", nil) }
 
+// File says "File"
+// in the language the app shows.
+func File() string { return In(Locale()).File() }
+
+// File says "File"
+// in the language of msgs.
+func (msgs Messages) File() string { return Catalog.Format(msgs.locale, "file", nil) }
+
+// Edit says "Edit"
+// in the language the app shows.
+func Edit() string { return In(Locale()).Edit() }
+
+// Edit says "Edit"
+// in the language of msgs.
+func (msgs Messages) Edit() string { return Catalog.Format(msgs.locale, "edit", nil) }
+
 // Other says "Other"
 // in the language the app shows.
 func Other() string { return In(Locale()).Other() }
@@ -467,6 +483,30 @@ func Menu() string { return In(Locale()).Menu() }
 // Menu says "Menu"
 // in the language of msgs.
 func (msgs Messages) Menu() string { return Catalog.Format(msgs.locale, "menu", nil) }
+
+// Undo says "Undo"
+// in the language the app shows.
+func Undo() string { return In(Locale()).Undo() }
+
+// Undo says "Undo"
+// in the language of msgs.
+func (msgs Messages) Undo() string { return Catalog.Format(msgs.locale, "undo", nil) }
+
+// Redo says "Redo"
+// in the language the app shows.
+func Redo() string { return In(Locale()).Redo() }
+
+// Redo says "Redo"
+// in the language of msgs.
+func (msgs Messages) Redo() string { return Catalog.Format(msgs.locale, "redo", nil) }
+
+// Cut says "Cut"
+// in the language the app shows.
+func Cut() string { return In(Locale()).Cut() }
+
+// Cut says "Cut"
+// in the language of msgs.
+func (msgs Messages) Cut() string { return Catalog.Format(msgs.locale, "cut", nil) }
 
 // Copy says "Copy"
 // in the language the app shows.

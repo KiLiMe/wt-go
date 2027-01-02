@@ -5,10 +5,10 @@ set -euo pipefail
 usage() {
     cat <<'EOF'
 用法：
-  ./Scripts/build.sh            构建到 build/<os>-<arch>/vivaterm（真机测试就用它），
+  ./Scripts/build.sh            构建到 build/<os>-<arch>/vivaterm（macOS 为 vivaterm.app；真机测试就用它），
   ./Scripts/build.sh --test     编译前先跑 gofmt -l、go vet 与 go test
   ./Scripts/build.sh --clean    先清理 build 里的产物再编译，保留便携模式的 data/
-  ./Scripts/build.sh --package  只出分发包：go run ./tools/vivabuild -out dist（不造安装器）
+  ./Scripts/build.sh --package  只出分发包：go run ./tools/vivabuild -out dist（macOS 为未签名 .app；不造安装器）
   ./Scripts/build.sh --install  再装到本机（Linux 桌面）：~/.local/opt/vivaterm 与菜单项，
                                 升级不碰 data/（设置就存在里面）
   ./Scripts/build.sh --expect 0.3.0
@@ -86,6 +86,9 @@ fi
 goos=$(go env GOOS)
 goarch=$(go env GOARCH)
 exe="$build_dir/$goos-$goarch/vivaterm"
+if [ "$goos" = darwin ]; then
+    exe="$build_dir/$goos-$goarch/vivaterm.app/Contents/MacOS/vivaterm"
+fi
 
 if [ "$clean" -eq 1 ]; then
     if [ -L "$build_dir" ]; then
@@ -141,7 +144,11 @@ if [ "$package" -eq 1 ]; then
     exit 0
 fi
 
-mkdir -p -- "$(dirname -- "$exe")"
+# viva package refuses an existing directory that is not a bundle, so let
+# it create the .app itself on macOS.
+if [ "$goos" != darwin ]; then
+    mkdir -p -- "$(dirname -- "$exe")"
+fi
 
 # A running test instance holds the output file open, and Linux then refuses
 # to write it (ETXTBSY, an exec of the truncated binary otherwise): find who

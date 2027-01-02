@@ -247,6 +247,7 @@ func (w *Window) apply(s store.Settings) {
 	w.profiles = profile.Resolve(s.Profiles, w.found)
 	w.syncTabMarks()
 	language(s.Language)
+	w.syncMenuBarLanguage()
 	w.colors = palette.Resolve(s)
 	w.ui = resolveChrome(s, w.colors).withOpacity(w.effectiveOpacity())
 	if w.ui.dark {

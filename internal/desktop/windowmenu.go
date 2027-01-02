@@ -62,8 +62,8 @@ func (w *Window) closeWindowMenu() {
 }
 
 // windowMenuItems is the titlebar menu. Closing the window goes through
-// requestClose so the existing unsaved-settings and running-program
-// confirmations still apply.
+// requestClose, which asks for unsaved settings changes and confirmCloseWindow
+// when multiple tabs are open (confirmClose process checks are for tabs only).
 func (w *Window) windowMenuItems() []menuItem {
 	return []menuItem{
 		{label: locales.Restore(), disabled: true},

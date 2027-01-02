@@ -1,8 +1,9 @@
 # One workflow for everything. Every push and pull request must pass the code's
-# shape, the tests and a package build for both platforms; a vX.Y.Z tag
-# additionally publishes the two portable .zip archives and SHA256SUMS. It is a
-# single file on purpose: the packaging steps exist once, so what CI builds is
-# exactly what a release ships.
+# shape, the tests and a package build for every desktop platform; a vX.Y.Z tag
+# additionally publishes the portable .zip archives and SHA256SUMS. The macOS
+# bundle is unsigned (no Apple identity in CI). It is a single file on purpose:
+# the packaging steps exist once, so what CI builds is exactly what a release
+# ships.
 name: ci
 
 on:
@@ -54,8 +55,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Windows runs the suite on every local build (-Test); macOS has no
-        # machine to run it on, so it is the one this job exists for.
+        # Windows runs the suite locally too (-Test); the macOS job is the
+        # macOS regression runner.
         os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -77,6 +78,7 @@ jobs:
         include:
           - { name: linux/amd64, slug: linux-amd64, os: ubuntu-latest, platforms: linux/amd64 }
           - { name: windows/amd64, slug: windows-amd64, os: windows-latest, platforms: windows/amd64 }
+          - { name: darwin, slug: macos, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -107,6 +109,9 @@ jobs:
           else
             echo "version=$configured" >> "$GITHUB_OUTPUT"
           fi
+      - name: arch
+        id: arch
+        run: echo "arch=$(go env GOARCH)" >> "$GITHUB_OUTPUT"
       - name: package
         run: go run ./tools/vivabuild -out dist
       # The version in the exe's properties comes from viva.toml alone. Read it
@@ -134,10 +139,9 @@ jobs:
             exit 1
           }
           Write-Host "  [OK] $says"
-      # A release carries one portable archive per platform, both .zip: the
-      # executable with the native library beside it, unpacked anywhere. No
-      # installer, no .deb, no PKGBUILD: these are
-      # just not shipped.
+      # A release carries one portable archive per platform, all .zip: the
+      # executable with the native library beside it on Linux/Windows, and the
+      # unsigned .app bundle on macOS. No installer, no .deb, no PKGBUILD.
       - name: portable (linux)
         if: startsWith(matrix.os, 'ubuntu')
         run: |
@@ -189,6 +193,30 @@ jobs:
           }
           $names
           Get-Item $zip | Select-Object Name, Length
+      - name: portable (macOS)
+        if: startsWith(matrix.os, 'macos')
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          arch="${{ steps.arch.outputs.arch }}"
+          app="dist/darwin-${arch}/vivaterm.app"
+          test -d "$app"
+          zip="out/vivaterm_${{ steps.version.outputs.version }}_darwin-${arch}_portable.zip"
+          ditto -c -k --keepParent "$app" "$zip"
+          unzip -l "$zip"
+          for need in \
+            "vivaterm.app/Contents/Info.plist" \
+            "vivaterm.app/Contents/MacOS/vivaterm" \
+            "vivaterm.app/Contents/MacOS/libghostty-vt.dylib" \
+            "vivaterm.app/Contents/Resources/AppIcon.icns" \
+            "vivaterm.app/Contents/Resources/LICENSE" \
+            "vivaterm.app/Contents/Resources/Viva-LICENSE.txt" \
+            "vivaterm.app/Contents/Resources/Viva-THIRD_PARTY_NOTICES.md" \
+            "vivaterm.app/Contents/Resources/Ghostty-LICENSE.txt" \
+            "vivaterm.app/Contents/Resources/MyGo-LICENSE.txt"; do
+            unzip -Z1 "$zip" | grep -qx "$need" || { echo "::error::$zip has no $need"; exit 1; }
+          done
+          du -h "$zip"
       - name: list
         run: |
           set -euo pipefail
