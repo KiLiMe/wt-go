@@ -35,6 +35,14 @@ func TestKnown(t *testing.T) {
 	if !BadSettings.Known() {
 		t.Error("E201 is a code")
 	}
+	for _, c := range []Code{LinuxLib, LinuxDisplay} {
+		if !c.Known() || c.Short() == "" {
+			t.Errorf("%s should be a known code", c)
+		}
+	}
+	if !strings.Contains(NoFontconfig.Short(), "legacy") {
+		t.Errorf("E305 short = %q, want it marked legacy", NoFontconfig.Short())
+	}
 }
 
 func TestLine(t *testing.T) {

@@ -37,7 +37,9 @@ const (
 	Crashed       Code = "E302" // the window stopped with a panic
 	NoProcessList Code = "E303" // the process list could not be read
 	UnknownShell  Code = "E304" // the window did not learn the process of a shell
-	NoFontconfig  Code = "E305" // the text color fix could not be applied
+	NoFontconfig  Code = "E305" // legacy MyGo/cairo only: fontconfig text color fix could not be applied
+	LinuxLib      Code = "E306" // a required Linux runtime library is missing
+	LinuxDisplay  Code = "E307" // no usable Linux display backend (Wayland needs GTK 3, or X11/XWayland needs DISPLAY)
 )
 
 // about is the one line the program shows for a code.
@@ -60,7 +62,9 @@ var about = map[Code]string{
 	Crashed:       "The window stopped with a panic; the stack is in the crash log",
 	NoProcessList: "The process list could not be read, so whether a tab still runs a program is unknown",
 	UnknownShell:  "The window did not learn the process of a shell, so whether its tab still runs a program is unknown",
-	NoFontconfig:  "fontconfig was not found, so text may draw in the wrong color",
+	NoFontconfig:  "legacy MyGo/cairo only: fontconfig was not found, so the text color fix could not be applied",
+	LinuxLib:      "A Linux library required by the selected display backend is missing (X11/XCB needs libxcb; native Wayland needs GTK 3; the text stack needs Pango/PangoCairo/Cairo/GObject/fontconfig)",
+	LinuxDisplay:  "No usable Linux display backend: Wayland needs GTK 3 and the XCB fallback needs an X11/XWayland DISPLAY",
 }
 
 // doc is where the details for a code are kept, from the project root.

@@ -3,7 +3,9 @@ package cli
 import (
 	"runtime"
 	"strings"
+
 	"vivaterm/internal/fault"
+	"vivaterm/internal/sys"
 )
 
 // checks are the questions a diagnostic asks, in the order the window meets
@@ -33,6 +35,7 @@ func checks(r Report) []Check {
 		why = count(len(r.Profiles), "profile") + " can start"
 	}
 	add(fault.ChildFailed, start, why)
+	out = append(out, linuxChecks(r)...)
 	if len(r.Crashes) > 0 {
 		c := r.Crashes[0]
 		// Any crash log is a crash, whether or not it carries a fault code: a
@@ -69,6 +72,23 @@ func (r Report) Redact(pairs [][2]string) Report {
 	r.Crashes = crashes
 	r.Log.Path = s(r.Log.Path)
 	r.Log.Fault = s(r.Log.Fault)
+	if r.Linux != nil {
+		l := *r.Linux
+		l.SessionType = s(l.SessionType)
+		l.GDKBackend = s(l.GDKBackend)
+		l.Backend = s(l.Backend)
+		l.BackendDetail = s(l.BackendDetail)
+		l.CJKFontNote = s(l.CJKFontNote)
+		l.RendererHint = s(l.RendererHint)
+		l.TransparencyNote = s(l.TransparencyNote)
+		libs := make([]sys.LinuxLibrary, len(l.Libraries))
+		for i, lib := range l.Libraries {
+			lib.Name, lib.Soname, lib.Detail = s(lib.Name), s(lib.Soname), s(lib.Detail)
+			libs[i] = lib
+		}
+		l.Libraries = libs
+		r.Linux = &l
+	}
 	checks := make([]Check, len(r.Checks))
 	for i, c := range r.Checks {
 		c.Detail = s(c.Detail)

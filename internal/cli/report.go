@@ -25,16 +25,18 @@ type Report struct {
 	// Portable says this copy keeps its files beside the executable, and Data
 	// is the directory they are in: the two decide what the paths below point
 	// to, so a report of one kind is not read as the other's.
-	Portable bool            `json:"portable,omitempty"`
-	Data     string          `json:"data,omitempty"`
-	Settings SettingsReport  `json:"settings"`
-	Native   NativeReport    `json:"native"`
-	ConPTY   ConPTYReport    `json:"conpty"`
-	Shells   []ShellReport   `json:"shells"`
-	Profiles []ProfileReport `json:"profiles"`
-	Crashes  []CrashReport   `json:"crash_logs"`
-	Log      LogReport       `json:"log"`
-	Checks   []Check         `json:"checks"`
+	Portable bool           `json:"portable,omitempty"`
+	Data     string         `json:"data,omitempty"`
+	Settings SettingsReport `json:"settings"`
+	Native   NativeReport   `json:"native"`
+	ConPTY   ConPTYReport   `json:"conpty"`
+	// Linux is the static display/library report; nil off Linux.
+	Linux    *sys.LinuxReport `json:"linux,omitempty"`
+	Shells   []ShellReport    `json:"shells"`
+	Profiles []ProfileReport  `json:"profiles"`
+	Crashes  []CrashReport    `json:"crash_logs"`
+	Log      LogReport        `json:"log"`
+	Checks   []Check          `json:"checks"`
 }
 
 // SettingsReport is the file the settings live in, and what it holds.
@@ -120,6 +122,9 @@ func Collect() Report {
 	r.Settings = settingsReport()
 	r.Native = nativeReport()
 	r.ConPTY = conptyReport()
+	if linux, ok := sys.LinuxDiagnostics(); ok {
+		r.Linux = &linux
+	}
 	r.Shells = shells()
 	r.Profiles = profiles(r.Shells, r.Settings.Error == "")
 	r.Crashes = crashes()

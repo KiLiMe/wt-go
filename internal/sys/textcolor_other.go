@@ -2,6 +2,7 @@
 
 package sys
 
-// FixTextColor has nothing to fix: the other systems rasterize glyphs
-// through their own APIs, which hand MyGo the coverage it asked for.
+// FixTextColor is the legacy MyGo/cairo no-op on non-Linux systems: they
+// rasterize glyphs through APIs that already hand MyGo the coverage it asked
+// for. The Viva desktop front end never calls it.
 func FixTextColor() bool { return true }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -174,12 +175,38 @@ func (w *Window) transparencyInactive() bool {
 // thread: it records the real state, reapplies opacity to chrome and views,
 // and repaints. The user's setting is left untouched.
 func (w *Window) transparentChanged(active bool) {
-	if w.transparentActive == active {
+	if w.transparentActive != active {
+		w.transparentActive = active
+		w.syncOpacity()
+		w.inv.Invalidate()
+	}
+	w.transparencyStateLogged(active)
+}
+
+// transparencyStateLogged records the application-visible transparency state
+// in vivaterm.log without repeating the same state. Viva has no diagnostic
+// event for transparency, and the About/settings notice only covers an
+// inactive fallback, so this application log is the only way to tell whether
+// a window actually activated transparency.
+func (w *Window) transparencyStateLogged(active bool) {
+	opacity := w.opacity(w.settings.BackgroundOpacity)
+	if opacity >= 1 {
+		// Back to a normal opaque window: reset so enabling transparency again
+		// logs the new state and the new opacity value.
+		w.transparencyLogged, w.transparencyLoggedOn = false, false
 		return
 	}
-	w.transparentActive = active
-	w.syncOpacity()
-	w.inv.Invalidate()
+	if w.transparencyLogged && w.transparencyLoggedOn == active {
+		// Same continuous state (.5 -> .6, repeated callbacks): the first
+		// entry's backgroundOpacity is kept in the log on purpose.
+		return
+	}
+	w.transparencyLogged, w.transparencyLoggedOn = true, active
+	if active {
+		log.Printf("vivaterm: transparency active (backgroundOpacity=%.2f)", opacity)
+		return
+	}
+	log.Printf("vivaterm: transparency inactive: compositor could not composite the window, drawing opaque (backgroundOpacity=%.2f)", opacity)
 }
 
 // syncOpacity applies the effective opacity to the window chrome and every
@@ -239,6 +266,9 @@ func (w *Window) apply(s store.Settings) {
 		_ = w.native.SetAlwaysOnTop(s.AlwaysOnTop)
 	}
 	w.syncTitle()
+	// Viva only reports composition at window creation on some platforms, so
+	// a live backgroundOpacity change has to record the new state itself.
+	w.transparencyStateLogged(w.transparentActive)
 	w.inv.Invalidate()
 }
 

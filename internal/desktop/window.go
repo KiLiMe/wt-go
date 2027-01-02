@@ -32,6 +32,8 @@ type Window struct {
 	colors                 palette.Colors
 	ui                     chrome
 	transparentActive      bool
+	transparencyLogged     bool
+	transparencyLoggedOn   bool
 	watch                  *app.DirectoryWatch
 	found                  []profile.Found
 	CloseWindow            func()

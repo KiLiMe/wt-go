@@ -25,10 +25,11 @@ const textColorRules = `<?xml version="1.0"?>
 </fontconfig>
 `
 
-// FixTextColor keeps text in its own color, and reports whether it could:
-// without fontconfig, which comes with the GTK MyGo loads, there is nothing
-// to change. Call it on the main thread once MyGo is ready, before the first
-// window lays out text.
+// FixTextColor keeps text in its own color for the legacy MyGo/cairo front
+// end, and reports whether it could: without fontconfig, which comes with the
+// GTK MyGo loads, there is nothing to change. The Viva desktop front end uses
+// Viva's own text renderer and never calls this; it is kept only because
+// legacy/internal/app still calls it and uses fault.NoFontconfig (E305).
 func FixTextColor() bool {
 	current, err := purego.Dlsym(purego.RTLD_DEFAULT, "FcConfigGetCurrent")
 	if err != nil {

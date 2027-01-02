@@ -26,6 +26,16 @@ func (r Report) Text(w io.Writer) {
 	if strings.HasPrefix(r.Platform, "windows/") {
 		line("conpty:   %s", or(r.ConPTY.Path, "Windows' own console, which drops what a program asks"))
 	}
+	if l := r.Linux; l != nil {
+		line("linux:    backend %s (%s)", l.Backend, l.BackendDetail)
+		line("linux:    session=%s wayland=%t x11=%t gdk=%s", or(l.SessionType, "unknown"), l.WaylandDisplay || l.WaylandSocket, l.X11Display, or(l.GDKBackend, "unset"))
+		for _, lib := range l.Libraries {
+			line("library:  %-10s %-24s %s", lib.Name, lib.Soname, lib.Detail)
+		}
+		line("cjk:      %s", l.CJKFontNote)
+		line("renderer: %s", l.RendererHint)
+		line("transparency: %s", l.TransparencyNote)
+	}
 	for _, p := range r.Profiles {
 		state := "ok"
 		if !p.Available {

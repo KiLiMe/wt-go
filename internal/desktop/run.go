@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+	"sync"
 
 	"github.com/vivaui/viva/app"
 
@@ -30,15 +31,11 @@ func Run() int {
 		args = nil
 	}
 	// A window started from Explorer has no console: what it says goes to
-	// vivaterm.log too, so that vivaterm diag can read it back later.
-	if f, ferr := sys.OpenLog(); ferr == nil {
-		old := log.Writer()
-		log.SetOutput(io.MultiWriter(f, os.Stderr))
-		defer func() {
-			log.SetOutput(old)
-			_ = f.Close()
-		}()
-	}
+	// vivaterm.log too, so that vivaterm diag can read it back later. Viva
+	// diagnostics are installed only after that file is open; without it they
+	// stay silent instead of writing to a stderr nobody can see.
+	cleanupLog := startDesktopLog(sys.OpenLog)
+	defer cleanupLog()
 	defer func() {
 		if r := recover(); r != nil {
 			reportCrash(r)
@@ -50,6 +47,27 @@ func Run() int {
 		return 1
 	}
 	return 0
+}
+
+// startDesktopLog redirects the standard logger to vivaterm.log and installs
+// the Viva diagnostics handler once that redirection succeeded. OpenLog
+// failure leaves both untouched and returns a no-op cleanup.
+func startDesktopLog(openLog func() (*os.File, error)) func() {
+	f, ferr := openLog()
+	if ferr != nil {
+		return func() {}
+	}
+	old := log.Writer()
+	log.SetOutput(io.MultiWriter(f, os.Stderr))
+	cleanupDiagnostics, _ := installVivaDiagnostics(nil)
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			cleanupDiagnostics()
+			log.SetOutput(old)
+			_ = f.Close()
+		})
+	}
 }
 
 // faultCode is the code a settings error answers for: a field out of range

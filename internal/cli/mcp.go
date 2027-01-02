@@ -37,15 +37,16 @@ panes, profiles, and a settings.json under %LOCALAPPDATA%\vivaterm.
 
 Call vivaterm_diag first: it answers which checks fail on this machine, each with
 a code (E1xx before the window is up, E2xx reading settings.json, E3xx while
-it runs). Every code is written up in docs/故障排查.md of the vivaterm
+it runs; E306/E307 cover Linux runtime libraries and display backend). Every code is written up in docs/故障排查.md of the vivaterm
 repository: what it means, how to confirm it, and what to change.`,
 		Tools: []mcp.Tool{
 			{
 				Name:  "vivaterm_diag",
 				Title: "Diagnose vivaterm",
 				Description: `The checks vivaterm fails on this machine, as text: the build, the paths,
-the settings, the shells, and a crash log when there is one. Each failure
-comes with its code and what the code means. Start here.`,
+the settings, the shells, Linux libraries/display environment when on Linux,
+and a crash log when there is one. Each failure comes with its code and what
+the code means. Start here.`,
 				Schema: mcp.ObjectSchema(nil, nil),
 				Run: func(map[string]any) (string, error) {
 					return Collect().Explain(), nil
@@ -54,7 +55,7 @@ comes with its code and what the code means. Start here.`,
 			{
 				Name:        "vivaterm_status",
 				Title:       "vivaterm status",
-				Description: "The same report as vivaterm_diag, as JSON: build, settings, native library, shells, profiles, crash logs and the checks.",
+				Description: "The same report as vivaterm_diag, as JSON: build, settings, native library, Linux libraries/display environment, shells, profiles, crash logs and the checks.",
 				Schema:      mcp.ObjectSchema(nil, nil),
 				Run: func(map[string]any) (string, error) {
 					return Collect().JSON()
@@ -139,7 +140,7 @@ window closed by itself: the fault line names the code the doc explains.`,
 			{
 				URI:         "vivaterm://status",
 				Name:        "status",
-				Description: "The vivaterm status report as JSON.",
+				Description: "The vivaterm status report as JSON, including Linux environment checks when on Linux.",
 				MimeType:    "application/json",
 				Read:        func() (string, error) { return Collect().JSON() },
 			},

@@ -3,8 +3,10 @@
 package desktop
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"testing"
@@ -310,6 +312,75 @@ func TestTransparentCallbackFallbackAndRestore(t *testing.T) {
 	}
 	if got := sample(); !approxPixel(got, [3]uint8{0x20, 0x40, 0x60}, 2) {
 		t.Fatalf("second fallback terminal bg = %v, want opaque", got)
+	}
+}
+
+func TestTransparencyStateLogsActiveAndFallbackOnce(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	w, s := openTest(t, opacitySettings(.5), "/bin/sh", "-c", opacityScript)
+	defer func() { s.Close(); w.Close() }()
+	view := w.active()
+	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "READY") }) {
+		t.Fatal("shell never printed READY")
+	}
+	_ = s.Frame()
+	if !w.transparentActive {
+		t.Fatal("headless opacity window did not activate transparency")
+	}
+	var buf bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(old)
+
+	// Inactive fallback (no compositor) is logged once, then active and the
+	// fallback again when the state changes; repeated identical callbacks stay
+	// quiet.
+	w.transparentChanged(false)
+	w.transparentChanged(false)
+	w.transparentChanged(true)
+	w.transparentChanged(true)
+	w.transparentChanged(false)
+	out := buf.String()
+	wantInactive := "vivaterm: transparency inactive: compositor could not composite the window, drawing opaque (backgroundOpacity=0.50)"
+	wantActive := "vivaterm: transparency active (backgroundOpacity=0.50)"
+	if got := strings.Count(out, wantInactive); got != 2 {
+		t.Errorf("inactive log count = %d, want 2 in %q", got, out)
+	}
+	if got := strings.Count(out, wantActive); got != 1 {
+		t.Errorf("active log count = %d, want 1 in %q", got, out)
+	}
+	if strings.Contains(out, "vivaterm: viva") {
+		t.Errorf("transparency log must be an application log, not Viva diagnostics: %q", out)
+	}
+
+	// A compositor that reports false while the window is already opaque
+	// (the initial state) still logs the fallback once.
+	buf.Reset()
+	w.transparentActive = false
+	w.transparencyLogged = false
+	w.transparencyLoggedOn = false
+	w.transparentChanged(false)
+	if got := strings.Count(buf.String(), wantInactive); got != 1 {
+		t.Errorf("initial inactive fallback log count = %d, want 1: %q", got, buf.String())
+	}
+}
+
+func TestTransparencyStateNotLoggedWhenOpaque(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	w, s := openTest(t, opacitySettings(1), "/bin/sh", "-c", opacityScript)
+	defer func() { s.Close(); w.Close() }()
+	view := w.active()
+	if !pumpUntil(t, s, func() bool { return strings.Contains(view.Session.Contents(), "READY") }) {
+		t.Fatal("shell never printed READY")
+	}
+	var buf bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&buf)
+	defer log.SetOutput(old)
+	w.transparentChanged(false)
+	w.transparentChanged(true)
+	if buf.Len() != 0 {
+		t.Errorf("opaque setting logged transparency state: %q", buf.String())
 	}
 }
 
